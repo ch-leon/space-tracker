@@ -1,0 +1,23 @@
+# NOTE: these npm scripts are created by BAK-120 (skeleton). Until that PR lands they
+# will fail — that is expected; BAK-120's job is to make them green.
+checks:
+  required:
+    - name: "typecheck"
+      command: "npm run typecheck"
+    - name: "lint"
+      command: "npm run lint"
+    - name: "test"
+      command: "npm test"
+    - name: "build"
+      command: "npm run build"
+  optional:
+    # DB issues (BAK-121, 122, 123, 124, 125, 126, 127, 128, 129 where they add migrations)
+    # must additionally prove: migration applies cleanly + an RLS test that a different
+    # family cannot read/write the rows. Track per-issue in verification.md.
+    - name: "rls-test"
+      command: "npm run test:rls"
+
+rules:
+  run_single_relevant_tests_during_work: true
+  run_full_required_checks_before_pr: true
+  record_output_in_verification_md: true

@@ -1,0 +1,51 @@
+risk_classes:
+  low:
+    description: "Small, reversible work with narrow blast radius."
+    auto_merge: true
+  medium:
+    description: "Normal feature work or user-visible behavior."
+    auto_merge: true
+  high:
+    description: "Security, data, RLS, auth, migrations, money, permissions, or irreversible effects."
+    auto_merge: after_deep_review   # AGGRESSIVE policy: still autonomous (robot panel, no human wait); merges once the adversarial deep-review passes
+
+task_label_risk:
+  low: ["risk:low", "copy", "tests", "small-fix"]
+  medium: ["risk:medium", "feature", "refactor"]
+  high: ["risk:high", "auth", "security", "database", "rls", "migration", "deployment"]
+
+# Touched-path risk. Matching is case-insensitive substring (so "auth" catches
+# "src/features/auth/"). A high match only routes the change to the robot panel — never
+# to a human — so over-matching is cheap; under-matching is the risk to avoid.
+path_risk:
+  high:
+    - ".github/workflows/"
+    - ".env"
+    - "supabase/"          # migrations + RLS + config — kids' family data isolation
+    - "migrations/"
+    - "secrets"
+    - "auth"               # src/features/auth, AuthContext, PIN gate
+    - "rls"
+    - "payment"
+  medium:
+    - "package.json"
+    - "src/"
+  low:
+    - "docs/"
+    - "README.md"
+    - "CONTEXT.md"
+    - "test/"
+    - ".test."
+
+# Irreversible real-world effects git cannot undo. The ONLY human gate: if a change
+# performs any of these, merge-policy stops for Leon's explicit yes/no.
+outward_actions:
+  always_confirm:
+    - deploy
+    - publish_release
+    - create_cloud_resource    # e.g. Supabase project / new cloud infra
+    - send_email
+    - send_slack
+    - delete_remote_data
+    - rotate_secrets
+    - force_push

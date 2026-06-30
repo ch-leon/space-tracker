@@ -1,0 +1,7 @@
+{"ts":"2026-07-01T09:20:10","event":"run_start","issue":"BAK-120","branch":"leon/bak-120-1-skeleton-design-system","risk_declared":"low"}
+{"ts":"2026-07-01T09:28:30","event":"checks","result":"passed","detail":"typecheck,lint,test(9),build all green locally"}
+{"ts":"2026-07-01T09:31:00","event":"fresh_context_review","result":"passed","detail":"standards/spec/risk/tests — no blocking findings"}
+{"ts":"2026-07-01T09:32:50","event":"followups_filed","detail":"BAK-138 token-sync tests, BAK-139 CBSound tests"}
+{"ts":"2026-07-01T09:33:30","event":"pr_opened","pr":"https://github.com/ch-leon/space-tracker/pull/1"}
+{"ts":"2026-07-01T09:34:00","event":"ci","result":"failed","detail":"GitHub Actions not started — account billing/spending limit (infra, not code)"}
+{"ts":"2026-07-01T09:35:00","event":"merge_policy","token":"MERGE_BLOCKED","reason":"checks_failed","action":"held","detail":"awaiting Leon: fix GitHub billing, re-run CI"}

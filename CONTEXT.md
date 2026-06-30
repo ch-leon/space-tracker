@@ -1,0 +1,37 @@
+# Project Context — Space Tracker
+
+Shared domain language for the project. Keep terms here as they firm up.
+
+## Glossary
+- **Family** — one household; the unit of auth. One login per family. All data is scoped to
+  a `family_id` and isolated by Row-Level Security.
+- **Child / Hero** — a profile within a family (name, avatar, signature colour). Not an auth
+  account. "Hero" is the in-app/comic term; "child" is the data term.
+- **Activity** — a recurring item shown on a day. Either a **Task** (earns stars, has
+  completion) or an **Event** (time chip, no stars, no completion).
+- **Time block** — Morning / Afternoon / Bedtime grouping for activities.
+- **Completion** — a `(activity, child, date)` record: this child did this activity on this
+  date. Replaces the old dateless `completedBy[]`.
+- **Daily jar** — the day's earned-star total: task stars + Focus/Days bonus stars.
+- **Star bank / available stars** — spendable balance = lifetime earned − lifetime spent.
+- **Bonus star event** — a Focus mission or Days-game award; unified in one table.
+- **Lucky day** — 20% chance per calendar day; goal ×0.75, star gains ×1.5. Persisted per date.
+- **Streak** — consecutive calendar days completed to 100%; triggers bonus stars at 3/7/14/30.
+- **Parent mode** — PIN-gated state unlocking add/edit/delete + mini-app toggles.
+- **Mini-app** — an optional surface in the nav: Quests, Focus, Days (≥1 must stay enabled).
+- **Quests** — the main tracker, laid out as a comic page (story-panel mosaic + rocket rail).
+- **Focus** — a focus-timer mini-app; missions award 2/4/6/10 stars.
+- **Days ("Time Explorer")** — a learning mini-app; order Yesterday/Today/Tomorrow; tap-to-place.
+- **Star Shop** — spend stars on a fixed catalog of treats / unlocks / big rewards.
+- **Comic Book** — the visual identity: ink borders, hard offset shadows, Ben-Day halftone,
+  action-burst stamps, Bangers display type. Tokens live in the `design-system/` module.
+
+## Comic Book primitives (design system)
+`CBDots` (halftone) · `CBBurst` (jagged star stamp) · `CBCaption` (rotated tab) ·
+`CBBubble` (speech bubble) · `CBCrewDot` (round child portrait + done tick) · `cbPanel`
+(inked panel base). Fixed `CB` palette; `hashStr(id)` gives deterministic per-item rotation.
+
+## Conventions
+- Persistence/state behind contexts: `AuthContext`, `FamilyContext`, `AppSettingsContext`.
+- Pure economy logic in `lib/stars.ts` (TDD'd). No star totals stored — always derived.
+- Feature folders under `src/features/`; design system isolated in `src/design-system/`.

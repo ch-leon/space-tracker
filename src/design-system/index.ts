@@ -1,0 +1,15 @@
+// Comic Book design system — isolated primitives + tokens. Consume these everywhere;
+// never re-inline these styles in feature code.
+export { CB, CB_CARDS, CB_BLOCKS, CB_BORDER, CB_SHADOW } from './tokens'
+export type { CBColor } from './tokens'
+export { CBDots } from './CBDots'
+export type { CBDotsProps } from './CBDots'
+export { CBBurst } from './CBBurst'
+export type { CBBurstProps } from './CBBurst'
+export { CBCaption } from './CBCaption'
+export type { CBCaptionProps } from './CBCaption'
+export { CBBubble } from './CBBubble'
+export type { CBBubbleProps } from './CBBubble'
+export { CBCrewDot } from './CBCrewDot'
+export type { CBCrewDotProps, CrewChild } from './CBCrewDot'
+export { cbPanel } from './cbPanel'

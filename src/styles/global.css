@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+/* ─── Comic Book design tokens ───────────────────────────────────────────────
+   The single fixed CB palette. All colour/type comes from here — no ad-hoc hex
+   elsewhere. Mirrored in src/design-system/tokens.ts for JS/SVG consumers. */
+@theme {
+  --color-cb-ink: #15110d;
+  --color-cb-paper: #f5ead2;
+  --color-cb-paper-hi: #fffdf5;
+  --color-cb-mute: #6f655a;
+
+  --color-cb-red: #e8362a;
+  --color-cb-blue: #2b6fd6;
+  --color-cb-yellow: #ffcf2e;
+  --color-cb-green: #37b46e;
+  --color-cb-pink: #ff7eb0;
+  --color-cb-purple: #8a5cff;
+  --color-cb-orange: #ff8c2e;
+
+  --font-display: 'Bangers', system-ui, sans-serif;
+  --font-body: 'Comic Neue', 'Comic Sans MS', cursive;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--color-cb-paper);
+  font-family: var(--font-body);
+  color: var(--color-cb-ink);
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* ─── Comic Book animations (ported from the prototype) ─────────────────────── */
+@keyframes cb-slap {
+  0% { transform: scale(2.4) rotate(var(--r, -12deg)); opacity: 0; }
+  60% { transform: scale(0.88) rotate(var(--r, -12deg)); opacity: 1; }
+  80% { transform: scale(1.06) rotate(var(--r, -12deg)); }
+  100% { transform: scale(1) rotate(var(--r, -12deg)); }
+}
+@keyframes cb-flame { 0% { transform: scaleY(1); } 100% { transform: scaleY(0.7); } }
+@keyframes cb-boost { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes cb-reward {
+  0% { transform: translateX(-50%) translateY(0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-44px); opacity: 0; }
+}
+@keyframes cb-twinkle {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 0.9; transform: scale(1.2); }
+}
+@keyframes cb-confetti {
+  0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) rotate(var(--rot)); opacity: 0; }
+}
+@keyframes cb-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cb-bob {
+  0%, 100% { transform: translateY(0) scale(1.06); }
+  50% { transform: translateY(-5px) scale(1.06); }
+}
+@keyframes cb-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+/* Honour reduced-motion globally. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

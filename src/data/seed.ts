@@ -1,0 +1,26 @@
+import type { Activity, Child, Family } from '../types'
+import { AVATAR_OPTIONS } from './avatars'
+import { CB } from '../design-system/tokens'
+
+/** The single implicit local family (replaced by real auth in BAK-141). */
+export const SEED_FAMILY: Family = { id: 'local-family', name: 'The Crew' }
+
+export const SEED_CHILDREN: Child[] = [
+  { id: 'leo', name: 'Leo', avatar: AVATAR_OPTIONS[4].src, color: CB.blue },
+  { id: 'mia', name: 'Mia', avatar: AVATAR_OPTIONS[1].src, color: CB.pink },
+  { id: 'sam', name: 'Sam', avatar: AVATAR_OPTIONS[3].src, color: CB.green },
+]
+
+const everyDay = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const
+
+export const SEED_ACTIVITIES: Activity[] = [
+  { id: 'a_teeth_am', type: 'TASK', title: 'Brush Teeth', icon: '🪥', timeBlock: 'MORNING', days: [...everyDay], stars: 5, assignees: ['leo', 'mia', 'sam'] },
+  { id: 'a_bed', type: 'TASK', title: 'Make Bed', icon: '🛏️', timeBlock: 'MORNING', days: [...weekdays], stars: 5, assignees: ['leo', 'mia'] },
+  { id: 'a_dress', type: 'TASK', title: 'Get Dressed', icon: '👕', timeBlock: 'MORNING', days: [...weekdays], stars: 5, assignees: ['leo', 'mia', 'sam'] },
+  { id: 'a_homework', type: 'TASK', title: 'Homework', icon: '📚', timeBlock: 'AFTERNOON', days: [...weekdays], stars: 10, assignees: ['leo', 'mia'] },
+  { id: 'a_soccer', type: 'EVENT', title: 'Soccer Practice', icon: '⚽', timeBlock: 'AFTERNOON', days: ['Tue', 'Thu'], time: '16:30', assignees: ['leo'] },
+  { id: 'a_tidy', type: 'TASK', title: 'Tidy Room', icon: '🧸', timeBlock: 'AFTERNOON', days: [...everyDay], stars: 10, assignees: ['leo', 'mia', 'sam'] },
+  { id: 'a_teeth_pm', type: 'TASK', title: 'Brush Teeth', icon: '🪥', timeBlock: 'BEDTIME', days: [...everyDay], stars: 5, assignees: ['leo', 'mia', 'sam'] },
+  { id: 'a_read', type: 'TASK', title: 'Read a Book', icon: '📖', timeBlock: 'BEDTIME', days: [...everyDay], stars: 10, assignees: ['leo', 'mia', 'sam'] },
+]

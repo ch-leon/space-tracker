@@ -1,0 +1,88 @@
+// Domain model. Shared across contexts, screens, and (later) the Supabase adapter.
+
+export type DayOfWeek = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun'
+export const DAYS: readonly DayOfWeek[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+export type TimeBlock = 'MORNING' | 'AFTERNOON' | 'BEDTIME'
+export const TIME_BLOCKS: readonly TimeBlock[] = ['MORNING', 'AFTERNOON', 'BEDTIME']
+
+export type ActivityType = 'TASK' | 'EVENT'
+
+export interface Family {
+  id: string
+  name: string
+}
+
+export interface Child {
+  id: string
+  name: string
+  avatar: string
+  color: string
+}
+
+export interface Activity {
+  id: string
+  type: ActivityType
+  title: string
+  description?: string
+  timeBlock: TimeBlock
+  days: DayOfWeek[]
+  icon: string
+  /** Task reward (undefined for events). */
+  stars?: number
+  /** Event time chip, e.g. "17:00" (undefined for tasks). */
+  time?: string
+  assignees: string[]
+}
+
+/** A single child completing a single activity on a single date (YYYY-MM-DD). */
+export interface Completion {
+  activityId: string
+  childId: string
+  date: string
+}
+
+export type BonusSource = 'FOCUS' | 'DAYS'
+
+/** Focus/Days star award feeding the daily jar + lifetime bank. */
+export interface BonusStarEvent {
+  id: string
+  source: BonusSource
+  childId: string
+  stars: number
+  date: string
+  meta?: string
+}
+
+export interface Purchase {
+  id: string
+  rewardId: string
+  cost: number
+  date: string
+}
+
+export type RewardCategory = 'TREAT' | 'UNLOCK' | 'BIG'
+
+export interface Reward {
+  id: string
+  category: RewardCategory
+  title: string
+  icon: string
+  cost: number
+  /** One-time unlocks stay unlocked; repeatable rewards can be bought again. */
+  oneTime?: boolean
+}
+
+export interface DailyProgress {
+  date: string
+  pct: number
+}
+
+export interface DailyVariety {
+  date: string
+  isLucky: boolean
+  goalMultiplier: number
+  bonusMultiplier: number
+}
+
+export type MiniAppId = 'quests' | 'focus' | 'days'

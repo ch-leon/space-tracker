@@ -63,14 +63,22 @@ describe('FamilyContext', () => {
     expect(result.current.completions.some((c) => c.childId === first)).toBe(false)
     expect(result.current.activities.every((a) => !a.assignees.includes(first))).toBe(true)
 
-    // drain to one, then the last removal is refused
+    // drain to one, then the last removal must be a TRUE no-op (not a partial data wipe)
     act(() => {
       for (const c of [...result.current.children].slice(1)) result.current.removeChild(c.id)
     })
     expect(result.current.children.length).toBe(1)
     const lastId = result.current.children[0].id
+    const act0 = result.current.activities[0]
+    act(() => {
+      result.current.saveActivity({ ...act0, assignees: [lastId] })
+      result.current.toggleCompletion(act0.id, lastId, '2026-07-05')
+    })
     act(() => result.current.removeChild(lastId))
     expect(result.current.children.length).toBe(1)
+    // refused removal must NOT destroy the surviving child's data
+    expect(result.current.isComplete(act0.id, lastId, '2026-07-05')).toBe(true)
+    expect(result.current.activities.find((a) => a.id === act0.id)?.assignees).toContain(lastId)
   })
 
   it('saveActivity upserts and prunes completions of dropped assignees', () => {

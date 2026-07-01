@@ -45,14 +45,12 @@ export function FamilyProvider({ children: node }: { children: ReactNode }) {
 
   const removeChild = useCallback(
     (id: string) => {
-      setChildren((prev) => {
-        if (prev.length <= 1) return prev // never remove the last child
-        return prev.filter((c) => c.id !== id)
-      })
+      if (children.length <= 1) return // whole op is a no-op — never strip the last child (or its data)
+      setChildren((prev) => prev.filter((c) => c.id !== id))
       setActivities((prev) => prev.map((a) => ({ ...a, assignees: a.assignees.filter((cid) => cid !== id) })))
       setCompletions((prev) => prev.filter((c) => c.childId !== id))
     },
-    [setChildren, setActivities, setCompletions],
+    [children, setChildren, setActivities, setCompletions],
   )
 
   const saveActivity = useCallback(

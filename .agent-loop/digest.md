@@ -39,3 +39,14 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **Checks:** ✅ green on CI (self-hosted) + locally: typecheck · lint · test (30) · build.
 - **Fresh-context review:** ✅ PASS — `runs/20260701-105329-bak138-139-review-tests/review-report.md`.
 - **Undo:** `git revert d6d2fdb`.
+
+---
+
+## 2026-07-01 · BAK-140 · Local data layer + contexts — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/3 → squashed to `main` as `99375ec`.
+- **Gate:** `MERGE_ALLOWED`. Re-sequencing: builds the app against a temporary localStorage layer behind the real context interfaces; Supabase swap tracked in BAK-141.
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (45) · build.
+- **Fresh review:** ✅ PASS. **Deep-review panel:** found 1 correctness blocker (`removeChild` wiped surviving child's data on refused last-child removal) → **fixed in-run + regression test**; security + spec lenses clear.
+- **Follow-ups noted:** BAK-141 (PIN→real KDF), Focus/Days (bonus idempotency), crew filter (clear dangling filterChild).
+- **Undo:** `git revert 99375ec`.

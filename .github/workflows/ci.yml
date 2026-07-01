@@ -11,13 +11,20 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
+    name: Verify (macOS self-hosted)
+    # SECURITY: CI runs on a self-hosted runner (Leon's Mac). Untrusted fork-PR code
+    # must never execute here. Gate to pushes and to PRs whose head branch lives in
+    # this same repo (branches Leon pushed); fork PRs are skipped.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    # GitHub-hosted runners are unavailable on this account (billing), so CI runs on a
+    # self-hosted macOS runner — Leon's Mac. The custom "space-tracker" label ensures
+    # only that machine's space-tracker runner picks up these jobs.
+    runs-on: [self-hosted, macOS, space-tracker]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck

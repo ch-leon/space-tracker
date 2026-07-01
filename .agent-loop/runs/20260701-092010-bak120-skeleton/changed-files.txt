@@ -1,9 +1,13 @@
+.agent-loop/digest.md
+.agent-loop/runs/20260701-092010-bak120-skeleton/changed-files.txt
 .agent-loop/runs/20260701-092010-bak120-skeleton/pr-body.md
 .agent-loop/runs/20260701-092010-bak120-skeleton/review-report.md
 .agent-loop/runs/20260701-092010-bak120-skeleton/risk-report.md
 .agent-loop/runs/20260701-092010-bak120-skeleton/task.md
+.agent-loop/runs/20260701-092010-bak120-skeleton/trace.jsonl
 .agent-loop/runs/20260701-092010-bak120-skeleton/verification.md
 .github/workflows/ci.yml
+docs/ci-self-hosted-runner.md
 eslint.config.js
 index.html
 package-lock.json

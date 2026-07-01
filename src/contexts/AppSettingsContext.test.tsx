@@ -1,0 +1,60 @@
+import type { ReactNode } from 'react'
+import { act, renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { AppSettingsProvider, useAppSettings } from './AppSettingsContext'
+import { dowOf } from '../lib/date'
+
+const wrapper = ({ children }: { children: ReactNode }) => <AppSettingsProvider>{children}</AppSettingsProvider>
+const setup = () => renderHook(() => useAppSettings(), { wrapper })
+
+beforeEach(() => localStorage.clear())
+
+describe('AppSettingsContext', () => {
+  it('defaults selected day to the real today', () => {
+    const { result } = setup()
+    expect(result.current.selectedDay).toBe(dowOf())
+  })
+
+  it('toggles mini-apps but refuses to disable the last one', () => {
+    const { result } = setup()
+    expect(result.current.enabledMiniApps).toContain('quests')
+    act(() => result.current.toggleMiniApp('focus'))
+    act(() => result.current.toggleMiniApp('days'))
+    expect(result.current.enabledMiniApps).toEqual(['quests'])
+    act(() => result.current.toggleMiniApp('quests')) // last one — refused
+    expect(result.current.enabledMiniApps).toEqual(['quests'])
+    act(() => result.current.toggleMiniApp('focus')) // re-enable keeps canonical order
+    expect(result.current.enabledMiniApps).toEqual(['quests', 'focus'])
+  })
+
+  it('adopts a PIN on first entry, then validates it', () => {
+    const { result } = setup()
+    expect(result.current.hasPin).toBe(false)
+    let ok = false
+    act(() => {
+      ok = result.current.enterParentMode('1234')
+    })
+    expect(ok).toBe(true)
+    expect(result.current.parentMode).toBe(true)
+    expect(result.current.hasPin).toBe(true)
+
+    act(() => result.current.exitParentMode())
+    expect(result.current.parentMode).toBe(false)
+
+    let wrong = true
+    act(() => {
+      wrong = result.current.enterParentMode('0000')
+    })
+    expect(wrong).toBe(false)
+    expect(result.current.parentMode).toBe(false)
+
+    act(() => result.current.enterParentMode('1234'))
+    expect(result.current.parentMode).toBe(true)
+  })
+
+  it('reflects sound toggle', () => {
+    const { result } = setup()
+    act(() => result.current.setSoundEnabled(false))
+    expect(result.current.soundEnabled).toBe(false)
+  })
+})

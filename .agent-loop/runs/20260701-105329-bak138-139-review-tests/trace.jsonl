@@ -1,0 +1,5 @@
+{"ts":"2026-07-01T10:53:29","event":"run_start","issues":["BAK-138","BAK-139"],"branch":"leon/bak-138-bak-139-review-followup-tests","risk":"low"}
+{"ts":"2026-07-01T10:55:20","event":"checks","result":"passed","detail":"typecheck,lint,test(30),build"}
+{"ts":"2026-07-01T10:58:00","event":"ci","result":"passed","detail":"self-hosted runner, run 28485977798"}
+{"ts":"2026-07-01T11:00:00","event":"fresh_context_review","result":"passed","detail":"test-quality review — mocks sound, two-way sync guard, no leakage"}
+{"ts":"2026-07-01T11:01:00","event":"merge_policy","token":"MERGE_ALLOWED","detail":"low_risk_checks_passed_review_passed"}

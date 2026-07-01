@@ -28,3 +28,14 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **CI note:** moved to a self-hosted macOS runner because GitHub-hosted runners are billing-blocked on this account (see `docs/ci-self-hosted-runner.md`). Fork-PR execution is gated off.
 - **Follow-ups filed:** BAK-138 (token-sync tests), BAK-139 (CBSound tests).
 - **Undo:** `git revert 8d61b1c` (revert the squashed skeleton commit on `main`).
+
+---
+
+## 2026-07-01 · BAK-138 + BAK-139 · Review follow-up tests — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/2 → squashed to `main` as `d6d2fdb`.
+- **Gate:** `MERGE_ALLOWED` (low_risk_checks_passed_review_passed) — test-only, no high-risk path, no deep-review.
+- **Scope:** two low-risk test-only follow-ups from the BAK-120 review, bundled. `tokens.test.ts` (CB↔@theme sync guard + structural invariants + reduced-motion) and `audio.test.ts` (CBSound behaviour). Tests 9 → 30.
+- **Checks:** ✅ green on CI (self-hosted) + locally: typecheck · lint · test (30) · build.
+- **Fresh-context review:** ✅ PASS — `runs/20260701-105329-bak138-139-review-tests/review-report.md`.
+- **Undo:** `git revert d6d2fdb`.

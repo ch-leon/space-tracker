@@ -62,4 +62,34 @@ describe('ParentModeControl', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByTitle(/enter parent mode/i)).toHaveAttribute('aria-pressed', 'false')
   })
+
+  it('rejects an empty PIN instead of silently adopting it', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(screen.getByTitle(/enter parent mode/i))
+    await user.click(screen.getByRole('button', { name: /set pin/i }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/enter a pin/i)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByTitle(/enter parent mode/i)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('closes on Escape and returns focus to the trigger button', async () => {
+    const user = userEvent.setup()
+    setup()
+    const trigger = screen.getByTitle(/enter parent mode/i)
+    await user.click(trigger)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus()
+  })
+
+  it('cancel also returns focus to the trigger button', async () => {
+    const user = userEvent.setup()
+    setup()
+    const trigger = screen.getByTitle(/enter parent mode/i)
+    await user.click(trigger)
+    await user.click(screen.getByRole('button', { name: /cancel/i }))
+    expect(trigger).toHaveFocus()
+  })
 })

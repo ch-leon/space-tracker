@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { CB, CBCaption, cbPanel } from '../../design-system'
 
@@ -8,6 +8,14 @@ export function ParentModeControl() {
   const [promptOpen, setPromptOpen] = useState(false)
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  const closePrompt = useCallback(() => {
+    setPromptOpen(false)
+    // Return focus to the control that opened the dialog.
+    triggerRef.current?.focus()
+  }, [])
 
   function handleUnlockClick() {
     if (parentMode) {
@@ -21,19 +29,54 @@ export function ParentModeControl() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (pin.length === 0) {
+      setError('Enter a PIN first.')
+      return
+    }
     const ok = enterParentMode(pin)
     if (ok) {
-      setPromptOpen(false)
       setPin('')
       setError(null)
+      closePrompt()
     } else {
       setError('Wrong PIN — try again.')
     }
   }
 
+  // Escape-to-close + a Tab focus trap while the dialog is open — this is the app's
+  // first modal, so the pattern here is what BAK-123's activity modal should follow
+  // (or extract into a shared CBDialog primitive if a third modal needs it).
+  useEffect(() => {
+    if (!promptOpen) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        closePrompt()
+        return
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+        'button, input, [href], select, textarea, [tabindex]:not([tabindex="-1"])',
+      )
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [promptOpen, closePrompt])
+
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         onClick={handleUnlockClick}
         aria-pressed={parentMode}
@@ -45,6 +88,7 @@ export function ParentModeControl() {
 
       {promptOpen && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Enter parent PIN"
@@ -72,7 +116,7 @@ export function ParentModeControl() {
             <div className="mt-4 flex gap-2">
               <button
                 type="button"
-                onClick={() => setPromptOpen(false)}
+                onClick={closePrompt}
                 className="flex-1 border-[3px] border-cb-ink bg-cb-paper-hi py-2 font-display"
               >
                 CANCEL

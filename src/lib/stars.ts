@@ -51,6 +51,60 @@ export function earnedForDay(
   return isLuckyDay(date) ? Math.round(raw * LUCKY_GAIN_MULTIPLIER) : raw
 }
 
+/** Possible stars for one specific child's own tasks on this weekday (unadjusted). */
+export function possibleForChildOnDay(activities: Activity[], childId: string, dayOfWeek: DayOfWeek): number {
+  return tasksOnWeekday(activities, dayOfWeek)
+    .filter((a) => a.assignees.includes(childId))
+    .reduce((sum, a) => sum + (a.stars ?? 0), 0)
+}
+
+/** Stars earned by one specific child on `date` (their own tasks only), lucky-day applied. */
+export function earnedForChildOnDay(
+  activities: Activity[],
+  completions: Completion[],
+  childId: string,
+  date: string,
+  dayOfWeek: DayOfWeek,
+): number {
+  const raw = tasksOnWeekday(activities, dayOfWeek)
+    .filter((a) => a.assignees.includes(childId))
+    .reduce((sum, a) => {
+      const done = completions.some((c) => c.activityId === a.id && c.childId === childId && c.date === date)
+      return sum + (done ? (a.stars ?? 0) : 0)
+    }, 0)
+  return isLuckyDay(date) ? Math.round(raw * LUCKY_GAIN_MULTIPLIER) : raw
+}
+
+export interface BlockCounts {
+  /** Tasks in this block (for this weekday, optionally scoped to one child's assignments). */
+  total: number
+  /** Tasks where every (in-scope) assignee has completed. */
+  done: number
+}
+
+/**
+ * How many of this block's tasks are fully cleared, for the chapter-strip "N/M CLEARED"
+ * label. Events aren't counted — they have no completion state. When `childId` is given,
+ * both `total` and "fully cleared" are scoped to that child's own assignment.
+ */
+export function blockTaskCounts(
+  activities: Activity[],
+  completions: Completion[],
+  dayOfWeek: DayOfWeek,
+  date: string,
+  timeBlock: Activity['timeBlock'],
+  childId?: string,
+): BlockCounts {
+  const tasks = tasksOnWeekday(activities, dayOfWeek).filter(
+    (a) => a.timeBlock === timeBlock && (!childId || a.assignees.includes(childId)),
+  )
+  const isDone = (a: Activity) => {
+    const assignees = childId ? [childId] : a.assignees
+    return assignees.every((cid) => completions.some((c) => c.activityId === a.id && c.childId === cid && c.date === date))
+  }
+  return { total: tasks.length, done: tasks.filter(isDone).length }
+}
+
 /** The day's star goal — possible stars (fallback 50 if none), reduced on a lucky day. */
 export function starGoalForDay(possible: number, date: string): number {
   const base = possible > 0 ? possible : DEFAULT_STAR_GOAL

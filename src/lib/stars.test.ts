@@ -5,8 +5,11 @@ import {
   LUCKY_GAIN_MULTIPLIER,
   LUCKY_GOAL_MULTIPLIER,
   availableStars,
+  blockTaskCounts,
+  earnedForChildOnDay,
   earnedForDay,
   isLuckyDay,
+  possibleForChildOnDay,
   possibleForDay,
   progressPercent,
   starGoalForDay,
@@ -77,6 +80,65 @@ describe('earnedForDay', () => {
     const activities = [task({ id: 'e1', type: 'EVENT', stars: undefined, days: ['Mon'], assignees: ['c1'] })]
     const completions: Completion[] = [{ activityId: 'e1', childId: 'c1', date }]
     expect(earnedForDay(activities, completions, date, 'Mon')).toBe(0)
+  })
+})
+
+describe('possibleForChildOnDay', () => {
+  it('sums only the given child’s own task stars, unmultiplied by co-assignees', () => {
+    const activities = [
+      task({ id: 'a1', days: ['Mon'], stars: 10, assignees: ['c1', 'c2'] }),
+      task({ id: 'a2', days: ['Mon'], stars: 5, assignees: ['c1'] }),
+      task({ id: 'a3', days: ['Mon'], stars: 20, assignees: ['c2'] }), // not c1's
+    ]
+    expect(possibleForChildOnDay(activities, 'c1', 'Mon')).toBe(15)
+  })
+})
+
+describe('earnedForChildOnDay', () => {
+  const date = '2026-07-06'
+  const lucky = isLuckyDay(date)
+
+  it('only counts the given child’s own completed tasks', () => {
+    const activities = [task({ id: 'a1', days: ['Mon'], stars: 10, assignees: ['c1', 'c2'] })]
+    const completions: Completion[] = [
+      { activityId: 'a1', childId: 'c1', date },
+      { activityId: 'a1', childId: 'c2', date }, // different child, should not count for c1
+    ]
+    const expected = lucky ? Math.round(10 * LUCKY_GAIN_MULTIPLIER) : 10
+    expect(earnedForChildOnDay(activities, completions, 'c1', date, 'Mon')).toBe(expected)
+  })
+
+  it('ignores tasks the child is not assigned to', () => {
+    const activities = [task({ id: 'a1', days: ['Mon'], stars: 10, assignees: ['c2'] })]
+    const completions: Completion[] = [{ activityId: 'a1', childId: 'c2', date }]
+    expect(earnedForChildOnDay(activities, completions, 'c1', date, 'Mon')).toBe(0)
+  })
+})
+
+describe('blockTaskCounts', () => {
+  it('counts total and fully-cleared tasks for a block, excluding events', () => {
+    const date = '2026-07-06'
+    const activities = [
+      task({ id: 'a1', timeBlock: 'MORNING', days: ['Mon'], assignees: ['c1'] }),
+      task({ id: 'a2', timeBlock: 'MORNING', days: ['Mon'], assignees: ['c1', 'c2'] }),
+      task({ id: 'e1', type: 'EVENT', stars: undefined, timeBlock: 'MORNING', days: ['Mon'], assignees: ['c1'] }),
+      task({ id: 'a3', timeBlock: 'AFTERNOON', days: ['Mon'], assignees: ['c1'] }), // different block
+    ]
+    const completions: Completion[] = [
+      { activityId: 'a1', childId: 'c1', date }, // a1 fully done (only assignee)
+      { activityId: 'a2', childId: 'c1', date }, // a2 only half done (c2 missing)
+    ]
+    expect(blockTaskCounts(activities, completions, 'Mon', date, 'MORNING')).toEqual({ total: 2, done: 1 })
+  })
+
+  it('scopes both total and done to one child when given', () => {
+    const date = '2026-07-06'
+    const activities = [
+      task({ id: 'a1', timeBlock: 'MORNING', days: ['Mon'], assignees: ['c1'] }),
+      task({ id: 'a2', timeBlock: 'MORNING', days: ['Mon'], assignees: ['c2'] }), // not c1's
+    ]
+    const completions: Completion[] = [{ activityId: 'a1', childId: 'c1', date }]
+    expect(blockTaskCounts(activities, completions, 'Mon', date, 'MORNING', 'c1')).toEqual({ total: 1, done: 1 })
   })
 })
 

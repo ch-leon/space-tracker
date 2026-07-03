@@ -1,0 +1,13 @@
+.agent-loop/runs/20260703-133219-bak126-focus/pr-body.md
+.agent-loop/runs/20260703-133219-bak126-focus/verification.md
+src/design-system/CBConfetti.test.tsx
+src/design-system/CBConfetti.tsx
+src/design-system/index.ts
+src/features/focus/FocusPage.test.tsx
+src/features/focus/FocusPage.tsx
+src/features/focus/modes.test.ts
+src/features/focus/modes.ts
+src/features/quests/Celebration.tsx
+src/features/quests/QuestsPage.tsx
+src/hooks/useStars.test.tsx
+src/hooks/useStars.ts

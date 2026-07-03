@@ -4,7 +4,18 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useStars } from './useStars'
 import { useFamily, FamilyProvider } from '../contexts/FamilyContext'
 import { isLuckyDay } from '../lib/stars'
+import { dowOf } from '../lib/date'
 import type { Activity } from '../types'
+
+function findDate(wantLucky: boolean): string {
+  for (let i = 0; i < 5000; i++) {
+    const d = new Date(2020, 0, 1 + i)
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (isLuckyDay(iso) === wantLucky) return iso
+  }
+  throw new Error(`expected to find a ${wantLucky ? 'lucky' : 'non-lucky'} date in the sample`)
+}
+const findLuckyDate = () => findDate(true)
 
 const wrapper = ({ children }: { children: ReactNode }) => <FamilyProvider>{children}</FamilyProvider>
 
@@ -153,5 +164,62 @@ describe('useStars', () => {
 
     expect(result.current.stars.currentStreak).toBe(3) // unchanged, not re-derived
     expect(result.current.stars.totalStarsEarned).toBe(earnedAfterCross) // bonus not paid twice
+  })
+
+  it('keeps the lifetime ledger exactly equal to earnedForDay even with multiple odd-value completions on a lucky day', () => {
+    // Two 5-star tasks on a lucky day: 5*1.5=7.5 each. Rounding each completion's delta
+    // independently (round(7.5)+round(7.5)=16) would drift from the day-level total
+    // (round(5+5=10 * 1.5)=15) that statsFor/earnedForDay reports for the same day.
+    const luckyDate = findLuckyDate()
+    const dow = dowOf(new Date(`${luckyDate}T00:00:00`))
+    const { result } = setup()
+    const taskA: Activity = { id: 'oddA', type: 'TASK', title: 'A', icon: '⭐', timeBlock: 'MORNING', days: [dow], stars: 5, assignees: ['kid'] }
+    const taskB: Activity = { id: 'oddB', type: 'TASK', title: 'B', icon: '⭐', timeBlock: 'MORNING', days: [dow], stars: 5, assignees: ['kid'] }
+    act(() => {
+      for (const a of [...result.current.family.activities]) result.current.family.deleteActivity(a.id)
+      result.current.family.saveActivity(taskA)
+      result.current.family.saveActivity(taskB)
+    })
+
+    act(() => result.current.stars.toggleTaskCompletion('oddA', 'kid', dow, luckyDate))
+    act(() => result.current.stars.toggleTaskCompletion('oddB', 'kid', dow, luckyDate))
+
+    const dayTotal = result.current.stars.statsFor(dow, luckyDate).earned
+    expect(dayTotal).toBe(15) // round(10 * 1.5) — the correct day-level total
+    expect(result.current.stars.totalStarsEarned).toBe(dayTotal) // ledger matches exactly, no drift
+  })
+
+  it('correctly accounts for two toggles in the same tick (no re-render between them)', () => {
+    const { result } = setup()
+    const dual: Activity = {
+      id: 'dual',
+      type: 'TASK',
+      title: 'Dual',
+      icon: '⭐',
+      timeBlock: 'MORNING',
+      days: ['Mon'],
+      stars: 10,
+      assignees: ['kid1', 'kid2'],
+    }
+    act(() => {
+      for (const a of [...result.current.family.activities]) result.current.family.deleteActivity(a.id)
+      result.current.family.saveActivity(dual)
+    })
+    // Non-lucky, deliberately: on a lucky day the reduced goal (×0.75) can coincidentally
+    // equal a single assignee's own boosted contribution, masking a stale-snapshot bug
+    // behind an accidental "100%" — a real gap this test previously had.
+    const date = findDate(false)
+
+    act(() => {
+      // Both calls fire before React re-renders — the second must still see the
+      // first's effect via the synchronously-advanced ref, not a stale closure.
+      result.current.stars.toggleTaskCompletion('dual', 'kid1', 'Mon', date)
+      result.current.stars.toggleTaskCompletion('dual', 'kid2', 'Mon', date)
+    })
+
+    // Both assignees done -> the day is fully complete, not 50% (the bug's symptom:
+    // the 2nd call would otherwise simulate from a stale pre-1st-toggle snapshot).
+    expect(result.current.stars.statsFor('Mon', date).pct).toBe(100)
+    expect(result.current.stars.currentStreak).toBe(1) // the crossing was correctly detected
   })
 })

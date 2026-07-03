@@ -10,9 +10,11 @@ export interface StoryPanelProps {
   crew: Child[]
   isComplete: (childId: string) => boolean
   onToggle: (childId: string) => void
+  /** Parent-mode only — omit to hide the edit affordance entirely. */
+  onEdit?: () => void
 }
 
-export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle }: StoryPanelProps) {
+export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle, onEdit }: StoryPanelProps) {
   const assignedCrew = crew.filter((c) => activity.assignees.includes(c.id))
   const isEvent = activity.type === 'EVENT'
   const doneCount = assignedCrew.filter((c) => isComplete(c.id)).length
@@ -33,9 +35,19 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle 
         >
           {activity.icon}
         </span>
-        <span className="shrink-0 border-2 border-cb-ink bg-cb-paper px-1.5 py-0.5 font-display text-[11px]">
-          #{index + 1}
-        </span>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="border-2 border-cb-ink bg-cb-paper px-1.5 py-0.5 font-display text-[11px]">#{index + 1}</span>
+          {onEdit && (
+            <button
+              type="button"
+              onClick={onEdit}
+              title={`Edit ${activity.title}`}
+              className="border-2 border-cb-ink bg-cb-paper-hi px-1 py-0.5 text-xs"
+            >
+              ✎
+            </button>
+          )}
+        </div>
       </div>
 
       <h3 className={`mt-2 font-display leading-tight ${shape === 'hero' ? 'text-2xl' : 'text-base'}`}>{activity.title}</h3>

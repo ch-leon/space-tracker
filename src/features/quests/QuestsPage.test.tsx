@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { QuestsPage } from './QuestsPage'
 import { AuthProvider } from '../../contexts/AuthContext'
 import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider } from '../../contexts/AppSettingsContext'
+import { AppSettingsProvider, useAppSettings } from '../../contexts/AppSettingsContext'
 import { dateForDayInWeek, dowOf } from '../../lib/date'
 import { starGoalForDay } from '../../lib/stars'
 import type { Activity, Child } from '../../types'
@@ -19,6 +19,12 @@ function seedFamily(activities: Activity[], children: Child[] = [CHILD_A, CHILD_
   localStorage.setItem('st_completions', JSON.stringify([]))
 }
 
+let settingsApi: ReturnType<typeof useAppSettings>
+function Harness() {
+  settingsApi = useAppSettings()
+  return <QuestsPage />
+}
+
 function renderPage() {
   const Providers = ({ children }: { children: ReactNode }) => (
     <AuthProvider>
@@ -29,9 +35,15 @@ function renderPage() {
   )
   return render(
     <Providers>
-      <QuestsPage />
+      <Harness />
     </Providers>,
   )
+}
+
+function enterParentMode() {
+  act(() => {
+    settingsApi.enterParentMode('0000')
+  })
 }
 
 const crewFilterGroup = () => screen.getByRole('group', { name: /crew filter/i })
@@ -206,5 +218,52 @@ describe('QuestsPage', () => {
     const panelCrew = screen.getByRole('group', { name: /who did t1/i })
     await user.click(within(panelCrew).getByRole('button', { name: 'Ava' }))
     expect(screen.getByText('1/2 CLEARED')).toBeInTheDocument()
+  })
+
+  it('hides add/edit-panel affordances without parent mode, shows them with it', async () => {
+    const today = dowOf()
+    seedFamily([
+      { id: 't1', type: 'TASK', title: 'T1', icon: '⭐', timeBlock: 'MORNING', days: [today], stars: 5, assignees: ['kidA'] },
+    ])
+    renderPage()
+
+    expect(screen.queryByText(/add a panel/i)).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Edit T1')).not.toBeInTheDocument()
+
+    enterParentMode()
+    expect(screen.getByText(/add a panel/i)).toBeInTheDocument()
+    expect(screen.getByTitle('Edit T1')).toBeInTheDocument()
+  })
+
+  it('a parent can add a new activity from the empty-day state', async () => {
+    seedFamily([])
+    const user = userEvent.setup()
+    renderPage()
+    enterParentMode()
+
+    await user.click(screen.getByRole('button', { name: /write panel one/i }))
+    await user.type(screen.getByLabelText('Name'), 'New Quest')
+    await user.click(screen.getByRole('button', { name: 'SAVE' }))
+
+    expect(screen.getByText('New Quest')).toBeInTheDocument()
+  })
+
+  it('a parent can edit an existing panel via its pencil icon', async () => {
+    const today = dowOf()
+    seedFamily([
+      { id: 't1', type: 'TASK', title: 'Old Name', icon: '⭐', timeBlock: 'MORNING', days: [today], stars: 5, assignees: ['kidA'] },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    enterParentMode()
+
+    await user.click(screen.getByTitle('Edit Old Name'))
+    const nameInput = screen.getByDisplayValue('Old Name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'New Name')
+    await user.click(screen.getByRole('button', { name: 'SAVE' }))
+
+    expect(screen.getByText('New Name')).toBeInTheDocument()
+    expect(screen.queryByText('Old Name')).not.toBeInTheDocument()
   })
 })

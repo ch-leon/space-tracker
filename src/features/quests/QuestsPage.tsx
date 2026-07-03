@@ -19,7 +19,8 @@ import { ChapterStrip } from './ChapterStrip'
 import { RocketRail } from './RocketRail'
 import { HeroBanner } from './HeroBanner'
 import { Celebration } from './Celebration'
-import type { TimeBlock } from '../../types'
+import { ActivityModal } from '../activity-modal/ActivityModal'
+import type { Activity, TimeBlock } from '../../types'
 
 const BLOCKS: { block: TimeBlock; label: string }[] = [
   { block: 'MORNING', label: 'MORNING' },
@@ -28,10 +29,12 @@ const BLOCKS: { block: TimeBlock; label: string }[] = [
 ]
 
 export function QuestsPage() {
-  const { activities, children: crew, completions, isComplete } = useFamily()
-  const { selectedDay, setSelectedDay, filterChild, setFilterChild } = useAppSettings()
+  const { activities, children: crew, completions, isComplete, saveActivity, deleteActivity } = useFamily()
+  const { selectedDay, setSelectedDay, filterChild, setFilterChild, parentMode } = useAppSettings()
   const stars = useStars()
   const { phone } = useViewport()
+
+  const [activityModal, setActivityModal] = useState<{ open: boolean; editing?: Activity }>({ open: false })
 
   const date = useMemo(() => dateForDayInWeek(selectedDay), [selectedDay])
 
@@ -88,27 +91,58 @@ export function QuestsPage() {
           <div className="mt-6 text-center" style={cbPanel({ padding: 32, background: CB.paperHi })}>
             <p className="font-display text-2xl">A BLANK PAGE!</p>
             <p className="mt-1 font-body text-sm text-cb-mute">No quests for this day yet.</p>
+            {parentMode && (
+              <button
+                type="button"
+                onClick={() => setActivityModal({ open: true, editing: undefined })}
+                className="mt-3 border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display"
+              >
+                + WRITE PANEL ONE!
+              </button>
+            )}
           </div>
         ) : (
-          BLOCKS.map(({ block, label }) => (
-            <ChapterStrip
-              key={block}
-              label={label}
-              timeBlock={block}
-              activities={boardActivities.filter((a) => a.timeBlock === block)}
-              crew={crew}
-              counts={blockTaskCounts(activities, completions, selectedDay, date, block, filterChild ?? undefined)}
-              isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
-              onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
-              heroActivityId={block === 'BEDTIME' ? heroActivityId : undefined}
-            />
-          ))
+          <>
+            {BLOCKS.map(({ block, label }) => (
+              <ChapterStrip
+                key={block}
+                label={label}
+                timeBlock={block}
+                activities={boardActivities.filter((a) => a.timeBlock === block)}
+                crew={crew}
+                counts={blockTaskCounts(activities, completions, selectedDay, date, block, filterChild ?? undefined)}
+                isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
+                onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
+                heroActivityId={block === 'BEDTIME' ? heroActivityId : undefined}
+                onEditActivity={parentMode ? (a) => setActivityModal({ open: true, editing: a }) : undefined}
+              />
+            ))}
+            {parentMode && (
+              <button
+                type="button"
+                onClick={() => setActivityModal({ open: true, editing: undefined })}
+                className="mt-6 w-full border-[3px] border-dashed border-cb-ink py-3 font-display text-cb-mute"
+              >
+                TO BE CONTINUED… ADD A PANEL!
+              </button>
+            )}
+          </>
         )}
       </div>
 
       {!phone && <RocketRail pct={dayStats.pct} earned={dayStats.earned} goal={dayStats.goal} />}
 
       {showCelebration && <Celebration onDismiss={() => setCelebrationDismissedFor(date)} />}
+
+      <ActivityModal
+        open={activityModal.open}
+        initial={activityModal.editing}
+        defaultDay={selectedDay}
+        crew={crew}
+        onClose={() => setActivityModal({ open: false })}
+        onSave={saveActivity}
+        onDelete={deleteActivity}
+      />
     </div>
   )
 }

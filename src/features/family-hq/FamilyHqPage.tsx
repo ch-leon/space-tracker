@@ -1,5 +1,221 @@
-import { ComingSoonPanel } from '../shell/ComingSoonPanel'
+import { useState } from 'react'
+import { useFamily } from '../../contexts/FamilyContext'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
+import { CB, CBCrewDot, cbPanel } from '../../design-system'
+import { dowOf, todayIso } from '../../lib/date'
+import { earnedForChildOnDay } from '../../lib/stars'
+import { ActivityModal } from '../activity-modal/ActivityModal'
+import { HeroEditorModal } from './HeroEditorModal'
+import type { Activity, Child, MiniAppId } from '../../types'
+
+type Tab = 'heroes' | 'activities' | 'miniapps'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'heroes', label: 'HEROES' },
+  { id: 'activities', label: 'ACTIVITIES' },
+  { id: 'miniapps', label: 'MINI-APPS' },
+]
+
+const MINI_APP_LABELS: Record<MiniAppId, string> = { quests: '🚀 Quests', focus: '⏱️ Focus', days: '🗓️ Days' }
 
 export function FamilyHqPage() {
-  return <ComingSoonPanel title="Family HQ" emoji="👨‍👩‍👧" issue="BAK-123 / BAK-124" />
+  const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =
+    useFamily()
+  const { parentMode, enabledMiniApps, toggleMiniApp } = useAppSettings()
+  const [tab, setTab] = useState<Tab>('heroes')
+
+  const [heroModal, setHeroModal] = useState<{ open: boolean; editing?: Child }>({ open: false })
+  const [activityModal, setActivityModal] = useState<{ open: boolean; editing?: Activity }>({ open: false })
+
+  const today = dowOf()
+  const date = todayIso()
+
+  return (
+    <div>
+      <div className="mb-4 flex gap-2" role="tablist" aria-label="Family HQ">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm ${tab === t.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {!parentMode && (
+        <p className="mb-4 font-body text-sm font-bold text-cb-mute">🔒 Ask a parent to unlock editing.</p>
+      )}
+
+      {tab === 'heroes' && (
+        <div>
+          {crew.length === 0 && <p className="font-body text-sm text-cb-mute">No heroes yet.</p>}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {crew.map((c) => (
+              <div key={c.id} style={cbPanel({ padding: 16, background: CB.paperHi })}>
+                <div className="flex items-center gap-3">
+                  <CBCrewDot child={c} size={48} />
+                  <div>
+                    <p className="font-display text-lg">{c.name}</p>
+                    <p className="font-body text-xs text-cb-mute">
+                      {activities.filter((a) => a.assignees.includes(c.id)).length} quests · ★
+                      {earnedForChildOnDay(activities, completions, c.id, date, today)} today
+                    </p>
+                  </div>
+                </div>
+                {parentMode && (
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setHeroModal({ open: true, editing: c })}
+                      className="border-[3px] border-cb-ink bg-cb-paper-hi px-2 py-1 font-display text-xs"
+                    >
+                      ✎ EDIT
+                    </button>
+                    <button
+                      type="button"
+                      disabled={crew.length <= 1}
+                      title={crew.length <= 1 ? "Can't remove the last hero" : undefined}
+                      onClick={() => {
+                        if (window.confirm(`Remove ${c.name}?`)) removeChild(c.id)
+                      }}
+                      className="border-[3px] border-cb-ink bg-cb-paper-hi px-2 py-1 font-display text-xs text-cb-red disabled:opacity-40"
+                    >
+                      ✕ REMOVE
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {parentMode && (
+            <button
+              type="button"
+              onClick={() => setHeroModal({ open: true, editing: undefined })}
+              className="mt-4 border-[3px] border-dashed border-cb-ink px-4 py-2 font-display"
+            >
+              + NEW HERO
+            </button>
+          )}
+        </div>
+      )}
+
+      {tab === 'activities' && (
+        <div>
+          <div className="overflow-x-auto" style={cbPanel({ background: CB.paperHi })}>
+            <table className="w-full min-w-[640px] border-collapse font-body text-sm">
+              <thead>
+                <tr className="border-b-[3px] border-cb-ink text-left">
+                  <th className="p-2">Name</th>
+                  <th className="p-2">Type</th>
+                  <th className="p-2">Reward</th>
+                  <th className="p-2">Who</th>
+                  {parentMode && <th className="p-2">Actions</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {activities.map((a) => (
+                  <tr key={a.id} className="border-b border-cb-ink/20">
+                    <td className="p-2">
+                      {a.icon} {a.title}
+                    </td>
+                    <td className="p-2">{a.type === 'TASK' ? 'Quest' : 'Event'}</td>
+                    <td className="p-2">{a.type === 'TASK' ? `★${a.stars}` : a.time}</td>
+                    <td className="p-2">
+                      <div className="flex -space-x-2">
+                        {crew
+                          .filter((c) => a.assignees.includes(c.id))
+                          .map((c) => (
+                            <CBCrewDot key={c.id} child={c} size={24} />
+                          ))}
+                      </div>
+                    </td>
+                    {parentMode && (
+                      <td className="p-2">
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            title="Edit"
+                            onClick={() => setActivityModal({ open: true, editing: a })}
+                            className="border-2 border-cb-ink bg-cb-paper-hi px-2 py-0.5"
+                          >
+                            ✎
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete"
+                            onClick={() => {
+                              if (window.confirm(`Delete "${a.title}"? This can't be undone.`)) deleteActivity(a.id)
+                            }}
+                            className="border-2 border-cb-ink bg-cb-paper-hi px-2 py-0.5 text-cb-red"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {parentMode && (
+            <button
+              type="button"
+              onClick={() => setActivityModal({ open: true, editing: undefined })}
+              className="mt-4 border-[3px] border-dashed border-cb-ink px-4 py-2 font-display"
+            >
+              + NEW ACTIVITY
+            </button>
+          )}
+        </div>
+      )}
+
+      {tab === 'miniapps' && (
+        <div className="flex flex-col gap-2">
+          {(Object.keys(MINI_APP_LABELS) as MiniAppId[]).map((id) => {
+            const enabled = enabledMiniApps.includes(id)
+            const isLastEnabled = enabled && enabledMiniApps.length <= 1
+            return (
+              <button
+                key={id}
+                type="button"
+                disabled={!parentMode || isLastEnabled}
+                title={isLastEnabled ? "Can't disable the last mini-app" : undefined}
+                aria-pressed={enabled}
+                onClick={() => toggleMiniApp(id)}
+                className={`flex items-center justify-between border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${enabled ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+              >
+                <span>{MINI_APP_LABELS[id]}</span>
+                <span>{enabled ? 'ON' : 'OFF'}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <HeroEditorModal
+        open={heroModal.open}
+        initial={heroModal.editing}
+        onClose={() => setHeroModal({ open: false })}
+        onSave={(input) => {
+          if (heroModal.editing) updateChild(heroModal.editing.id, input)
+          else addChild(input)
+        }}
+      />
+
+      <ActivityModal
+        open={activityModal.open}
+        initial={activityModal.editing}
+        crew={crew}
+        onClose={() => setActivityModal({ open: false })}
+        onSave={saveActivity}
+        onDelete={deleteActivity}
+      />
+
+    </div>
+  )
 }

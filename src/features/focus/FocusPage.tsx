@@ -1,5 +1,236 @@
-import { ComingSoonPanel } from '../shell/ComingSoonPanel'
+import { useEffect, useRef, useState } from 'react'
+import { useFamily } from '../../contexts/FamilyContext'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
+import { useStars } from '../../hooks/useStars'
+import { usePersistentState } from '../../lib/storage'
+import { dowOf, todayIso } from '../../lib/date'
+import { CBSound } from '../../lib/audio'
+import { CB, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { RocketArt } from '../quests/RocketArt'
+import { formatClock, MISSION_MODES, type MissionMode } from './modes'
+
+type Phase = 'idle' | 'running' | 'paused' | 'done'
+
+interface LogEntry {
+  pilotId: string
+  modeId: MissionMode['id']
+  minutes: number
+  stars: number
+  at: string
+}
 
 export function FocusPage() {
-  return <ComingSoonPanel title="Focus" emoji="⏱️" issue="BAK-126" />
+  const { children: crew } = useFamily()
+  const { parentMode } = useAppSettings()
+  const stars = useStars()
+
+  const [pilotId, setPilotId] = useState<string | null>(crew[0]?.id ?? null)
+  const [modeId, setModeId] = useState<MissionMode['id']>('quick')
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [remainingMs, setRemainingMs] = useState(0)
+  const [showConfetti, setShowConfetti] = useState(false)
+  const [log, setLog] = usePersistentState<LogEntry[]>('st_focus_log', [])
+
+  const endsAtRef = useRef<number | null>(null)
+  const pausedRemainingRef = useRef(0)
+  const firedRef = useRef(false)
+
+  const mode = MISSION_MODES.find((m) => m.id === modeId)!
+  const pilot = crew.find((c) => c.id === pilotId)
+  const displayMs = phase === 'idle' ? mode.minutes * 60_000 : remainingMs
+  const elapsedFraction = 1 - displayMs / (mode.minutes * 60_000)
+
+  const finish = () => {
+    if (firedRef.current) return
+    firedRef.current = true
+    endsAtRef.current = null
+    setRemainingMs(0)
+    setPhase('done')
+    CBSound.play('fanfare')
+    if (pilotId) {
+      stars.addBonusStars(pilotId, mode.stars, dowOf(), todayIso())
+      setLog((prev) =>
+        [{ pilotId, modeId, minutes: mode.minutes, stars: mode.stars, at: new Date().toISOString() }, ...prev].slice(0, 6),
+      )
+    }
+    setShowConfetti(true)
+  }
+
+  // The 250ms tick — only runs while a mission is actually counting down.
+  useEffect(() => {
+    if (phase !== 'running') return
+    const tick = () => {
+      if (endsAtRef.current == null) return
+      const remaining = endsAtRef.current - Date.now()
+      if (remaining <= 0) {
+        setRemainingMs(0)
+        finish()
+      } else {
+        setRemainingMs(remaining)
+      }
+    }
+    tick()
+    const id = window.setInterval(tick, 250)
+    return () => window.clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- finish is stable enough for this effect's purpose; re-running it on every finish identity change would restart the interval unnecessarily
+  }, [phase])
+
+  useEffect(() => {
+    if (!showConfetti) return
+    const t = window.setTimeout(() => setShowConfetti(false), 1500)
+    return () => window.clearTimeout(t)
+  }, [showConfetti])
+
+  function launch() {
+    if (!pilotId) return
+    firedRef.current = false
+    endsAtRef.current = Date.now() + mode.minutes * 60_000
+    setRemainingMs(mode.minutes * 60_000)
+    setPhase('running')
+    CBSound.play('whoosh')
+  }
+
+  function pause() {
+    if (endsAtRef.current == null) return
+    pausedRemainingRef.current = Math.max(0, endsAtRef.current - Date.now())
+    endsAtRef.current = null
+    setPhase('paused')
+  }
+
+  function resume() {
+    endsAtRef.current = Date.now() + pausedRemainingRef.current
+    setPhase('running')
+    CBSound.play('whoosh')
+  }
+
+  function reset() {
+    endsAtRef.current = null
+    firedRef.current = false
+    setRemainingMs(0)
+    setPhase('idle')
+    CBSound.play('unpop')
+  }
+
+  function selectMode(id: MissionMode['id']) {
+    if (phase !== 'idle') return
+    setModeId(id)
+  }
+
+  return (
+    <div className="mx-auto max-w-xl">
+      <fieldset className="mb-4" disabled={phase !== 'idle'}>
+        <legend className="mb-1 font-body text-sm font-bold">Pilot</legend>
+        <div className="flex gap-2" role="group" aria-label="Pilot">
+          {crew.map((c) => (
+            <button key={c.id} type="button" onClick={() => setPilotId(c.id)} aria-pressed={pilotId === c.id} title={c.name}>
+              <CBCrewDot child={c} size={44} ring={pilotId === c.id ? CB.yellow : undefined} />
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset className="mb-4" disabled={phase !== 'idle'}>
+        <legend className="mb-1 font-body text-sm font-bold">Mission length</legend>
+        <div className="flex gap-2" role="group" aria-label="Mission length">
+          {MISSION_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => selectMode(m.id)}
+              aria-pressed={modeId === m.id}
+              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+            >
+              {m.label}
+              <br />
+              {m.minutes}m/★{m.stars}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
+        <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
+        <div className="relative mx-auto mt-4 h-1 w-full max-w-xs border-t-2 border-dashed border-white/50">
+          <div
+            className="absolute -top-3"
+            style={{ left: `calc(${Math.min(100, Math.max(0, elapsedFraction * 100))}% - 13px)`, transition: 'left .25s linear' }}
+          >
+            <RocketArt size={26} />
+          </div>
+        </div>
+
+        {phase === 'done' && pilot && (
+          <p className="mt-4 font-display text-lg text-white">
+            ★+{mode.stars} for {pilot.name}!
+          </p>
+        )}
+
+        <div className="mt-5 flex justify-center gap-2">
+          {phase === 'idle' && (
+            <button
+              type="button"
+              onClick={launch}
+              disabled={!pilotId}
+              className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display disabled:opacity-40"
+            >
+              🚀 LAUNCH
+            </button>
+          )}
+          {phase === 'running' && (
+            <>
+              <button type="button" onClick={pause} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+                ⏸ PAUSE
+              </button>
+              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+                ↺ RESET
+              </button>
+              {parentMode && (
+                <button
+                  type="button"
+                  onClick={finish}
+                  title="Skip (parent mode demo affordance)"
+                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display"
+                >
+                  ⏩ SKIP
+                </button>
+              )}
+            </>
+          )}
+          {phase === 'paused' && (
+            <>
+              <button type="button" onClick={resume} className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display">
+                ▶ RESUME
+              </button>
+              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+                ↺ RESET
+              </button>
+            </>
+          )}
+          {phase === 'done' && (
+            <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display">
+              🚀 LAUNCH AGAIN
+            </button>
+          )}
+        </div>
+      </div>
+
+      {log.length > 0 && (
+        <div className="mt-4">
+          <CBCaption rot={-1}>MISSION LOG</CBCaption>
+          <ul className="mt-2 flex flex-col gap-1">
+            {log.map((entry, i) => {
+              const entryPilot = crew.find((c) => c.id === entry.pilotId)
+              return (
+                <li key={i} className="font-body text-sm" style={cbPanel({ padding: '8px 12px', background: CB.paperHi })}>
+                  {entryPilot?.name ?? 'Someone'} · {entry.minutes}m · ★{entry.stars}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+
+      {showConfetti && <CBConfetti />}
+    </div>
+  )
 }

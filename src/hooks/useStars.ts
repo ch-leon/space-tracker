@@ -3,7 +3,17 @@ import { useFamily } from '../contexts/FamilyContext'
 import { usePersistentState } from '../lib/storage'
 import { toggleCompletionIn } from '../lib/completions'
 import { todayIso } from '../lib/date'
-import { availableStars, earnedForDay, isLuckyDay, possibleForDay, progressPercent, starGoalForDay, streakBonus } from '../lib/stars'
+import {
+  availableStars,
+  earnedForChildOnDay,
+  earnedForDay,
+  isLuckyDay,
+  possibleForChildOnDay,
+  possibleForDay,
+  progressPercent,
+  starGoalForDay,
+  streakBonus,
+} from '../lib/stars'
 import type { Completion, DayOfWeek } from '../types'
 
 interface StarStats {
@@ -19,6 +29,11 @@ interface StarStats {
   streakAwardedDates: Record<string, true>
   currentStreak: number
   longestStreak: number
+  /** Focus/Days bonus stars, attributed per child so a filtered "<Name>'s jar" view can
+   * show that child's own bonus — date -> childId -> stars. Summed for the "everyone"
+   * view. This is a deliberate improvement over the original app's demo, which kept
+   * bonus stars in one un-attributed counter. */
+  bonusByDate: Record<string, Record<string, number>>
 }
 
 const INITIAL_STATS: StarStats = {
@@ -28,6 +43,7 @@ const INITIAL_STATS: StarStats = {
   streakAwardedDates: {},
   currentStreak: 0,
   longestStreak: 0,
+  bonusByDate: {},
 }
 
 /** Consecutive prior local dates (inclusive of `date`) with a recorded 100%+ day. */
@@ -40,6 +56,37 @@ function consecutiveStreakEndingAt(history: Record<string, number>, date: string
     cursor.setDate(cursor.getDate() - 1)
   }
   return streak
+}
+
+function bonusForDate(bonusByDate: StarStats['bonusByDate'], date: string, childId?: string): number {
+  const byChild = bonusByDate[date] ?? {}
+  return childId ? (byChild[childId] ?? 0) : Object.values(byChild).reduce((sum, n) => sum + n, 0)
+}
+
+/**
+ * Recomputes completionHistory/streak state for a day whose pct just changed (from a
+ * task toggle or a bonus-star award) — shared so the two call sites can't disagree on
+ * "when does a streak/bonus get credited."
+ */
+function applyDayOutcome(
+  prev: StarStats,
+  date: string,
+  pct: number,
+): Pick<StarStats, 'completionHistory' | 'currentStreak' | 'longestStreak' | 'streakAwardedDates'> & { streakBonusStars: number } {
+  const completionHistory = { ...prev.completionHistory, [date]: pct }
+  let currentStreak = prev.currentStreak
+  let longestStreak = prev.longestStreak
+  let streakAwardedDates = prev.streakAwardedDates
+  let streakBonusStars = 0
+  // Award at most once per date, ever — not once per "crossing" — so toggling a task (or
+  // finishing another Focus mission) after already hitting 100% can't re-earn the bonus.
+  if (pct >= 100 && !prev.streakAwardedDates[date]) {
+    currentStreak = consecutiveStreakEndingAt(completionHistory, date)
+    longestStreak = Math.max(longestStreak, currentStreak)
+    streakBonusStars = streakBonus(currentStreak)
+    streakAwardedDates = { ...prev.streakAwardedDates, [date]: true }
+  }
+  return { completionHistory, currentStreak, longestStreak, streakAwardedDates, streakBonusStars }
 }
 
 /**
@@ -61,13 +108,18 @@ export function useStars() {
   }, [completions])
 
   const statsFor = useCallback(
-    (dayOfWeek: DayOfWeek, date: string) => {
-      const possible = possibleForDay(activities, dayOfWeek)
-      const earned = earnedForDay(activities, completions, date, dayOfWeek)
+    (dayOfWeek: DayOfWeek, date: string, childId?: string) => {
+      // Scoped to one child's own tasks when childId is given — matches the "<Name>'s
+      // jar" view, which must not be inflated by siblings' possible/earned stars.
+      const possible = childId ? possibleForChildOnDay(activities, childId, dayOfWeek) : possibleForDay(activities, dayOfWeek)
+      const taskEarned = childId
+        ? earnedForChildOnDay(activities, completions, childId, date, dayOfWeek)
+        : earnedForDay(activities, completions, date, dayOfWeek)
+      const earned = taskEarned + bonusForDate(stats.bonusByDate, date, childId)
       const goal = starGoalForDay(possible, date)
       return { possible, earned, goal, pct: progressPercent(earned, goal), lucky: isLuckyDay(date) }
     },
-    [activities, completions],
+    [activities, completions, stats.bonusByDate],
   )
 
   const toggleTaskCompletion = useCallback(
@@ -86,42 +138,50 @@ export function useStars() {
       completionsRef.current = nextCompletions // advance the ref immediately, not on next render
 
       const possible = possibleForDay(activities, dayOfWeek)
-      const earnedAfter = earnedForDay(activities, nextCompletions, date, dayOfWeek)
-      const pct = progressPercent(earnedAfter, starGoalForDay(possible, date))
+      const taskEarnedAfter = earnedForDay(activities, nextCompletions, date, dayOfWeek)
       // Ledger delta = the day-level earned totals' own difference, not an independently
       // rounded per-task amount — guarantees the lifetime ledger can never drift from
       // what earnedForDay reports for any given day, even with multiple lucky-day
       // completions whose individual roundings wouldn't sum to the day's rounded total.
-      const delta = earnedAfter - earnedBefore
+      const delta = taskEarnedAfter - earnedBefore
 
       setStats((prev) => {
         const totalStarsEarned = Math.max(0, prev.totalStarsEarned + delta)
-        const completionHistory = { ...prev.completionHistory, [date]: pct }
-
-        let currentStreak = prev.currentStreak
-        let longestStreak = prev.longestStreak
-        let streakAwardedDates = prev.streakAwardedDates
-        let bonus = 0
-        // Award at most once per date, ever — not once per "crossing" — so a
-        // toggle-off-then-on within the same day can't re-earn the streak bonus.
-        if (pct >= 100 && !prev.streakAwardedDates[date]) {
-          currentStreak = consecutiveStreakEndingAt(completionHistory, date)
-          longestStreak = Math.max(longestStreak, currentStreak)
-          bonus = streakBonus(currentStreak)
-          streakAwardedDates = { ...prev.streakAwardedDates, [date]: true }
-        }
-
-        return {
-          ...prev,
-          totalStarsEarned: totalStarsEarned + bonus,
-          completionHistory,
-          streakAwardedDates,
-          currentStreak,
-          longestStreak,
-        }
+        const pct = progressPercent(taskEarnedAfter + bonusForDate(prev.bonusByDate, date), starGoalForDay(possible, date))
+        // Destructure streakBonusStars out — it's an intermediate value for the ledger
+        // total, not a field of the persisted StarStats shape (spreading applyDayOutcome's
+        // full return would silently leak it into localStorage).
+        const { streakBonusStars, ...dayOutcome } = applyDayOutcome(prev, date, pct)
+        return { ...prev, totalStarsEarned: totalStarsEarned + streakBonusStars, ...dayOutcome }
       })
     },
     [activities, familyToggle, setStats],
+  )
+
+  /**
+   * Focus/Days award — a fixed number of stars for `childId`, independent of task
+   * completion. Feeds the same daily jar (can push the day to 100% and trigger a streak,
+   * same as finishing the last task would) and the lifetime bank. Each call is its own
+   * event — idempotency (e.g. "Days" allowing only one win per day) is the caller's
+   * responsibility, since it differs by source (spec: Focus is one row per mission,
+   * Days is unique per child per day).
+   */
+  const addBonusStars = useCallback(
+    (childId: string, stars: number, dayOfWeek: DayOfWeek, date: string) => {
+      const possible = possibleForDay(activities, dayOfWeek)
+      const taskEarned = earnedForDay(activities, completionsRef.current, date, dayOfWeek)
+
+      setStats((prev) => {
+        const bonusByDate = {
+          ...prev.bonusByDate,
+          [date]: { ...(prev.bonusByDate[date] ?? {}), [childId]: (prev.bonusByDate[date]?.[childId] ?? 0) + stars },
+        }
+        const pct = progressPercent(taskEarned + bonusForDate(bonusByDate, date), starGoalForDay(possible, date))
+        const { streakBonusStars, ...dayOutcome } = applyDayOutcome(prev, date, pct)
+        return { ...prev, totalStarsEarned: prev.totalStarsEarned + stars + streakBonusStars, bonusByDate, ...dayOutcome }
+      })
+    },
+    [activities, setStats],
   )
 
   /** Blocks the spend and returns false if the balance is insufficient. */
@@ -137,6 +197,7 @@ export function useStars() {
   return {
     statsFor,
     toggleTaskCompletion,
+    addBonusStars,
     spendStars,
     available: availableStars(stats.totalStarsEarned, stats.totalStarsSpent),
     totalStarsEarned: stats.totalStarsEarned,

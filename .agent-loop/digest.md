@@ -62,3 +62,28 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **Fresh review:** ✅ PASS — flagged empty-PIN adoption + missing dialog a11y (Escape/focus-trap/focus-return); **fixed in-run** + 3 regression tests. **Deep-review panel:** unanimous clear (correctness/security/spec).
 - **Follow-ups noted (not filed, low priority):** Tab/Shift+Tab wrap-around test for the focus trap; parent-mode-PIN real hashing still tracked under BAK-141.
 - **Undo:** `git revert 705370d`.
+
+---
+
+## 2026-07-03 · BAK-125 (part 1/2) · Star economy engine — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/5 → squashed to `main` as `8e5f851`.
+- **Gate:** `MERGE_ALLOWED` (medium risk — reclassified from the issue's stale `risk:high`
+  label, set back when this was scoped as a Supabase-migration issue; the actual diff
+  touches only `src/lib`/`src/hooks`, no auth/migration/payment path).
+- **Scope:** TDD'd `lib/stars.ts` (lucky day, goal, progress, streak bonus, available) +
+  `useStars` hook (ledger + streak tracking layered over `FamilyContext`). **UI (rocket,
+  celebration, mosaic) is part 2/2, not yet built — BAK-125 stays In Progress.**
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (99) · build.
+- **Fresh review:** ✅ PASS — found a ledger rounding-drift risk and a same-tick
+  double-toggle race, both **fixed in-run**. Fixes were **empirically verified**: stashed
+  them, confirmed the new regression tests actually fail against the pre-fix code, restored
+  them, confirmed pass. One test needed a rewrite after a numeric coincidence (a lucky
+  day's reduced goal happened to equal one assignee's own contribution) masked the bug
+  behind an accidental pass.
+- **Design decision flagged:** the day-picker's weekday label resolves to a real calendar
+  date via "that weekday, in the current week" (`dateForDayInWeek`) — a judgment call to
+  reconcile the day-of-week UI with ADR-0002's per-date completions.
+- **Follow-up noted:** `totalStarsEarned`/`totalStarsSpent` are an interim local ledger,
+  to be superseded by a derived Supabase view in BAK-141.
+- **Undo:** `git revert 8e5f851`.

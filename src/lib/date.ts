@@ -16,6 +16,20 @@ export function dowOf(d: Date = new Date()): DayOfWeek {
   return DOW[d.getDay()]
 }
 
+/** Yesterday/today/tomorrow's weekday labels, relative to `reference` — correctly spans
+ * week/month/year boundaries via native Date arithmetic (not modular label math). */
+export function yesterdayTodayTomorrow(reference: Date = new Date()): {
+  yesterday: DayOfWeek
+  today: DayOfWeek
+  tomorrow: DayOfWeek
+} {
+  const yesterday = new Date(reference)
+  yesterday.setDate(reference.getDate() - 1)
+  const tomorrow = new Date(reference)
+  tomorrow.setDate(reference.getDate() + 1)
+  return { yesterday: dowOf(yesterday), today: dowOf(reference), tomorrow: dowOf(tomorrow) }
+}
+
 /**
  * ISO date for `day` within the Mon–Sun week containing `reference`.
  *

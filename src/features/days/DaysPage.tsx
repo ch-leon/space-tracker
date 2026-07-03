@@ -1,5 +1,174 @@
-import { ComingSoonPanel } from '../shell/ComingSoonPanel'
+import { useMemo, useState } from 'react'
+import { useFamily } from '../../contexts/FamilyContext'
+import { useStars } from '../../hooks/useStars'
+import { usePersistentState } from '../../lib/storage'
+import { dowOf, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
+import { CBSound } from '../../lib/audio'
+import { CB, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { DAY_STICKERS } from './dayStickers'
+import type { DayOfWeek } from '../../types'
+
+type SlotId = 'yesterday' | 'today' | 'tomorrow'
+const SLOTS: { id: SlotId; label: string }[] = [
+  { id: 'yesterday', label: 'YESTERDAY' },
+  { id: 'today', label: 'TODAY' },
+  { id: 'tomorrow', label: 'TOMORROW' },
+]
+
+const WIN_STARS = 5
 
 export function DaysPage() {
-  return <ComingSoonPanel title="Days" emoji="🗓️" issue="BAK-127" />
+  const { children: crew } = useFamily()
+  const stars = useStars()
+  const [playerId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
+  const [daysWins, setDaysWins] = usePersistentState<Record<string, string[]>>('st_days_wins', {})
+
+  const [slots, setSlots] = useState<Record<SlotId, DayOfWeek | null>>({ yesterday: null, today: null, tomorrow: null })
+  const [held, setHeld] = useState<DayOfWeek | null>(null)
+  const [status, setStatus] = useState<'idle' | 'wrong' | 'won'>('idle')
+  const [shakeKey, setShakeKey] = useState(0)
+  // Captured at the moment of THIS win, not re-derived from (already-updated) state —
+  // otherwise the "already earned today" message would show even on a genuine first
+  // win, since setDaysWins below commits in the same render pass as setStatus('won').
+  const [wonWithoutNewStars, setWonWithoutNewStars] = useState(false)
+
+  const answer = useMemo(() => yesterdayTodayTomorrow(), [])
+  const date = todayIso()
+  const alreadyWonToday = playerId ? (daysWins[date] ?? []).includes(playerId) : false
+
+  function checkBoard(next: Record<SlotId, DayOfWeek | null>) {
+    if (!next.yesterday || !next.today || !next.tomorrow) return // not full yet
+    const correct = next.yesterday === answer.yesterday && next.today === answer.today && next.tomorrow === answer.tomorrow
+    if (correct) {
+      const alreadyWonBeforeThisCheck = alreadyWonToday // read before any state mutation below
+      setStatus('won')
+      setWonWithoutNewStars(alreadyWonBeforeThisCheck)
+      CBSound.play('tada')
+      if (playerId && !alreadyWonBeforeThisCheck) {
+        stars.addBonusStars(playerId, WIN_STARS, dowOf(), date)
+        setDaysWins((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), playerId] }))
+      }
+    } else {
+      setStatus('wrong')
+      setShakeKey((k) => k + 1)
+      CBSound.play('nope')
+    }
+  }
+
+  function tapTray(day: DayOfWeek) {
+    if (status === 'won') return
+    setHeld((prev) => (prev === day ? null : day)) // tapping the held one again cancels
+  }
+
+  function tapSlot(slotId: SlotId) {
+    if (status === 'won') return
+    const current = slots[slotId]
+    if (held) {
+      // Place — if the slot was already occupied, its day goes back to "held" (swap).
+      const next = { ...slots, [slotId]: held }
+      setSlots(next)
+      setHeld(current ?? null)
+      setStatus('idle')
+      CBSound.play('pop')
+      checkBoard(next)
+    } else if (current) {
+      // Nothing held — tapping a filled slot lifts it back out.
+      setSlots((prev) => ({ ...prev, [slotId]: null }))
+      setHeld(current)
+      setStatus('idle')
+    }
+  }
+
+  function reset() {
+    setSlots({ yesterday: null, today: null, tomorrow: null })
+    setHeld(null)
+    setStatus('idle')
+  }
+
+  const placedDays = new Set(Object.values(slots).filter((d): d is DayOfWeek => d !== null))
+  const tray = DAY_STICKERS.filter((s) => !placedDays.has(s.day))
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-4 flex items-center gap-2" role="group" aria-label="Player">
+        <span className="font-body text-sm font-bold">Playing as:</span>
+        {crew.map((c) => (
+          <button key={c.id} type="button" onClick={() => setPlayerId(c.id)} aria-pressed={playerId === c.id} title={c.name}>
+            <CBCrewDot child={c} size={36} ring={playerId === c.id ? CB.yellow : undefined} />
+          </button>
+        ))}
+      </div>
+
+      <div
+        className={`grid grid-cols-3 gap-3 ${status === 'wrong' ? 'animate-[cb-shake_0.5s]' : ''}`}
+        key={shakeKey}
+        style={cbPanel({ padding: 20, background: CB.blue })}
+      >
+        {SLOTS.map(({ id, label }) => {
+          const dayInSlot = slots[id]
+          const sticker = dayInSlot ? DAY_STICKERS.find((s) => s.day === dayInSlot) : undefined
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => tapSlot(id)}
+              aria-label={`${label} slot${sticker ? `, ${sticker.day}` : ', empty'}`}
+              className={`flex h-28 flex-col items-center justify-center gap-1 border-[3px] ${id === 'today' ? 'border-cb-yellow' : 'border-white/60'}`}
+              style={{ background: sticker ? sticker.color : 'rgba(255,255,255,0.15)' }}
+            >
+              <span className="font-display text-xs text-white">{label}</span>
+              <span className="text-3xl">{sticker?.emoji ?? ''}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {status === 'wrong' && (
+        <p role="alert" className="mt-3 text-center font-display text-lg text-cb-red">
+          NOT IN ORDER YET
+        </p>
+      )}
+
+      {status === 'won' && (
+        <div className="mt-3 text-center">
+          <CBCaption color={CB.green} rot={-1}>
+            AMAZING! ★ +{WIN_STARS}
+          </CBCaption>
+          {wonWithoutNewStars && (
+            <p className="mt-1 font-body text-xs text-cb-mute">(Already earned today's stars — nice replay though!)</p>
+          )}
+        </div>
+      )}
+
+      <div className="mt-6 flex flex-wrap justify-center gap-3" role="group" aria-label="Day tray">
+        {tray.map((s) => (
+          <button
+            key={s.day}
+            type="button"
+            onClick={() => tapTray(s.day)}
+            aria-pressed={held === s.day}
+            title={s.day}
+            className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 border-[3px] border-cb-ink text-xs font-bold"
+            style={{
+              background: s.color,
+              transform: held === s.day ? 'translateY(-8px) scale(1.08)' : undefined,
+              transition: 'transform .15s ease',
+            }}
+          >
+            <span className="text-2xl">{s.emoji}</span>
+            {s.day.toUpperCase()}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6 flex justify-center">
+        <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+          ↺ RESET
+        </button>
+      </div>
+
+      {/* Confetti fires on every win, replay or not — only the star award is idempotent. */}
+      {status === 'won' && <CBConfetti />}
+    </div>
+  )
 }

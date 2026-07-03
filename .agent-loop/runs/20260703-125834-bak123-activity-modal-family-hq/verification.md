@@ -27,8 +27,11 @@ purely UI + the parent-mode gating its own acceptance criteria require.
   ADD A PANEL!" CTAs, plus a per-panel ✎ edit icon — all deferred from the earlier PR,
   now that the modal exists.
 - **Parent-mode gating**, per this issue's own acceptance criteria: every mutating
-  control (add/edit/delete/remove/toggle) is hidden — not just disabled — when
-  `!parentMode`, with a "🔒 Ask a parent to unlock editing" notice on Family HQ.
+  control is inaccessible when `!parentMode`. Add/edit/delete/remove controls (Heroes,
+  Activities, Quests page) are **hidden** entirely; the **mini-app toggles are `disabled`**
+  rather than hidden (a deliberate difference — kids can still see which mini-apps exist,
+  just can't flip them). A "🔒 Ask a parent to unlock editing" notice shows on Family HQ.
+  *(Corrected after review flagged this doc originally overstated "hidden" everywhere.)*
 
 ## Two real bugs caught before they shipped
 1. **Focus-capture race**: the title input's native `autoFocus` attribute steals focus

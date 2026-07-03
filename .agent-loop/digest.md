@@ -159,3 +159,36 @@ Append-only log of merges and holds. Each entry carries an undo line.
   (reverted after confirming), rather than trusting the description. Corrected the bug's
   framing (introduced by this PR's own refactor, not a pre-existing issue).
 - **Undo:** `git revert 5315f4d`.
+
+---
+
+## 2026-07-03 · BAK-127 · Days "Time Explorer" learning game — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/9 → squashed to `main` as `4d49ac9`.
+- **Gate:** `MERGE_ALLOWED` (medium, reclassified from stale `risk:high` — diff is entirely
+  `src/` + run artifacts, no auth/supabase/migration paths touched).
+- **Scope:** tap-to-place yesterday/today/tomorrow puzzle with fixed day-stickers, swap/
+  lift-back placement semantics, wrong-board shake, correct-board confetti + "AMAZING! ★
+  +5". Added `yesterdayTodayTomorrow()` (native `Date` arithmetic, correctly spans week/
+  month/year boundaries) to `lib/date.ts`. Star award idempotent per (child, date) via a
+  small `st_days_wins` ledger key; celebration always fires, replay or not.
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (182) · build.
+  **Manually verified live** in-browser: full tap/swap/lift-back mechanics, win state,
+  confetti, clean localStorage ledger shape, idempotent-but-still-celebrates replay.
+- **Bugs caught before merge** (manual browser testing, not by the initial test suite):
+  (1) the "already earned today" message incorrectly showed on a genuine first win — a
+  reactive state read raced against the same handler's own state update; fixed by
+  freezing the verdict into dedicated state. (2) confetti was incorrectly suppressed on
+  replay wins, contradicting the intended "celebration always fires" design; fixed to
+  fire unconditionally on a correct solve.
+- **Fresh review:** ✅ approve-with-nits — mutation-tested the idempotency and confetti
+  logic directly (reintroduced both fixed bugs one at a time) and confirmed the shipped
+  runtime is correct on every axis tried. Two real gaps found and fixed before merge: the
+  test suite never actually asserted confetti renders (so the replay-suppression bug
+  could have silently regressed) — added assertions that fail when the bug is
+  reintroduced (verified); and a comment misattributed the "already earned" fix to
+  read-ordering rather than the actual mechanism (the separate frozen-verdict state) —
+  corrected so a future edit wouldn't remove the wrong thing. Nit not actioned (cosmetic,
+  no data-integrity impact): switching the "Playing as" child mid-win doesn't reset the
+  board.
+- **Undo:** `git revert 4d49ac9`.

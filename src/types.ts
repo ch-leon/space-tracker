@@ -67,6 +67,7 @@ export interface Reward {
   id: string
   category: RewardCategory
   title: string
+  description: string
   icon: string
   cost: number
   /** One-time unlocks stay unlocked; repeatable rewards can be bought again. */

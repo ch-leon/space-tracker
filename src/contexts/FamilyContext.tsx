@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 import type { Activity, Child, Completion } from '../types'
 import { usePersistentState } from '../lib/storage'
 import { newId } from '../lib/id'
+import { toggleCompletionIn } from '../lib/completions'
 import { SEED_ACTIVITIES, SEED_CHILDREN } from '../data/seed'
 
 interface FamilyValue {
@@ -75,11 +76,7 @@ export function FamilyProvider({ children: node }: { children: ReactNode }) {
 
   const toggleCompletion = useCallback(
     (activityId: string, childId: string, date: string) => {
-      setCompletions((prev) => {
-        const idx = prev.findIndex((c) => c.activityId === activityId && c.childId === childId && c.date === date)
-        if (idx >= 0) return prev.filter((_, i) => i !== idx)
-        return [...prev, { activityId, childId, date }]
-      })
+      setCompletions((prev) => toggleCompletionIn(prev, activityId, childId, date))
     },
     [setCompletions],
   )

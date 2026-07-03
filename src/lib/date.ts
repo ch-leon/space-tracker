@@ -1,4 +1,4 @@
-import type { DayOfWeek } from '../types'
+import { DAYS, type DayOfWeek } from '../types'
 
 // getDay(): 0 = Sunday … 6 = Saturday
 const DOW: readonly DayOfWeek[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -14,4 +14,22 @@ export function todayIso(d: Date = new Date()): string {
 /** Day-of-week label for a date. */
 export function dowOf(d: Date = new Date()): DayOfWeek {
   return DOW[d.getDay()]
+}
+
+/**
+ * ISO date for `day` within the Mon–Sun week containing `reference`.
+ *
+ * The Quests day picker selects a day-of-week label (per the design), but completions
+ * are keyed by a real calendar date (ADR-0002). This resolves the picker to "that
+ * weekday, in the current week" — lets a parent catch up on an earlier day this week
+ * without abandoning per-date completion correctness.
+ */
+export function dateForDayInWeek(day: DayOfWeek, reference: Date = new Date()): string {
+  const jsDow = reference.getDay() // 0=Sun..6=Sat
+  const daysSinceMonday = jsDow === 0 ? 6 : jsDow - 1
+  const monday = new Date(reference)
+  monday.setDate(reference.getDate() - daysSinceMonday)
+  const target = new Date(monday)
+  target.setDate(monday.getDate() + DAYS.indexOf(day)) // DAYS = ['Mon', ..., 'Sun']
+  return todayIso(target)
 }

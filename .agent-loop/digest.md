@@ -109,3 +109,29 @@ Append-only log of merges and holds. Each entry carries an undo line.
   (FEATURE_SPEC gap), CrewFilter's awkward accessible name. **Follow-up filed:** BAK-142
   (celebration dismissal not scoped per crew-filter — rare edge case).
 - **Undo:** `git revert 8f462e0`.
+
+---
+
+## 2026-07-03 · BAK-123 · Activity modal + Family HQ complete — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/7 → squashed to `main` as `9ec2665`.
+- **Gate:** `MERGE_ALLOWED` (medium, reclassified from stale `risk:high`).
+- **Scope:** activity create/edit/delete modal, Family HQ (Heroes/Activities/Mini-apps),
+  wiring the Quests page's deferred add-panel/edit-pencil affordances. `saveActivity`/
+  `deleteActivity`/`addChild`/`updateChild`/`removeChild` already existed from BAK-140 —
+  this was UI + parent-mode gating (this issue's own explicit acceptance criterion).
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (146) · build.
+  **Manually verified live in-browser**: all 3 Family HQ tabs, real confirm()-gated
+  delete (both decline/confirm paths), parent-mode live-hiding/disabling every gated
+  control, add-panel creating a real activity end to end.
+- **Extracted `CBDialog`** (shared overlay/Escape/focus-trap/focus-return) once a third
+  modal needed the pattern already duplicated twice (`ParentModeControl`, `ActivityModal`).
+- **Two real bugs caught before shipping:** a focus-restore race where native `autoFocus`
+  beat React's effect timing (fixed: capture during render, not an effect); a duplicate
+  emoji key (caught by an unrelated test's React warning).
+- **Fresh review:** ✅ PASS — enumerated all 6 mutating-action categories, all correctly
+  gated (5 hidden, mini-app toggle intentionally disabled-not-hidden). Caught that my own
+  verification doc overstated "hidden everywhere" — corrected. **Follow-ups filed:**
+  BAK-143 (ARIA tabpanel association), BAK-144 (defense-in-depth parentMode checks inside
+  context mutators — a convention decision for later, not a live issue).
+- **Undo:** `git revert 9ec2665`.

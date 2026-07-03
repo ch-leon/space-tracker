@@ -41,6 +41,10 @@ function tapSlot(label: RegExp) {
   act(() => fireEvent.click(screen.getByRole('button', { name: label })))
 }
 
+function confettiIsShowing(container: HTMLElement) {
+  return container.querySelector('[aria-hidden].fixed') !== null
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.useFakeTimers()
@@ -102,7 +106,7 @@ describe('DaysPage', () => {
 
   it('all three correct awards stars once and shows the win state', () => {
     seed()
-    renderPage()
+    const { container } = renderPage()
     tapTray('Tue')
     tapSlot(/yesterday slot/i)
     tapTray('Wed')
@@ -115,6 +119,7 @@ describe('DaysPage', () => {
     // first win — it previously did, because the check re-derived its answer from
     // state that had already been updated by this same win.
     expect(screen.queryByText(/already earned today's stars/i)).not.toBeInTheDocument()
+    expect(confettiIsShowing(container)).toBe(true)
     const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
     expect(stats.totalStarsEarned).toBe(5)
     const wins = JSON.parse(localStorage.getItem('st_days_wins')!)
@@ -151,7 +156,7 @@ describe('DaysPage', () => {
 
   it('does not re-award stars for a second win the same day, but still celebrates', () => {
     seed()
-    renderPage()
+    const { container } = renderPage()
     const win = () => {
       tapTray('Tue')
       tapSlot(/yesterday slot/i)
@@ -167,6 +172,9 @@ describe('DaysPage', () => {
     win()
     expect(screen.getByText(/AMAZING! ★ \+5/i)).toBeInTheDocument() // still celebrates
     expect(screen.getByText(/already earned today's stars/i)).toBeInTheDocument()
+    // Regression: confetti must still fire on a replay win — only the star award is
+    // idempotent, the celebration itself is not.
+    expect(confettiIsShowing(container)).toBe(true)
     expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5) // not 10
   })
 })

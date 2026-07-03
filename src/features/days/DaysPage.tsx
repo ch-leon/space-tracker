@@ -27,9 +27,10 @@ export function DaysPage() {
   const [held, setHeld] = useState<DayOfWeek | null>(null)
   const [status, setStatus] = useState<'idle' | 'wrong' | 'won'>('idle')
   const [shakeKey, setShakeKey] = useState(0)
-  // Captured at the moment of THIS win, not re-derived from (already-updated) state —
-  // otherwise the "already earned today" message would show even on a genuine first
-  // win, since setDaysWins below commits in the same render pass as setStatus('won').
+  // Freezes the "already won today" verdict for the win-message JSX at the moment of
+  // THIS check. Without this, the message would re-derive from `alreadyWonToday` on
+  // re-render — which by then reflects the win this very check just recorded — so a
+  // genuine first win would incorrectly read back as "already earned".
   const [wonWithoutNewStars, setWonWithoutNewStars] = useState(false)
 
   const answer = useMemo(() => yesterdayTodayTomorrow(), [])

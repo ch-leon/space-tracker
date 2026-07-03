@@ -17,6 +17,7 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle 
   const isEvent = activity.type === 'EVENT'
   const doneCount = assignedCrew.filter((c) => isComplete(c.id)).length
   const allDone = !isEvent && assignedCrew.length > 0 && doneCount === assignedCrew.length
+  const partiallyDone = !isEvent && doneCount > 0 && !allDone
   const rot = rotationFor(activity.id, 1.5)
 
   return (
@@ -39,6 +40,14 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle 
 
       <h3 className={`mt-2 font-display leading-tight ${shape === 'hero' ? 'text-2xl' : 'text-base'}`}>{activity.title}</h3>
       {activity.description && <p className="mt-0.5 font-body text-xs text-cb-mute">{activity.description}</p>}
+
+      {partiallyDone && (
+        <div className="mt-1 inline-block">
+          <CBCaption color={CB.orange} rot={0} style={{ color: '#fff', fontSize: 11, padding: '2px 8px' }}>
+            IN PROGRESS
+          </CBCaption>
+        </div>
+      )}
 
       <div className="mt-2 flex items-center justify-between gap-2">
         {isEvent ? (

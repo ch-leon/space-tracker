@@ -71,6 +71,34 @@ describe('QuestsPage', () => {
     expect(screen.getByText('DONE!')).toBeInTheDocument()
   })
 
+  it('shows an IN PROGRESS badge when some but not all assignees are done', async () => {
+    const today = dowOf()
+    const task: Activity = {
+      id: 'shared',
+      type: 'TASK',
+      title: 'Shared Task',
+      icon: '⭐',
+      timeBlock: 'MORNING',
+      days: [today],
+      stars: 10,
+      assignees: ['kidA', 'kidB'],
+    }
+    seedFamily([task])
+    const user = userEvent.setup()
+    renderPage()
+
+    expect(screen.queryByText('IN PROGRESS')).not.toBeInTheDocument()
+    const panelCrew = screen.getByRole('group', { name: /who did shared task/i })
+    await user.click(within(panelCrew).getByRole('button', { name: 'Ava' }))
+
+    expect(screen.getByText('IN PROGRESS')).toBeInTheDocument()
+    expect(screen.queryByText('DONE!')).not.toBeInTheDocument()
+
+    await user.click(within(panelCrew).getByRole('button', { name: 'Ben' }))
+    expect(screen.queryByText('IN PROGRESS')).not.toBeInTheDocument()
+    expect(screen.getByText('DONE!')).toBeInTheDocument()
+  })
+
   it('events show a time chip and no completion control', () => {
     const today = dowOf()
     const event: Activity = {

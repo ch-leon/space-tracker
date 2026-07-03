@@ -28,6 +28,7 @@ export function CrewFilter({ crew, filterChild, onSelect, starsFor }: CrewFilter
           type="button"
           onClick={() => onSelect(c.id)}
           aria-pressed={filterChild === c.id}
+          aria-label={`Filter to ${c.name}, ${starsFor(c.id)} stars`}
           className="flex shrink-0 items-center gap-1.5"
         >
           <span

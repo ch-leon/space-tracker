@@ -32,15 +32,18 @@ already has a pilot selector, I attribute each bonus to that specific child and 
 filtered "<Name>'s jar" view show their own bonus too (not just the aggregate) — more
 correct than the demo's limitation, not a deviation from the actual intent.
 
-## A real bug found via manual browser inspection, not tests
-`applyDayOutcome`'s return value includes `streakBonusStars` (an intermediate value for
-computing the ledger total). Both call sites spread the *entire* return object into the
-persisted `StarStats`, silently leaking that field into `localStorage` even though it's
-not part of the declared type — TypeScript's structural typing doesn't flag extra
-properties from a spread the way it would an object literal. Caught by inspecting
+## A bug caught before merge via manual browser inspection, not tests
+Precision note (per review): `applyDayOutcome` is new *in this PR* — extracted from
+`toggleTaskCompletion`'s inline streak logic to share it with `addBonusStars`. That
+refactor introduced the bug, it wasn't a latent pre-existing one. Its return value
+includes `streakBonusStars` (an intermediate value for computing the ledger total), and
+both call sites spread the *entire* return object into persisted `StarStats`, silently
+leaking that field into `localStorage` — TypeScript's structural typing doesn't flag
+extra properties from a spread the way it would an object literal. Caught by inspecting
 `localStorage.getItem('st_star_stats')` in the browser during verification, not by any
-automated test. Fixed by destructuring `streakBonusStars` out before spreading the rest;
-added a regression test asserting the persisted object's keys exactly match `StarStats`.
+automated test, before this ever reached `main`. Fixed by destructuring `streakBonusStars`
+out before spreading the rest; added a regression test asserting the persisted object's
+keys exactly match `StarStats`.
 
 ## Timer testing note
 `userEvent` + `vi.useFakeTimers()` hung indefinitely on the second interaction in every

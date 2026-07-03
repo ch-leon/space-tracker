@@ -8,15 +8,19 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    // Baseline PWA registration. Full manifest + icons land in BAK-129.
     VitePWA({
       registerType: 'autoUpdate',
+      includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Space Tracker',
         short_name: 'Space Tracker',
         display: 'standalone',
         theme_color: '#e8362a',
         background_color: '#f5ead2',
+        icons: [
+          { src: 'app-icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'app-icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
       },
     }),
   ],

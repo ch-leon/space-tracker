@@ -110,6 +110,7 @@ describe('useStars', () => {
         totalStarsSpent: 0,
         completionHistory: { '2026-07-04': 100, '2026-07-05': 100 },
         streakAwardedDates: { '2026-07-04': true, '2026-07-05': true },
+        bonusByDate: {},
         currentStreak: 2,
         longestStreak: 2,
       }),
@@ -142,6 +143,7 @@ describe('useStars', () => {
         totalStarsSpent: 0,
         completionHistory: { '2026-07-04': 100, '2026-07-05': 100 },
         streakAwardedDates: { '2026-07-04': true, '2026-07-05': true },
+        bonusByDate: {},
         currentStreak: 2,
         longestStreak: 2,
       }),
@@ -221,5 +223,67 @@ describe('useStars', () => {
     // the 2nd call would otherwise simulate from a stale pre-1st-toggle snapshot).
     expect(result.current.stars.statsFor('Mon', date).pct).toBe(100)
     expect(result.current.stars.currentStreak).toBe(1) // the crossing was correctly detected
+  })
+
+  it('addBonusStars adds to the lifetime ledger and to the day/child-scoped jar', () => {
+    const { result } = setup()
+    const date = '2026-07-06'
+    act(() => result.current.stars.addBonusStars('kid', 4, 'Mon', date))
+
+    expect(result.current.stars.totalStarsEarned).toBe(4)
+    expect(result.current.stars.statsFor('Mon', date, 'kid').earned).toBeGreaterThanOrEqual(4)
+    expect(result.current.stars.statsFor('Mon', date).earned).toBeGreaterThanOrEqual(4) // also counts for "everyone"
+  })
+
+  it('does not leak an internal helper field into the persisted ledger shape', () => {
+    // Regression: applyDayOutcome's return value includes a `streakBonusStars` field
+    // used only to compute the ledger total — spreading it wholesale into StarStats
+    // (instead of destructuring it out first) silently persisted a stray key.
+    const { result } = setup()
+    act(() => result.current.stars.addBonusStars('kid', 4, 'Mon', '2026-07-06'))
+    const persisted = JSON.parse(localStorage.getItem('st_star_stats')!)
+    expect(Object.keys(persisted).sort()).toEqual(
+      ['totalStarsEarned', 'totalStarsSpent', 'completionHistory', 'streakAwardedDates', 'currentStreak', 'longestStreak', 'bonusByDate'].sort(),
+    )
+  })
+
+  it('a bonus award attributed to one child does not inflate a different child’s jar', () => {
+    const { result } = setup()
+    const date = '2026-07-06'
+    act(() => result.current.stars.addBonusStars('kid', 4, 'Mon', date))
+    expect(result.current.stars.statsFor('Mon', date, 'someone-else').earned).toBe(0)
+  })
+
+  it('a bonus award can push the day to 100% and award a streak, same as a task completion would', () => {
+    localStorage.setItem(
+      'st_star_stats',
+      JSON.stringify({
+        totalStarsEarned: 0,
+        totalStarsSpent: 0,
+        completionHistory: { '2026-07-04': 100, '2026-07-05': 100 },
+        streakAwardedDates: { '2026-07-04': true, '2026-07-05': true },
+        bonusByDate: {},
+        currentStreak: 2,
+        longestStreak: 2,
+      }),
+    )
+    const { result } = setup()
+    act(() => {
+      for (const a of [...result.current.family.activities]) result.current.family.deleteActivity(a.id)
+    })
+    // No tasks at all today — the bonus alone must be able to reach the (fallback) goal.
+    act(() => result.current.stars.addBonusStars('kid', 50, 'Mon', '2026-07-06'))
+
+    expect(result.current.stars.currentStreak).toBe(3)
+    expect(result.current.stars.totalStarsEarned).toBe(50 + 5) // mission stars + streak-3 bonus
+  })
+
+  it('does not double-count a bonus if statsFor is called for the same date twice (pure read, no side effect)', () => {
+    const { result } = setup()
+    const date = '2026-07-06'
+    act(() => result.current.stars.addBonusStars('kid', 4, 'Mon', date))
+    const first = result.current.stars.statsFor('Mon', date, 'kid').earned
+    const second = result.current.stars.statsFor('Mon', date, 'kid').earned
+    expect(second).toBe(first)
   })
 })

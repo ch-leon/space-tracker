@@ -4,14 +4,7 @@ import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { useViewport } from '../../hooks/useViewport'
 import { dateForDayInWeek } from '../../lib/date'
-import {
-  blockTaskCounts,
-  earnedForChildOnDay,
-  isLuckyDay,
-  possibleForChildOnDay,
-  progressPercent,
-  starGoalForDay,
-} from '../../lib/stars'
+import { blockTaskCounts } from '../../lib/stars'
 import { CB, CBCaption, cbPanel } from '../../design-system'
 import { DayPicker } from './DayPicker'
 import { CrewFilter } from './CrewFilter'
@@ -39,16 +32,9 @@ export function QuestsPage() {
   const date = useMemo(() => dateForDayInWeek(selectedDay), [selectedDay])
 
   // When a crew filter is active, the whole scoreboard (jar tally + rocket) scopes to
-  // that child's own tasks — not the family aggregate — matching the "<Name>'s jar" label.
-  const familyStats = stars.statsFor(selectedDay, date)
-  const dayStats = filterChild
-    ? (() => {
-        const possible = possibleForChildOnDay(activities, filterChild, selectedDay)
-        const earned = earnedForChildOnDay(activities, completions, filterChild, date, selectedDay)
-        const goal = starGoalForDay(possible, date)
-        return { possible, earned, goal, pct: progressPercent(earned, goal), lucky: isLuckyDay(date) }
-      })()
-    : familyStats
+  // that child's own tasks + bonus stars — not the family aggregate — matching the
+  // "<Name>'s jar" label. `statsFor`'s optional childId does this scoping for us.
+  const dayStats = stars.statsFor(selectedDay, date, filterChild ?? undefined)
 
   const boardActivities = useMemo(
     () => activities.filter((a) => a.days.includes(selectedDay) && (!filterChild || a.assignees.includes(filterChild))),
@@ -74,7 +60,7 @@ export function QuestsPage() {
             crew={crew}
             filterChild={filterChild}
             onSelect={setFilterChild}
-            starsFor={(childId) => earnedForChildOnDay(activities, completions, childId, date, selectedDay)}
+            starsFor={(childId) => stars.statsFor(selectedDay, date, childId).earned}
           />
         </div>
 

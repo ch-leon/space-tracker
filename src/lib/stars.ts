@@ -1,0 +1,78 @@
+import type { Activity, Completion, DayOfWeek } from '../types'
+import { hashStr } from './hash'
+
+export const LUCKY_DAY_CHANCE = 0.2
+export const LUCKY_GOAL_MULTIPLIER = 0.75
+export const LUCKY_GAIN_MULTIPLIER = 1.5
+export const DEFAULT_STAR_GOAL = 50
+
+/** [streakLength threshold, bonus stars], checked highest-first. */
+const STREAK_THRESHOLDS: readonly (readonly [number, number])[] = [
+  [30, 100],
+  [14, 50],
+  [7, 20],
+  [3, 5],
+]
+
+/**
+ * Whether `dateIso` is a "lucky day" — 20% of calendar dates, deterministic (not
+ * re-rolled on every render, and needs no persisted flag: it's a pure function of the
+ * date itself, namespaced so it can never collide with unrelated `hashStr` callers
+ * like the design system's per-item rotation).
+ */
+export function isLuckyDay(dateIso: string): boolean {
+  const unit = (hashStr(`lucky:${dateIso}`) % 1000) / 1000
+  return unit < LUCKY_DAY_CHANCE
+}
+
+function tasksOnWeekday(activities: Activity[], dayOfWeek: DayOfWeek): Activity[] {
+  return activities.filter((a) => a.type === 'TASK' && a.days.includes(dayOfWeek))
+}
+
+/** Total possible stars for tasks recurring on this weekday (unadjusted by lucky day). */
+export function possibleForDay(activities: Activity[], dayOfWeek: DayOfWeek): number {
+  return tasksOnWeekday(activities, dayOfWeek).reduce((sum, a) => sum + (a.stars ?? 0) * a.assignees.length, 0)
+}
+
+/** Stars actually earned on `date` from completions, lucky-day gain multiplier applied. */
+export function earnedForDay(
+  activities: Activity[],
+  completions: Completion[],
+  date: string,
+  dayOfWeek: DayOfWeek,
+): number {
+  const tasks = tasksOnWeekday(activities, dayOfWeek)
+  const raw = tasks.reduce((sum, a) => {
+    const doneCount = a.assignees.filter((childId) =>
+      completions.some((c) => c.activityId === a.id && c.childId === childId && c.date === date),
+    ).length
+    return sum + doneCount * (a.stars ?? 0)
+  }, 0)
+  return isLuckyDay(date) ? Math.round(raw * LUCKY_GAIN_MULTIPLIER) : raw
+}
+
+/** The day's star goal — possible stars (fallback 50 if none), reduced on a lucky day. */
+export function starGoalForDay(possible: number, date: string): number {
+  const base = possible > 0 ? possible : DEFAULT_STAR_GOAL
+  return isLuckyDay(date) ? Math.round(base * LUCKY_GOAL_MULTIPLIER) : base
+}
+
+/** Rocket position: 0–100. */
+export function progressPercent(earned: number, goal: number): number {
+  if (goal <= 0) return 0
+  return Math.min(100, (earned / goal) * 100)
+}
+
+/** Bonus stars for reaching a streak length (0 if below every threshold). */
+export function streakBonus(streakLength: number): number {
+  for (const [threshold, bonus] of STREAK_THRESHOLDS) {
+    if (streakLength >= threshold) return bonus
+  }
+  return 0
+}
+
+/** Spendable balance. Never negative — earned/spent are kept in sync by the ledger,
+ * but this guards against any transient drift rather than surfacing a negative wallet. */
+export function availableStars(totalEarned: number, totalSpent: number): number {
+  return Math.max(0, totalEarned - totalSpent)
+}

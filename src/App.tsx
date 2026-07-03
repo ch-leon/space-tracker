@@ -2,21 +2,39 @@ import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { FamilyProvider } from './contexts/FamilyContext'
 import { AppSettingsProvider } from './contexts/AppSettingsContext'
+import { Shell } from './features/shell/Shell'
+import { QuestsPage } from './features/quests/QuestsPage'
+import { FocusPage } from './features/focus/FocusPage'
+import { DaysPage } from './features/days/DaysPage'
+import { ShopPage } from './features/shop/ShopPage'
+import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 
-// Routing skeleton. Feature surfaces (quests/focus/days/shop/family) land in the shell
-// PR; for now the app boots into the design-system preview gallery.
-const router = createBrowserRouter([
-  { path: '/', element: <Navigate to="/preview" replace /> },
-  { path: '/preview', element: <PreviewGallery /> },
-])
+const router = createBrowserRouter(
+  [
+    {
+      element: <Shell />,
+      children: [
+        { index: true, element: <Navigate to="/quests" replace /> },
+        { path: 'quests', element: <QuestsPage /> },
+        { path: 'focus', element: <FocusPage /> },
+        { path: 'days', element: <DaysPage /> },
+        { path: 'shop', element: <ShopPage /> },
+        { path: 'family', element: <FamilyHqPage /> },
+        // Design-system preview gallery — dev/QA tool, stays out of the nav.
+        { path: 'preview', element: <PreviewGallery /> },
+      ],
+    },
+  ],
+  { future: { v7_relativeSplatPath: true } },
+)
 
 export default function App() {
   return (
     <AuthProvider>
       <FamilyProvider>
         <AppSettingsProvider>
-          <RouterProvider router={router} />
+          <RouterProvider router={router} future={{ v7_startTransition: true }} />
         </AppSettingsProvider>
       </FamilyProvider>
     </AuthProvider>

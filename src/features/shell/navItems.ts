@@ -1,0 +1,19 @@
+import type { MiniAppId } from '../../types'
+
+export interface NavItem {
+  id: MiniAppId | 'shop' | 'family'
+  label: string
+  icon: string
+  path: string
+}
+
+/** Mini-app nav entries, keyed so order always matches AppSettings' canonical order. */
+export const MINI_APP_NAV: Record<MiniAppId, NavItem> = {
+  quests: { id: 'quests', label: 'Quests', icon: '🚀', path: '/quests' },
+  focus: { id: 'focus', label: 'Focus', icon: '⏱️', path: '/focus' },
+  days: { id: 'days', label: 'Days', icon: '🗓️', path: '/days' },
+}
+
+/** Always-on nav entries — not gated by the mini-app toggle. */
+export const SHOP_NAV: NavItem = { id: 'shop', label: 'Shop', icon: '🛒', path: '/shop' }
+export const FAMILY_NAV: NavItem = { id: 'family', label: 'Family', icon: '👨‍👩‍👧', path: '/family' }

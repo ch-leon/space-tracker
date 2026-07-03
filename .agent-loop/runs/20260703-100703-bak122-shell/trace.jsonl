@@ -1,0 +1,5 @@
+{"ts":"2026-07-03T10:20:00","event":"fresh_context_review","result":"passed","detail":"flagged empty-PIN + dialog a11y gaps"}
+{"ts":"2026-07-03T10:25:00","event":"fix","detail":"empty-PIN guard, Escape-to-close, focus trap + return; +3 tests (61 total); verified live in browser"}
+{"ts":"2026-07-03T10:35:00","event":"ci","result":"passed","detail":"self-hosted runner"}
+{"ts":"2026-07-03T10:40:00","event":"deep_review","result":"passed","detail":"unanimous clear: correctness, security/risk, spec-faithfulness"}
+{"ts":"2026-07-03T10:41:00","event":"merge_policy","token":"MERGE_ALLOWED","detail":"high_risk_deep_review_passed (.env.example path match)"}

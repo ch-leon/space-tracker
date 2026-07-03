@@ -87,3 +87,25 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **Follow-up noted:** `totalStarsEarned`/`totalStarsSpent` are an interim local ledger,
   to be superseded by a derived Supabase view in BAK-141.
 - **Undo:** `git revert 8e5f851`.
+
+---
+
+## 2026-07-03 · BAK-125 (part 2/2) + BAK-124 · Quests comic page — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/6 → squashed to `main` as `8f462e0`.
+- **Gate:** `MERGE_ALLOWED` (medium, reclassified from stale `risk:high` labels).
+- **Scope:** the full Quests screen — day picker, crew filter, deterministic story-panel
+  mosaic (no hand-tuned shapes, the kickoff risk), tap-to-complete, chapter strips w/
+  N/M CLEARED, rocket rail (desktop) / hero banner (phone), full-day celebration.
+  **Closes both BAK-125 and BAK-124** (the latter was never separately started under
+  local-first re-sequencing but is fully delivered by this PR).
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (116) · build.
+  **Manually verified live in-browser** end-to-end, desktop + mobile.
+- **Bug caught by browser testing, not tests/types:** crew-filter tally showed the
+  family aggregate instead of the filtered child's own progress despite the header
+  correctly relabeling. Fixed (`possibleForChildOnDay`) + regression-tested.
+- **Fresh review:** ✅ PASS — independently re-verified the tally fix with its own
+  throwaway tests. Found + fixed in-run: missing "IN PROGRESS" partial-completion state
+  (FEATURE_SPEC gap), CrewFilter's awkward accessible name. **Follow-up filed:** BAK-142
+  (celebration dismissal not scoped per crew-filter — rare edge case).
+- **Undo:** `git revert 8f462e0`.

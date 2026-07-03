@@ -13,6 +13,8 @@ export interface ChapterStripProps {
   onToggle: (activityId: string, childId: string) => void
   /** The one activity in this block that gets the big "hero" panel treatment, if any. */
   heroActivityId?: string
+  /** Parent-mode only — omit to hide every panel's edit affordance. */
+  onEditActivity?: (activity: Activity) => void
 }
 
 const BLOCK_COLOR: Record<TimeBlock, string> = {
@@ -30,6 +32,7 @@ export function ChapterStrip({
   isComplete,
   onToggle,
   heroActivityId,
+  onEditActivity,
 }: ChapterStripProps) {
   return (
     <section className="mt-6">
@@ -58,6 +61,7 @@ export function ChapterStrip({
               crew={crew}
               isComplete={(childId) => isComplete(a.id, childId)}
               onToggle={(childId) => onToggle(a.id, childId)}
+              onEdit={onEditActivity ? () => onEditActivity(a) : undefined}
             />
           ))}
         </div>

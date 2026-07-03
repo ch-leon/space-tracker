@@ -1,0 +1,16 @@
+.agent-loop/runs/20260703-125834-bak123-activity-modal-family-hq/pr-body.md
+.agent-loop/runs/20260703-125834-bak123-activity-modal-family-hq/verification.md
+src/data/emojis.ts
+src/design-system/CBDialog.test.tsx
+src/design-system/CBDialog.tsx
+src/design-system/index.ts
+src/features/activity-modal/ActivityModal.test.tsx
+src/features/activity-modal/ActivityModal.tsx
+src/features/family-hq/FamilyHqPage.test.tsx
+src/features/family-hq/FamilyHqPage.tsx
+src/features/family-hq/HeroEditorModal.test.tsx
+src/features/family-hq/HeroEditorModal.tsx
+src/features/quests/ChapterStrip.tsx
+src/features/quests/QuestsPage.test.tsx
+src/features/quests/QuestsPage.tsx
+src/features/quests/StoryPanel.tsx

@@ -1,0 +1,6 @@
+{"ts":"2026-07-03T12:58:34","event":"run_start","issue":"BAK-123","branch":"leon/bak-123-activity-modal-family-hq"}
+{"ts":"2026-07-03T13:15:00","event":"checks","result":"passed","detail":"typecheck,lint,test(146),build; manual browser verification of Family HQ + activity CRUD + parent-mode gating"}
+{"ts":"2026-07-03T13:25:00","event":"fresh_context_review","result":"passed","detail":"enumerated all 6 mutating-action categories, all correctly gated; caught doc overstatement (disabled vs hidden)"}
+{"ts":"2026-07-03T13:30:00","event":"fix","detail":"corrected verification.md wording; filed BAK-143 (ARIA tabpanel) and BAK-144 (defense-in-depth) as follow-ups"}
+{"ts":"2026-07-03T13:40:00","event":"ci","result":"passed","detail":"self-hosted runner"}
+{"ts":"2026-07-03T13:41:00","event":"merge_policy","token":"MERGE_ALLOWED","detail":"medium_risk_checks_passed_review_passed"}

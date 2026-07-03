@@ -221,3 +221,41 @@ Append-only log of merges and holds. Each entry carries an undo line.
   helper; "spent so far" is an implicit re-derivation rather than reading
   `totalStarsSpent` directly (both cosmetic, no correctness impact).
 - **Undo:** `git revert 546f348`.
+
+---
+
+## 2026-07-03 · BAK-129 · PWA polish + sound audit — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/11 → squashed to `main` as `b806d2a`.
+- **Gate:** `MERGE_ALLOWED` (low risk, matches the issue's own `risk:low` Linear label —
+  config/assets/meta only, no auth/supabase/migration paths).
+- **Scope:** wired the design handoff's existing on-brand icon set (192/512 +
+  apple-touch, already correctly sized — no new art generated) into the `VitePWA`
+  manifest config and `index.html`'s Apple meta tags. Added the missing **top**
+  safe-area inset to the sticky header (bottom nav already had one since BAK-122).
+  Added a `preview` dev-tool config (`vite preview`) specifically to verify PWA
+  behavior against a real production build, since the dev server never registers the
+  service worker.
+- **Audited, not changed**: `prefers-reduced-motion` (already global via a wildcard
+  `!important` override) and the sound-enabled gate (every `CBSound.play` call routes
+  through one singleton synced to `AppSettingsContext.soundEnabled`, no bypasses found)
+  — both confirmed already correct rather than needing new code.
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (188, unchanged —
+  config/asset work, no new logic) · build. **Manually verified against a real
+  production build** (`vite preview`, not the dev server): manifest fetches with
+  correct icons/theme/display, service worker registration is active, inspected the
+  Workbox precache directly and confirmed the actual app shell (`index.html` + JS/CSS)
+  is a cache hit — not just "a service worker exists."
+- **Fresh review:** ✅ approve, no blockers — independently re-verified every claim in
+  the verification doc rather than trusting it: re-ran `npm run build` and confirmed
+  icon dimensions match their manifest declarations via `file`, confirmed
+  vite-plugin-pwa injects only one manifest link/no duplicate meta in the built
+  `dist/index.html`, confirmed the inline `paddingTop` override composes correctly with
+  Tailwind's `py-2` (only overrides the top component), and independently re-read the
+  reduced-motion CSS and sound-gate wiring rather than accepting the audit's prose.
+  Nits not actioned (cosmetic/informational, no correctness impact): a real-device
+  glance to confirm `black-translucent` status-bar contrast; binary PNG pixel content
+  is unreviewable from a diff (dimensions were verified, which is the practical check
+  for a low-risk change); `includeAssets` is about Workbox precaching, not file
+  copying (already correct, just a naming-clarity note for future readers).
+- **Undo:** `git revert b806d2a`.

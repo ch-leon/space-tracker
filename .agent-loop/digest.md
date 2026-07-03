@@ -50,3 +50,15 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **Fresh review:** ✅ PASS. **Deep-review panel:** found 1 correctness blocker (`removeChild` wiped surviving child's data on refused last-child removal) → **fixed in-run + regression test**; security + spec lenses clear.
 - **Follow-ups noted:** BAK-141 (PIN→real KDF), Focus/Days (bonus idempotency), crew filter (clear dangling filterChild).
 - **Undo:** `git revert 99375ec`.
+
+---
+
+## 2026-07-03 · BAK-122 · Shell + routing + PIN parent-mode — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/4 → squashed to `main` as `705370d`.
+- **Gate:** `MERGE_ALLOWED` (high_risk_deep_review_passed — `.env.example` matched the `.env` path rule; confirmed placeholder-only, real `.env` never tracked).
+- **Scope:** app Shell — sidebar (≥640) / safe-area bottom tab bar (<640) + header + routing across Quests/Focus/Days/Shop/Family, PIN-gated parent-mode modal against BAK-140's `AppSettingsContext`. Placeholder pages for not-yet-built surfaces, each labelled with its own issue.
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (61) · build. Manually verified live in-browser (desktop/mobile layouts, nav, PIN flow, Escape/Cancel focus-return).
+- **Fresh review:** ✅ PASS — flagged empty-PIN adoption + missing dialog a11y (Escape/focus-trap/focus-return); **fixed in-run** + 3 regression tests. **Deep-review panel:** unanimous clear (correctness/security/spec).
+- **Follow-ups noted (not filed, low priority):** Tab/Shift+Tab wrap-around test for the focus trap; parent-mode-PIN real hashing still tracked under BAK-141.
+- **Undo:** `git revert 705370d`.

@@ -192,3 +192,32 @@ Append-only log of merges and holds. Each entry carries an undo line.
   no data-integrity impact): switching the "Playing as" child mid-win doesn't reset the
   board.
 - **Undo:** `git revert 4d49ac9`.
+
+---
+
+## 2026-07-03 · BAK-128 · Star Shop rewards catalog — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/10 → squashed to `main` as `546f348`.
+- **Gate:** `MERGE_ALLOWED` (medium, reclassified from stale `risk:high` — diff is entirely
+  `src/` + run artifacts, no auth/supabase/migration paths touched).
+- **Scope:** static `CB_REWARDS` catalog (4 Treats, 2 one-time Unlocks, 2 Big rewards) —
+  code, not data, per the issue's own framing as "the seam the future avatar shop
+  generalises." Star-bank wallet header, price-tag bursts, REDEEM!/NEED ★N button,
+  one-time unlocks that stay unlocked, "redeemed N×" for repeatables, YES!! burst +
+  coin sound on buy, denied-shake + nope sound on an unaffordable tap. Added
+  `description` to the pre-existing `Reward` type (missing since BAK-140).
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (188) · build.
+  **Manually verified live**: afford/can't-afford states, successful purchase (ledger +
+  `st_purchases` correct), denied tap leaves the ledger untouched, one-time unlock
+  charged exactly once with the button fully removed from the DOM (not just disabled),
+  repeatable double-buy math, mobile layout (375×812).
+- **Fresh review:** ✅ approve, no blockers — independently reproduced the PR's own
+  mutation test (short-circuiting the pre-existing `spendStars` guard breaks 4/6 tests),
+  confirmed one-time-unlock safety is structural (no `<button>` rendered at all once
+  owned, not just a disabled one) rather than relying solely on the in-function
+  defensive check, and confirmed repeat-purchase counts derive from the persisted
+  `purchases` array rather than a separate counter that could drift. Two optional nits
+  not actioned: a hand-rolled rotation calc duplicates the existing `rotationFor`
+  helper; "spent so far" is an implicit re-derivation rather than reading
+  `totalStarsSpent` directly (both cosmetic, no correctness impact).
+- **Undo:** `git revert 546f348`.

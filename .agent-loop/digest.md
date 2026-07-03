@@ -135,3 +135,27 @@ Append-only log of merges and holds. Each entry carries an undo line.
   BAK-143 (ARIA tabpanel association), BAK-144 (defense-in-depth parentMode checks inside
   context mutators — a convention decision for later, not a live issue).
 - **Undo:** `git revert 9ec2665`.
+
+---
+
+## 2026-07-03 · BAK-126 · Focus mission timer mini-app — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/8 → squashed to `main` as `5315f4d`.
+- **Gate:** `MERGE_ALLOWED` (medium, reclassified from stale `risk:high`).
+- **Scope:** pilot picker, 4 mission-length presets, wall-clock `endsAt` timer surviving
+  pause/resume, one-shot completion, mission log, SKIP gated behind parent mode. Extended
+  `useStars` with `addBonusStars` (per-child Focus/Days bonus feeding the daily jar +
+  lifetime bank). Added `CBConfetti` and retrofitted it into Quests' celebration (the
+  `cb-confetti` keyframe existed since BAK-120 but was never used — closes that gap).
+- **Checks:** ✅ CI (self-hosted) + local: typecheck · lint · test (169) · build.
+  **Manually verified live**: full mission lifecycle against real wall-clock time (not
+  just fake timers) — pause genuinely freezes, resume continues exactly, SKIP works,
+  bonus star lands in the ledger and appears immediately on the Quests page.
+- **Bug caught before merge** (browser inspection, not tests): the new `applyDayOutcome`
+  helper's intermediate `streakBonusStars` field leaked into persisted state via an
+  unguarded spread. Fixed + regression-tested (asserts the exact persisted key set).
+- **Fresh review:** ✅ PASS — went further than usual: wrote and ran temporary tests to
+  empirically verify the "can't double-fire" and "no interval leaks" claims by hand
+  (reverted after confirming), rather than trusting the description. Corrected the bug's
+  framing (introduced by this PR's own refactor, not a pre-existing issue).
+- **Undo:** `git revert 5315f4d`.

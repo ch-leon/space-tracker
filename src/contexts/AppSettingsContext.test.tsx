@@ -20,6 +20,7 @@ describe('AppSettingsContext', () => {
     expect(result.current.enabledMiniApps).toContain('quests')
     act(() => result.current.toggleMiniApp('focus'))
     act(() => result.current.toggleMiniApp('days'))
+    act(() => result.current.toggleMiniApp('creature'))
     expect(result.current.enabledMiniApps).toEqual(['quests'])
     act(() => result.current.toggleMiniApp('quests')) // last one — refused
     expect(result.current.enabledMiniApps).toEqual(['quests'])

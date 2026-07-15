@@ -107,4 +107,4 @@ export interface DailyVariety {
   bonusMultiplier: number
 }
 
-export type MiniAppId = 'quests' | 'focus' | 'days'
+export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature'

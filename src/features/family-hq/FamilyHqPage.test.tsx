@@ -139,6 +139,7 @@ describe('FamilyHqPage', () => {
     enterParentMode()
     await user.click(screen.getByRole('button', { name: /focus/i }))
     await user.click(screen.getByRole('button', { name: /days/i }))
+    await user.click(screen.getByRole('button', { name: /creature/i }))
     // Now only Quests remains enabled — its toggle must refuse to disable.
     expect(screen.getByRole('button', { name: /quests/i })).toBeDisabled()
   })

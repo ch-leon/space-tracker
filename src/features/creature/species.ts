@@ -1,4 +1,4 @@
-import type { CBSpriteClip } from '../../design-system'
+import { CB, type CBSpriteClip } from '../../design-system'
 
 /**
  * Static starter-species catalog — the seam the future creature-collection generalises.
@@ -32,10 +32,10 @@ function clips(speciesKey: string): Record<ClipName, CBSpriteClip> {
 }
 
 export const STARTER_SPECIES: readonly CreatureSpecies[] = [
-  { key: 'ember', name: 'Ember', description: 'A fiery little hothead with a big heart.', emoji: '🔥', color: '#e8362a', clips: clips('ember') },
-  { key: 'splash', name: 'Splash', description: 'A bubbly water sprite who loves bath time.', emoji: '💧', color: '#2b6fd6', clips: clips('splash') },
-  { key: 'sprout', name: 'Sprout', description: 'A leafy pal who grows on you.', emoji: '🌱', color: '#37b46e', clips: clips('sprout') },
-  { key: 'zappy', name: 'Zappy', description: 'A crackling spark that never sits still.', emoji: '⚡', color: '#ffcf2e', clips: clips('zappy') },
+  { key: 'ember', name: 'Ember', description: 'A fiery little hothead with a big heart.', emoji: '🔥', color: CB.red, clips: clips('ember') },
+  { key: 'splash', name: 'Splash', description: 'A bubbly water sprite who loves bath time.', emoji: '💧', color: CB.blue, clips: clips('splash') },
+  { key: 'sprout', name: 'Sprout', description: 'A leafy pal who grows on you.', emoji: '🌱', color: CB.green, clips: clips('sprout') },
+  { key: 'zappy', name: 'Zappy', description: 'A crackling spark that never sits still.', emoji: '⚡', color: CB.yellow, clips: clips('zappy') },
 ]
 
 /** Lookup by key; unknown keys fall back to the first starter (defensive for old saves). */

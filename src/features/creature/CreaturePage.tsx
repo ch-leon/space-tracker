@@ -61,6 +61,13 @@ export function CreaturePage() {
     if (clipTimerRef.current) clearTimeout(clipTimerRef.current)
   }, [])
 
+  // Switching heroes must not carry an in-flight eat/celebrate animation over to the
+  // next child's creature.
+  useEffect(() => {
+    if (clipTimerRef.current) clearTimeout(clipTimerRef.current)
+    setTransientClip(null)
+  }, [heroId])
+
   const hero = crew.find((c) => c.id === heroId) ?? crew[0]
   if (!hero) {
     return (
@@ -167,9 +174,7 @@ export function CreaturePage() {
               }}
             >
               <span className="text-2xl">{icon}</span>
-              <span>
-                {label} ★{cost}
-              </span>
+              <span>{afford ? `${label} ★${cost}` : `NEED ★${cost - stars.available}`}</span>
             </button>
           )
         })}

@@ -85,14 +85,17 @@ describe('CreaturePage', () => {
     expect(stats.totalStarsSpent).toBe(CARE_COSTS.feed)
   })
 
-  it('care buttons are disabled when the balance cannot cover the cost', () => {
+  it('a care tap is refused and spends nothing when the balance cannot cover the cost', () => {
     seedStars(1) // less than any action cost
     localStorage.setItem(
       'st_creatures',
       JSON.stringify([{ id: 'cr_1', childId: 'c1', speciesKey: 'ember', name: 'Blaze', createdAt: '2026-07-15T00:00:00.000Z' }]),
     )
     renderPage()
-    const feed = screen.getByRole('button', { name: /FEED/i })
+    // Unaffordable at 1 star: the button label swaps to "NEED ★N", so locate it by its
+    // icon (stable across affordability) rather than the FEED text.
+    const feed = screen.getByRole('button', { name: /🍎/ })
+    expect(feed).toHaveTextContent('NEED ★1')
     fireEvent.click(feed)
     expect(localStorage.getItem('st_creature_care') ?? '[]').toBe('[]')
     const stats = JSON.parse(localStorage.getItem('st_star_stats')!)

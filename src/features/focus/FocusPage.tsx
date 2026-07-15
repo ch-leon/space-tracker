@@ -118,7 +118,7 @@ export function FocusPage() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <fieldset className="mb-4" disabled={phase !== 'idle'}>
+      <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
         <legend className="mb-1 font-body text-sm font-bold">Pilot</legend>
         <div className="flex gap-2" role="group" aria-label="Pilot">
           {crew.map((c) => (
@@ -129,7 +129,7 @@ export function FocusPage() {
         </div>
       </fieldset>
 
-      <fieldset className="mb-4" disabled={phase !== 'idle'}>
+      <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
         <legend className="mb-1 font-body text-sm font-bold">Mission length</legend>
         <div className="flex gap-2" role="group" aria-label="Mission length">
           {MISSION_MODES.map((m) => (
@@ -151,11 +151,18 @@ export function FocusPage() {
       <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
         <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
         <div className="relative mx-auto mt-4 h-1 w-full max-w-xs border-t-2 border-dashed border-white/50">
+          {/* translateX(pct%) of the full-width wrapper composites on the GPU — this
+              transition runs every 250ms tick for up to 25 minutes, so no layout props. */}
           <div
-            className="absolute -top-3"
-            style={{ left: `calc(${Math.min(100, Math.max(0, elapsedFraction * 100))}% - 13px)`, transition: 'left .25s linear' }}
+            className="pointer-events-none absolute inset-x-0 -top-3"
+            style={{
+              transform: `translateX(${Math.min(100, Math.max(0, elapsedFraction * 100))}%)`,
+              transition: 'transform 250ms linear',
+            }}
           >
-            <RocketArt size={26} />
+            <div className="absolute -left-[13px]">
+              <RocketArt size={26} />
+            </div>
           </div>
         </div>
 

@@ -19,16 +19,24 @@ export function RocketRail({ pct, earned, goal }: RocketRailProps) {
       <span aria-hidden className="text-2xl">
         {landed ? '🪐' : '✨'}
       </span>
-      <div className="relative my-3 w-3 flex-1 rounded" style={{ background: 'rgba(255,255,255,0.25)' }}>
+      <div className="relative my-3 w-3 flex-1" style={{ background: `${CB.paperHi}4d` }}>
         <div
-          className="absolute inset-x-0 bottom-0 rounded"
-          style={{ height: `${pct}%`, background: landed ? CB.red : CB.yellow, transition: 'height .3s ease' }}
+          className="absolute inset-0 origin-bottom"
+          style={{
+            transform: `scaleY(${pct / 100})`,
+            background: landed ? CB.red : CB.yellow,
+            transition: 'transform 250ms var(--ease-cb-out)',
+          }}
         />
+        {/* Full-rail wrapper: translateY(-pct%) of its own height rides the rocket up
+            the rail on the GPU (translate % is relative to the element itself). */}
         <div
-          className="absolute left-1/2 -translate-x-1/2"
-          style={{ bottom: `calc(${pct}% - 14px)`, transition: 'bottom .3s ease' }}
+          className="pointer-events-none absolute inset-0"
+          style={{ transform: `translateY(-${pct}%)`, transition: 'transform 250ms var(--ease-cb-out)' }}
         >
-          <RocketArt size={26} />
+          <div className="absolute -bottom-3.5 left-1/2 -translate-x-1/2">
+            <RocketArt size={26} />
+          </div>
         </div>
       </div>
       <CBCaption color={CB.yellow} rot={0}>

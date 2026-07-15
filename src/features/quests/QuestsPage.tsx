@@ -3,7 +3,7 @@ import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { useViewport } from '../../hooks/useViewport'
-import { dateForDayInWeek } from '../../lib/date'
+import { dateForDayInWeek, dowOf } from '../../lib/date'
 import { blockTaskCounts } from '../../lib/stars'
 import { CB, CBCaption, cbPanel } from '../../design-system'
 import { DayPicker } from './DayPicker'
@@ -14,6 +14,16 @@ import { HeroBanner } from './HeroBanner'
 import { Celebration } from './Celebration'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import type { Activity, TimeBlock } from '../../types'
+
+const DAY_NAMES: Record<string, string> = {
+  Mon: 'MONDAY',
+  Tue: 'TUESDAY',
+  Wed: 'WEDNESDAY',
+  Thu: 'THURSDAY',
+  Fri: 'FRIDAY',
+  Sat: 'SATURDAY',
+  Sun: 'SUNDAY',
+}
 
 const BLOCKS: { block: TimeBlock; label: string }[] = [
   { block: 'MORNING', label: 'MORNING' },
@@ -67,7 +77,13 @@ export function QuestsPage() {
         {phone && <HeroBanner pct={dayStats.pct} earned={dayStats.earned} goal={dayStats.goal} />}
 
         <div className="relative overflow-hidden" style={cbPanel({ background: CB.blue, padding: 20 })}>
-          <CBCaption rot={-1.5}>{filteredChild ? `${filteredChild.name.toUpperCase()}'S JAR` : "TODAY'S MISSION!"}</CBCaption>
+          <CBCaption rot={-1.5}>
+            {filteredChild
+              ? `${filteredChild.name.toUpperCase()}'S JAR`
+              : selectedDay === dowOf()
+                ? "TODAY'S MISSION!"
+                : `${DAY_NAMES[selectedDay]}'S MISSION!`}
+          </CBCaption>
           <p className="mt-3 font-body text-sm font-bold text-white">
             ★ {dayStats.earned} / {dayStats.goal} stars{dayStats.lucky ? ' — LUCKY DAY! ✨' : ''}
           </p>

@@ -21,8 +21,8 @@ export function Nav({ items, orientation }: NavProps) {
           to={item.path}
           className={({ isActive }) =>
             [
-              'flex items-center gap-2 font-display tracking-wide transition-transform',
-              orientation === 'vertical' ? 'px-3 py-2 text-base' : 'flex-1 flex-col justify-center py-1.5 text-[11px]',
+              'flex items-center gap-2 font-display tracking-wide',
+              orientation === 'vertical' ? 'px-3 py-2 text-base' : 'flex-1 flex-col justify-center py-1.5 text-xs',
               isActive
                 ? `bg-cb-yellow text-cb-ink border-[3.5px] border-cb-ink -translate-y-0.5 ${HARD_SHADOW}`
                 : 'text-cb-paper-hi/85 border-[3.5px] border-transparent',

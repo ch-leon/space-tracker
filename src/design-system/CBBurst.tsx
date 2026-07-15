@@ -6,6 +6,7 @@ export interface CBBurstProps {
   stroke?: string
   text?: string
   rot?: number
+  /** Defaults to CB.paperHi — pass CB.ink for light fills. */
   textColor?: string
   fontSize?: number
   spikes?: number
@@ -19,7 +20,7 @@ export function CBBurst({
   stroke = CB.ink,
   text,
   rot = 0,
-  textColor = '#fff',
+  textColor = CB.paperHi,
   fontSize,
   spikes = 12,
   slap = false,
@@ -37,7 +38,11 @@ export function CBBurst({
         width: size,
         height: size,
         transform: `rotate(${rot}deg)`,
-        animation: slap ? 'cb-slap .42s cubic-bezier(.2,1.4,.4,1) both' : undefined,
+        // cb-slap's keyframes end on rotate(var(--r)) and fill-mode `both` keeps that
+        // final frame — without --r every slapped burst would land at the -12deg
+        // fallback instead of its own rotation.
+        ['--r' as string]: `${rot}deg`,
+        animation: slap ? 'cb-slap .28s cubic-bezier(.2,1.4,.4,1) both' : undefined,
       }}
     >
       <svg

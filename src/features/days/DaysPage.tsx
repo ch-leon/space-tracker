@@ -4,7 +4,7 @@ import { useStars } from '../../hooks/useStars'
 import { usePersistentState } from '../../lib/storage'
 import { dowOf, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { CB, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
 import { DAY_STICKERS } from './dayStickers'
 import type { DayOfWeek } from '../../types'
 
@@ -26,7 +26,9 @@ export function DaysPage() {
   const [slots, setSlots] = useState<Record<SlotId, DayOfWeek | null>>({ yesterday: null, today: null, tomorrow: null })
   const [held, setHeld] = useState<DayOfWeek | null>(null)
   const [status, setStatus] = useState<'idle' | 'wrong' | 'won'>('idle')
-  const [shakeKey, setShakeKey] = useState(0)
+  // Drives the shake class; cleared by onAnimationEnd so a repeat wrong answer
+  // restarts the keyframes without remounting (and blurring) the slot buttons.
+  const [shaking, setShaking] = useState(false)
   // Freezes the "already won today" verdict for the win-message JSX at the moment of
   // THIS check. Without this, the message would re-derive from `alreadyWonToday` on
   // re-render — which by then reflects the win this very check just recorded — so a
@@ -51,7 +53,7 @@ export function DaysPage() {
       }
     } else {
       setStatus('wrong')
-      setShakeKey((k) => k + 1)
+      setShaking(true)
       CBSound.play('nope')
     }
   }
@@ -100,9 +102,14 @@ export function DaysPage() {
         ))}
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <CBCaption rot={-1.5}>PUT THE DAYS IN ORDER!</CBCaption>
+        <span className="font-body text-sm font-bold text-cb-mute">Tap a sticker, then tap a box.</span>
+      </div>
+
       <div
-        className={`grid grid-cols-3 gap-3 ${status === 'wrong' ? 'animate-[cb-shake_0.5s]' : ''}`}
-        key={shakeKey}
+        className={`grid grid-cols-3 gap-3 ${shaking ? 'animate-[cb-shake_0.5s]' : ''}`}
+        onAnimationEnd={() => setShaking(false)}
         style={cbPanel({ padding: 20, background: CB.blue })}
       >
         {SLOTS.map(({ id, label }) => {
@@ -115,10 +122,13 @@ export function DaysPage() {
               onClick={() => tapSlot(id)}
               aria-label={`${label} slot${sticker ? `, ${sticker.day}` : ', empty'}`}
               className={`flex h-28 flex-col items-center justify-center gap-1 border-[3px] ${id === 'today' ? 'border-cb-yellow' : 'border-white/60'}`}
-              style={{ background: sticker ? sticker.color : 'rgba(255,255,255,0.15)' }}
+              style={{ background: sticker ? sticker.color : `${CB.paperHi}26` }}
             >
               <span className="font-display text-xs text-white">{label}</span>
               <span className="text-3xl">{sticker?.emoji ?? ''}</span>
+              {/* Keep the day name on the placed sticker — checking the answer must be
+                  recognition, not recall of an arbitrary emoji↔day pairing. */}
+              {sticker && <span className="font-body text-xs font-bold text-cb-ink">{sticker.day.toUpperCase()}</span>}
             </button>
           )
         })}
@@ -131,10 +141,10 @@ export function DaysPage() {
       )}
 
       {status === 'won' && (
-        <div className="mt-3 text-center">
-          <CBCaption color={CB.green} rot={-1}>
-            AMAZING! ★ +{WIN_STARS}
-          </CBCaption>
+        <div className="mt-3 flex flex-col items-center text-center">
+          {/* The game's climax gets the same slap-burst weight as a completed quest —
+              it shouldn't celebrate more quietly than the routine's smallest beat. */}
+          <CBBurst size={110} fill={CB.green} textColor={CB.ink} text={`AMAZING!\n★ +${WIN_STARS}`} fontSize={16} rot={-4} slap />
           {wonWithoutNewStars && (
             <p className="mt-1 font-body text-xs text-cb-mute">(Already earned today's stars — nice replay though!)</p>
           )}
@@ -153,7 +163,7 @@ export function DaysPage() {
             style={{
               background: s.color,
               transform: held === s.day ? 'translateY(-8px) scale(1.08)' : undefined,
-              transition: 'transform .15s ease',
+              transition: 'transform 150ms var(--ease-cb-out)',
             }}
           >
             <span className="text-2xl">{s.emoji}</span>

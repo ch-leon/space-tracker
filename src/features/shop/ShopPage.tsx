@@ -17,14 +17,23 @@ export function ShopPage() {
   const [purchases, setPurchases] = usePersistentState<Purchase[]>('st_purchases', [])
   const [justBought, setJustBought] = useState<string | null>(null)
   const [denied, setDenied] = useState<string | null>(null)
+  // Two-tap redeem: first tap arms ("SURE? ★N"), second tap spends. Stars are shared
+  // family money — a single accidental tap must not drain the bank.
+  const [confirming, setConfirming] = useState<string | null>(null)
 
   function buy(reward: Reward) {
     const alreadyOwned = reward.oneTime && purchases.some((p) => p.rewardId === reward.id)
     if (alreadyOwned) return
+    if (reward.cost <= stars.available && confirming !== reward.id) {
+      CBSound.play('pop')
+      setConfirming(reward.id)
+      setTimeout(() => setConfirming((c) => (c === reward.id ? null : c)), 3000)
+      return
+    }
+    setConfirming(null)
     if (!stars.spendStars(reward.cost)) {
       CBSound.play('nope')
       setDenied(reward.id)
-      setTimeout(() => setDenied((d) => (d === reward.id ? null : d)), 500)
       return
     }
     CBSound.play('coin')
@@ -48,10 +57,10 @@ export function ShopPage() {
           className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
           style={{ background: CB.blue, border: `4px solid ${CB.ink}`, boxShadow: `5px 5px 0 0 ${CB.ink}` }}
         >
-          <CBDots color="#fff" size={11} opacity={0.18} />
+          <CBDots color={CB.paperHi} size={11} opacity={0.18} />
           <div className="relative text-4xl">⭐</div>
           <div className="relative">
-            <div className="font-display text-xs tracking-wide text-cb-yellow">STAR BANK</div>
+            <div className="font-display text-sm tracking-wide text-white">STAR BANK</div>
             <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: `3px 3px 0 ${CB.ink}` }}>
               {stars.available}
             </div>
@@ -88,12 +97,12 @@ export function ShopPage() {
                       <CBDots color={color} size={12} opacity={0.16} />
                     </div>
                     <div className="absolute -right-2.5 -top-3 z-10">
-                      <CBBurst size={62} fill={afford ? CB.yellow : '#d9cdb4'} text={`★${reward.cost}`} textColor={CB.ink} rot={12} fontSize={15} />
+                      <CBBurst size={62} fill={afford ? CB.yellow : CB.paper} text={`★${reward.cost}`} textColor={CB.ink} rot={12} fontSize={15} />
                     </div>
 
                     <div className="relative flex min-h-[180px] flex-col gap-2.5 px-4 pb-4 pt-5">
                       <div
-                        className="flex h-[62px] w-[62px] items-center justify-center rounded-full border-[3.5px] border-cb-ink bg-white text-3xl"
+                        className="flex h-[62px] w-[62px] items-center justify-center rounded-full border-[3.5px] border-cb-ink bg-cb-paper-hi text-3xl"
                         style={{ boxShadow: `2px 2px 0 0 ${CB.ink}` }}
                       >
                         {reward.icon}
@@ -108,17 +117,22 @@ export function ShopPage() {
                           <button
                             type="button"
                             onClick={() => buy(reward)}
+                            onAnimationEnd={() => setDenied((d) => (d === reward.id ? null : d))}
                             className={`w-full border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide ${
                               denied === reward.id ? 'animate-[cb-shake_0.4s]' : ''
                             }`}
                             style={{
-                              background: afford ? CB.red : CB.paper,
-                              color: afford ? '#fff' : CB.mute,
+                              background: afford ? (confirming === reward.id ? CB.yellow : CB.red) : CB.paper,
+                              color: afford ? (confirming === reward.id ? CB.ink : CB.paperHi) : CB.mute,
                               boxShadow: afford ? `3px 3px 0 0 ${CB.ink}` : 'none',
-                              textShadow: afford ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
+                              textShadow: afford && confirming !== reward.id ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
                             }}
                           >
-                            {afford ? 'REDEEM!' : `NEED ★${reward.cost - stars.available}`}
+                            {afford
+                              ? confirming === reward.id
+                                ? `SURE? ★${reward.cost}`
+                                : 'REDEEM!'
+                              : `NEED ★${reward.cost - stars.available}`}
                           </button>
                         )}
                         {!reward.oneTime && boughtCount > 0 && (

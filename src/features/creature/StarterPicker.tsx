@@ -42,6 +42,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
               style={{
                 ...cbPanel(),
                 transform: `rotate(${rot}deg) ${selected ? 'scale(1.04)' : ''}`,
+                transition: 'transform 150ms var(--ease-cb-out)',
                 background: selected ? species.color : CB.paperHi,
               }}
             >
@@ -67,7 +68,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
             maxLength={16}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Blaze"
-            className="border-[3.5px] border-cb-ink bg-white px-3 py-2 font-body text-lg font-bold"
+            className="border-[3.5px] border-cb-ink bg-cb-paper-hi px-3 py-2 font-body text-lg font-bold"
           />
         </label>
         <button
@@ -78,7 +79,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
             onAdopt(speciesKey!, name.trim())
           }}
           className="border-[3.5px] border-cb-ink px-6 py-3 font-display text-xl tracking-wide disabled:opacity-40"
-          style={{ background: canAdopt ? CB.red : CB.paper, color: canAdopt ? '#fff' : CB.mute, boxShadow: canAdopt ? `3px 3px 0 0 ${CB.ink}` : 'none' }}
+          style={{ background: canAdopt ? CB.red : CB.paper, color: canAdopt ? CB.paperHi : CB.mute, boxShadow: canAdopt ? `3px 3px 0 0 ${CB.ink}` : 'none' }}
         >
           ADOPT!
         </button>

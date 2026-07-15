@@ -35,7 +35,7 @@ export function CrewFilter({ crew, filterChild, onSelect, starsFor }: CrewFilter
             className="block rounded-full"
             style={filterChild === c.id ? { boxShadow: `0 0 0 3px ${c.color}` } : undefined}
           >
-            <CBCrewDot child={c} size={36} />
+            <CBCrewDot child={c} size={44} />
           </span>
           <span className="font-body text-xs font-bold">★{starsFor(c.id)}</span>
         </button>

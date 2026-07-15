@@ -48,19 +48,32 @@ can be added later without a breaking migration, but neither is built now.
 Following the existing project rule that **derived values beat stored values** (the same
 principle behind star balances):
 
-- **`creature`** — `id, family_id, child_id, species_key, name, created_at`. One row per
-  child in v1 (the schema supports more than one per child later — v1 code just never
-  creates a second one).
-- **`creature_care_event`** — `id, creature_id, action ('feed'|'clean'|'train'),
-  created_at`. Append-only log, same shape as the existing `bonus_star_event`.
+- **`Creature`** — `id, childId, speciesKey, name, createdAt`. One per child in v1 (the
+  shape supports more than one per child later — v1 code just never creates a second one).
+- **`CreatureCareEvent`** — `id, creatureId, action ('feed'|'clean'|'train'), at`.
+  Append-only log, same shape as the existing `BonusStarEvent`.
 - Current hunger/cleanliness/energy are **computed at read time**, never stored:
-  `stat = max(0, 100 - decayRate * hoursSince(lastMatchingEvent ?? creature.created_at))`.
-  Decay rates are tuned so an untouched stat goes 100 → 0 in roughly 24 hours.
-- Each action inserts a `creature_care_event` row **and** a star-spend record via the
-  existing `stars.ts` ledger, in one transaction — so a creature action is indistinguishable
-  from any other star spend for balance-derivation purposes.
-- Both tables are family-scoped and get **their own RLS policy** plus an RLS test proving
-  a different family cannot read/write the rows, per the project's testing rules.
+  `stat = max(0, 100 - decayRate * hoursSince(lastMatchingEvent ?? creature.createdAt))`.
+  Decay rates are tuned so an untouched stat goes 100 → 0 in roughly a day (per-stat
+  rates may differ slightly so the creature's needs don't all empty in lockstep).
+- Each action appends a `CreatureCareEvent` **and** records a star spend via the existing
+  `useStars().spendStars` ledger — so a creature action is indistinguishable from any
+  other star spend for balance-derivation purposes.
+
+### Persistence reality (amended 2026-07-15)
+
+At the time of implementation the app has **no Supabase wiring yet** — all persistence
+goes through the `usePersistentState` localStorage seam that the Supabase adapter
+replaces later (tracked as BAK-141; see the comment in `src/lib/storage.ts`). The Star
+Shop's purchases follow this exact pattern (`st_purchases`).
+
+Accordingly, v1 of this feature persists via the same seam — `st_creatures` and
+`st_creature_care` keys — with types shaped 1:1 for the future `creature` and
+`creature_care_event` Postgres tables (family-scoped, own RLS policies, RLS tests). The
+SQL migration + RLS tests land with the BAK-141 adapter work, not this feature. The
+"every DB change ships an RLS test" rule is not triggered because this feature makes no
+DB change. Atomicity of spend + care-event (two localStorage writes today) also becomes a
+single transaction in the adapter.
 
 ## Architecture & components
 
@@ -69,8 +82,9 @@ principle behind star balances):
     Feed/Clean/Train button row (the "Stacked" layout, chosen over side-by-side and HUD
     overlay for its clarity on tablet).
   - `StarterPicker.tsx` — first-run species choice + name entry.
-  - `useCreature.ts` — loads the creature + care events, subscribes to Realtime, ticks a
-    local timer so stats visibly decay while the screen is open.
+  - `useCreature.ts` (in `src/hooks/`, like `useStars`) — owns the persisted creature +
+    care-event state and ticks a local clock so stats visibly decay while the screen is
+    open. (Realtime sync arrives with the BAK-141 Supabase adapter.)
   - `species.ts` — the starter species registry (see Sprite system below).
 - **`src/lib/creature.ts`** — pure, TDD'd logic (the `stars.ts` twin): `computeStat`,
   mood derivation (`happy | hungry | dirty | tired`), and action costs/restore amounts as
@@ -80,10 +94,12 @@ principle behind star balances):
   frames via `image-rendering: pixelated`. Always renders inside a standard `cbPanel` ink
   frame with halftone backdrop, per the "sprite inside the panel" decision. Respects
   `prefers-reduced-motion` by holding a static frame.
-- **Species registry** — entries shaped `{ key, name, sheets: { idle, eat, clean, train,
-  sleep, celebrate, sad } }`. Sprite sheets live in `public/sprites/<species>/` with a JSON
-  sidecar per animation. Missing clips fall back to `idle`, so the app can ship before all
-  seven animations per species are finished art.
+- **Species registry** — entries shaped `{ key, name, clips: { idle, eat, clean, train,
+  sleep, celebrate, sad } }` where each clip carries its sheet URL + frame metadata
+  (typed inline in `species.ts` rather than JSON sidecars — same "static catalog in code"
+  choice as the Star Shop's `rewards.ts`). Sprite-sheet PNGs live in
+  `public/sprites/<species>/`. Missing clips fall back to `idle`; a missing/unloaded
+  sheet falls back to a large emoji in the panel, so the app ships before finished art.
 - **Mini-app registration** — added to the existing `enabled_mini_apps` toggle mechanism,
   parent-controllable like Focus/Days.
 
@@ -94,21 +110,21 @@ principle behind star balances):
   ledger — no separate currency.
 - Insufficient balance: the action button shows its cost and is disabled, with the same
   "earn more stars" affordance the Star Shop already uses.
-- Two devices acting concurrently, or a device that was briefly offline, cannot desync
-  the stats: since stats are recomputed from timestamps on every load rather than stored,
-  the most recent care event always wins.
+- Stats cannot desync or drift: they are recomputed from event timestamps on every load
+  rather than stored. (Cross-device sync itself arrives with BAK-141; the append-only
+  event log means concurrent care from two devices merges harmlessly when it does.)
 
 ## Testing
 
 - TDD `lib/creature.ts` — decay math, mood thresholds, cost/restore constants — pure
   Vitest, no mocks needed.
-- RLS test proving cross-family read/write of `creature` and `creature_care_event` is
-  denied.
 - RTL tests: starter flow creates a creature; an action tap spends stars, appends a care
   event, and swaps the sprite animation; the action button disables when the balance is
   too low.
 - Reduced-motion: sprite renderer holds a static frame when `prefers-reduced-motion` is
   set, per existing project invariant.
+- RLS tests for the `creature`/`creature_care_event` tables move to the BAK-141 Supabase
+  adapter work (no DB change in this feature — see Persistence reality above).
 
 ## Open questions for later specs (not this one)
 

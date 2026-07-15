@@ -38,7 +38,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
                 CBSound.play('pop')
                 setSpeciesKey(species.key)
               }}
-              className="relative flex flex-col items-center gap-2 p-4"
+              className="cb-pop cb-lift relative flex flex-col items-center gap-2 p-4"
               style={{
                 ...cbPanel(),
                 transform: `rotate(${rot}deg) ${selected ? 'scale(1.04)' : ''}`,
@@ -78,7 +78,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
             CBSound.play('tada')
             onAdopt(speciesKey!, name.trim())
           }}
-          className="border-[3.5px] border-cb-ink px-6 py-3 font-display text-xl tracking-wide disabled:opacity-40"
+          className="border-[3.5px] border-cb-ink px-6 py-3 font-display text-xl tracking-wide disabled:opacity-40 cb-raise"
           style={{ background: canAdopt ? CB.red : CB.paper, color: canAdopt ? CB.paperHi : CB.mute, boxShadow: canAdopt ? `3px 3px 0 0 ${CB.ink}` : 'none' }}
         >
           ADOPT!

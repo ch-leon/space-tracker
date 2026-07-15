@@ -96,7 +96,14 @@ export function DaysPage() {
       <div className="mb-4 flex items-center gap-2" role="group" aria-label="Player">
         <span className="font-body text-sm font-bold">Playing as:</span>
         {crew.map((c) => (
-          <button key={c.id} type="button" onClick={() => setPlayerId(c.id)} aria-pressed={playerId === c.id} title={c.name}>
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => setPlayerId(c.id)}
+            aria-pressed={playerId === c.id}
+            title={c.name}
+            className="cb-bump"
+          >
             <CBCrewDot child={c} size={36} ring={playerId === c.id ? CB.yellow : undefined} />
           </button>
         ))}
@@ -121,7 +128,7 @@ export function DaysPage() {
               type="button"
               onClick={() => tapSlot(id)}
               aria-label={`${label} slot${sticker ? `, ${sticker.day}` : ', empty'}`}
-              className={`flex h-28 flex-col items-center justify-center gap-1 border-[3px] ${id === 'today' ? 'border-cb-yellow' : 'border-white/60'}`}
+              className={`flex h-28 flex-col items-center justify-center gap-1 border-[3px] cb-lift ${id === 'today' ? 'border-cb-yellow' : 'border-white/60'}`}
               style={{ background: sticker ? sticker.color : `${CB.paperHi}26` }}
             >
               <span className="font-display text-xs text-white">{label}</span>
@@ -159,7 +166,7 @@ export function DaysPage() {
             onClick={() => tapTray(s.day)}
             aria-pressed={held === s.day}
             title={s.day}
-            className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 border-[3px] border-cb-ink text-xs font-bold"
+            className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 border-[3px] border-cb-ink text-xs font-bold cb-lift"
             style={{
               background: s.color,
               transform: held === s.day ? 'translateY(-8px) scale(1.08)' : undefined,
@@ -173,7 +180,7 @@ export function DaysPage() {
       </div>
 
       <div className="mt-6 flex justify-center">
-        <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+        <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
           ↺ RESET
         </button>
       </div>

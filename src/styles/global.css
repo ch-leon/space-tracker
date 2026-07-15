@@ -36,11 +36,50 @@
   outline-color: var(--color-cb-yellow);
 }
 
-button {
-  transition: transform 120ms var(--ease-cb-out);
+/* Interactive elements transition their individual transform properties (translate /
+   scale — Tailwind v4 hover: utilities drive these, and they compose with the inline
+   `transform: rotate()` the comic panels use) plus box-shadow for the hover "pop". */
+a,
+button,
+.cb-interactive,
+.cb-raise,
+.cb-lift,
+.cb-bump {
+  transition:
+    transform 120ms var(--ease-cb-out),
+    translate 150ms var(--ease-cb-out),
+    scale 150ms var(--ease-cb-out),
+    box-shadow 150ms var(--ease-cb-out);
 }
 button:not(:disabled):active {
   transform: scale(0.97);
+}
+
+/* ─── Hover affordances (pointer devices only) ───────────────────────────────
+   Gated on (hover: hover) so they never fire on touch, where a tap leaves a "stuck"
+   hover that reads as broken. These use the standalone `translate` / `scale`
+   properties (NOT the `transform` shorthand) so they compose with the inline
+   `transform: rotate()` the comic panels carry — Tailwind's translate/scale
+   utilities compile to `transform` and would be clobbered by that inline rotation.
+
+   - cb-raise: flat controls lift and gain a hard offset shadow (rise off the page)
+   - cb-lift + cb-pop: already-shadowed comic panels lift and deepen their shadow
+     (shadow is inline via cbPanel(), so the override is deliberately !important)
+   - cb-bump: circular tokens (crew dots) swell slightly */
+@media (hover: hover) and (pointer: fine) {
+  .cb-raise:hover:not(:disabled) {
+    translate: 0 -2px;
+    box-shadow: 3px 3px 0 0 var(--color-cb-ink);
+  }
+  .cb-lift:hover {
+    translate: 0 -3px;
+  }
+  .cb-pop:hover {
+    box-shadow: 7px 7px 0 0 var(--color-cb-ink) !important;
+  }
+  .cb-bump:hover:not(:disabled) {
+    scale: 1.1;
+  }
 }
 
 html,

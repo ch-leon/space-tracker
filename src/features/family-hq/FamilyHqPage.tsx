@@ -39,7 +39,7 @@ export function FamilyHqPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm ${tab === t.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+            className={`border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm ${tab === t.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi cb-raise'}`}
           >
             {t.label}
           </button>

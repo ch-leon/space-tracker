@@ -126,7 +126,14 @@ export function CreaturePage() {
         {crew.length > 1 && (
           <div className="flex gap-2" role="group" aria-label="Whose creature">
             {crew.map((c) => (
-              <button key={c.id} type="button" onClick={() => setHeroId(c.id)} aria-pressed={c.id === hero.id} title={c.name}>
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setHeroId(c.id)}
+                aria-pressed={c.id === hero.id}
+                title={c.name}
+                className="cb-bump"
+              >
                 <CBCrewDot child={c} size={44} ring={c.id === hero.id ? CB.yellow : undefined} />
               </button>
             ))}
@@ -164,7 +171,7 @@ export function CreaturePage() {
               type="button"
               onClick={() => care(action)}
               onAnimationEnd={() => setDenied((d) => (d === action ? null : d))}
-              className={`flex flex-1 flex-col items-center gap-1 border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide ${
+              className={`flex flex-1 flex-col items-center gap-1 border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide cb-raise ${
                 denied === action ? 'animate-[cb-shake_0.4s]' : ''
               }`}
               style={{

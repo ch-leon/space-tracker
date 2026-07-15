@@ -90,7 +90,7 @@ export function ShopPage() {
                 return (
                   <div
                     key={reward.id}
-                    className="overflow-visible"
+                    className="cb-interactive cb-pop cb-lift overflow-visible"
                     style={{ ...cbPanel(), transform: `rotate(${rot}deg)`, opacity: owned ? 0.85 : 1 }}
                   >
                     <div className="absolute inset-0 overflow-hidden">
@@ -118,7 +118,7 @@ export function ShopPage() {
                             type="button"
                             onClick={() => buy(reward)}
                             onAnimationEnd={() => setDenied((d) => (d === reward.id ? null : d))}
-                            className={`w-full border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide ${
+                            className={`w-full border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide cb-raise ${
                               denied === reward.id ? 'animate-[cb-shake_0.4s]' : ''
                             }`}
                             style={{

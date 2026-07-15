@@ -87,7 +87,7 @@ export function ParentModeControl() {
         aria-pressed={parentMode}
         aria-label={parentMode ? 'Exit parent mode' : 'Enter parent mode'}
         title={parentMode ? 'Exit parent mode' : 'Enter parent mode'}
-        className={`flex items-center justify-center w-11 h-11 border-[3px] border-cb-ink text-lg ${parentMode ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+        className={`flex items-center justify-center w-11 h-11 border-[3px] border-cb-ink text-lg cb-raise ${parentMode ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
       >
         {parentMode ? '🔓' : '🔒'}
       </button>

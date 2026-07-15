@@ -24,7 +24,7 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
 
   return (
     <div
-      className={`relative ${shapeClasses(shape)}`}
+      className={`cb-interactive cb-lift cb-pop relative ${shapeClasses(shape)}`}
       style={cbPanel({ padding: 14, background: CB.paperHi, transform: `rotate(${rot}deg)` })}
     >
       <div className="flex items-start justify-between gap-2">
@@ -73,7 +73,13 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
         {!isEvent && (
           <div className="flex gap-1" role="group" aria-label={`Who did ${activity.title}`}>
             {assignedCrew.map((c) => (
-              <button key={c.id} type="button" onClick={() => onToggle(c.id)} aria-pressed={isComplete(c.id)}>
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onToggle(c.id)}
+                aria-pressed={isComplete(c.id)}
+                className="cb-bump"
+              >
                 <CBCrewDot child={c} done={isComplete(c.id)} size={44} />
               </button>
             ))}

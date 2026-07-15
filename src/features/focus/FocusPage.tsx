@@ -122,7 +122,14 @@ export function FocusPage() {
         <legend className="mb-1 font-body text-sm font-bold">Pilot</legend>
         <div className="flex gap-2" role="group" aria-label="Pilot">
           {crew.map((c) => (
-            <button key={c.id} type="button" onClick={() => setPilotId(c.id)} aria-pressed={pilotId === c.id} title={c.name}>
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setPilotId(c.id)}
+              aria-pressed={pilotId === c.id}
+              title={c.name}
+              className="cb-bump"
+            >
               <CBCrewDot child={c} size={44} ring={pilotId === c.id ? CB.yellow : undefined} />
             </button>
           ))}
@@ -138,7 +145,7 @@ export function FocusPage() {
               type="button"
               onClick={() => selectMode(m.id)}
               aria-pressed={modeId === m.id}
-              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 cb-raise ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
             >
               {m.label}
               <br />
@@ -178,17 +185,17 @@ export function FocusPage() {
               type="button"
               onClick={launch}
               disabled={!pilotId}
-              className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display disabled:opacity-40"
+              className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display disabled:opacity-40 cb-raise"
             >
               🚀 LAUNCH
             </button>
           )}
           {phase === 'running' && (
             <>
-              <button type="button" onClick={pause} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={pause} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
                 ⏸ PAUSE
               </button>
-              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
                 ↺ RESET
               </button>
               {parentMode && (
@@ -196,7 +203,7 @@ export function FocusPage() {
                   type="button"
                   onClick={finish}
                   title="Skip (parent mode demo affordance)"
-                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display"
+                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise"
                 >
                   ⏩ SKIP
                 </button>
@@ -205,16 +212,16 @@ export function FocusPage() {
           )}
           {phase === 'paused' && (
             <>
-              <button type="button" onClick={resume} className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display">
+              <button type="button" onClick={resume} className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display cb-raise">
                 ▶ RESUME
               </button>
-              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
                 ↺ RESET
               </button>
             </>
           )}
           {phase === 'done' && (
-            <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display">
+            <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display cb-raise">
               🚀 LAUNCH AGAIN
             </button>
           )}

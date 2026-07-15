@@ -8,6 +8,7 @@ import { FocusPage } from './features/focus/FocusPage'
 import { DaysPage } from './features/days/DaysPage'
 import { ShopPage } from './features/shop/ShopPage'
 import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
+import { CreaturePage } from './features/creature/CreaturePage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 
 const router = createBrowserRouter(
@@ -19,6 +20,7 @@ const router = createBrowserRouter(
         { path: 'quests', element: <QuestsPage /> },
         { path: 'focus', element: <FocusPage /> },
         { path: 'days', element: <DaysPage /> },
+        { path: 'creature', element: <CreaturePage /> },
         { path: 'shop', element: <ShopPage /> },
         { path: 'family', element: <FamilyHqPage /> },
         // Design-system preview gallery — dev/QA tool, stays out of the nav.

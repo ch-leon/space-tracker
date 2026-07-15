@@ -12,6 +12,7 @@ export const MINI_APP_NAV: Record<MiniAppId, NavItem> = {
   quests: { id: 'quests', label: 'Quests', icon: '🚀', path: '/quests' },
   focus: { id: 'focus', label: 'Focus', icon: '⏱️', path: '/focus' },
   days: { id: 'days', label: 'Days', icon: '🗓️', path: '/days' },
+  creature: { id: 'creature', label: 'Creature', icon: '🐾', path: '/creature' },
 }
 
 /** Always-on nav entries — not gated by the mini-app toggle. */

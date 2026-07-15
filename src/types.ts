@@ -61,6 +61,27 @@ export interface Purchase {
   date: string
 }
 
+export type CareAction = 'feed' | 'clean' | 'train'
+
+/** A child's companion creature. One per child in v1; the shape allows more later. */
+export interface Creature {
+  id: string
+  childId: string
+  speciesKey: string
+  name: string
+  /** ISO timestamp — also the decay origin for stats never cared for. */
+  createdAt: string
+}
+
+/** Append-only care log entry. Stats are derived from these, never stored. */
+export interface CreatureCareEvent {
+  id: string
+  creatureId: string
+  action: CareAction
+  /** ISO timestamp. */
+  at: string
+}
+
 export type RewardCategory = 'TREAT' | 'UNLOCK' | 'BIG'
 
 export interface Reward {
@@ -86,4 +107,4 @@ export interface DailyVariety {
   bonusMultiplier: number
 }
 
-export type MiniAppId = 'quests' | 'focus' | 'days'
+export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature'

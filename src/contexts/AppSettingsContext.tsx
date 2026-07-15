@@ -24,7 +24,7 @@ interface AppSettingsValue {
   exitParentMode: () => void
 }
 
-const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days']
+const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature']
 
 const AppSettingsContext = createContext<AppSettingsValue | null>(null)
 

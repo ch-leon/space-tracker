@@ -38,3 +38,6 @@ yarn-error.log*
 coverage/
 playwright-report/
 test-results/
+
+# Brainstorming visual companion scratch files
+.superpowers/

@@ -1,0 +1,69 @@
+import { render, screen, act } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CBSprite } from './CBSprite'
+
+function mockMatchMedia(reduced: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('prefers-reduced-motion') ? reduced : false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    // legacy API some libs touch
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    onchange: null,
+    dispatchEvent: vi.fn(),
+  }))
+}
+
+const clip = { src: '/sprites/test/idle.png', frameWidth: 32, frameHeight: 32, frameCount: 4, fps: 8 }
+
+describe('CBSprite', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockMatchMedia(false)
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows the emoji fallback until the sheet image loads', () => {
+    render(<CBSprite clip={clip} fallback="🐣" alt="Blaze the ember" />)
+    expect(screen.getByText('🐣')).toBeInTheDocument()
+  })
+
+  it('exposes the alt text for screen readers', () => {
+    render(<CBSprite clip={clip} fallback="🐣" alt="Blaze the ember" />)
+    expect(screen.getByRole('img', { name: 'Blaze the ember' })).toBeInTheDocument()
+  })
+
+  it('steps background-position frames on a timer once loaded', () => {
+    render(<CBSprite clip={clip} fallback="🐣" alt="sprite" />)
+    const sprite = screen.getByRole('img', { name: 'sprite' })
+    const sheet = sprite.querySelector('img') as HTMLImageElement
+    act(() => {
+      sheet.dispatchEvent(new Event('load'))
+    })
+    const frameDiv = sprite.querySelector('[data-frame]') as HTMLElement
+    expect(frameDiv.dataset.frame).toBe('0')
+    act(() => {
+      vi.advanceTimersByTime(1000 / clip.fps + 1)
+    })
+    expect(frameDiv.dataset.frame).toBe('1')
+  })
+
+  it('holds frame 0 when prefers-reduced-motion is set', () => {
+    mockMatchMedia(true)
+    render(<CBSprite clip={clip} fallback="🐣" alt="sprite" />)
+    const sprite = screen.getByRole('img', { name: 'sprite' })
+    const sheet = sprite.querySelector('img') as HTMLImageElement
+    act(() => {
+      sheet.dispatchEvent(new Event('load'))
+    })
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    const frameDiv = sprite.querySelector('[data-frame]') as HTMLElement
+    expect(frameDiv.dataset.frame).toBe('0')
+  })
+})

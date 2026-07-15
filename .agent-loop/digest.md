@@ -259,3 +259,29 @@ Append-only log of merges and holds. Each entry carries an undo line.
   for a low-risk change); `includeAssets` is about Workbox precaching, not file
   copying (already correct, just a naming-clarity note for future readers).
 - **Undo:** `git revert b806d2a`.
+
+## 2026-07-15 · (no Linear issue) · Creature Companion mini-app (Tamagotchi v1) — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/12 → squashed to `main` as `b1b2b84`.
+- **Gate:** `MERGE_ALLOWED` (medium risk — `feature` label + `src/` paths; no
+  auth/supabase/migration paths; confirmed against the actual diff by the fresh-context
+  review). No irreversible outward actions.
+- **Scope:** new toggleable 🐾 Creature mini-app — starter flow (4 species, name, adopt;
+  one creature per child), hunger/cleanliness/energy derived from an append-only care
+  log (never stored) with real-time decay (24/36/48h), Feed 2★/Clean 2★/Train 3★ through
+  the existing star ledger, cosmetic-only neglect, new design-system `CBSprite`
+  sheet player (reduced-motion-safe, emoji fallback until Leon's pixel art lands).
+  Persistence on the `usePersistentState` localStorage seam (`st_creatures`,
+  `st_creature_care`) shaped 1:1 for the future SQL; spec amended to record that the
+  migration + RLS tests belong to BAK-141 (no DB change here).
+- **Checks:** typecheck/lint/test/build green — 217/217 tests; TDD trail + browser
+  verification (decay math, denial path, paid feed) in
+  `.agent-loop/runs/20260715-194107-creature-companion/verification.md`.
+- **Review:** fresh-context PASS, zero blockers; 4 of 6 non-blocking findings fixed
+  pre-merge (palette tokens, hero-switch animation reset, NEED ★N affordance, test
+  name). Follow-ups: CBSprite per-src load caching + reduced-motion subscription when
+  real art lands; decay tuning (24/36/48h) flagged for family play-test.
+- **Known gap:** no Linear issue (MCP unauthenticated during the run) — spec + plan in
+  `docs/superpowers/` serve as the issue record; branch name deviated from
+  `leon/bak-<n>-<slug>`.
+- **Undo:** `git revert b1b2b84`.

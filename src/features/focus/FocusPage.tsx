@@ -118,18 +118,25 @@ export function FocusPage() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <fieldset className="mb-4" disabled={phase !== 'idle'}>
+      <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
         <legend className="mb-1 font-body text-sm font-bold">Pilot</legend>
         <div className="flex gap-2" role="group" aria-label="Pilot">
           {crew.map((c) => (
-            <button key={c.id} type="button" onClick={() => setPilotId(c.id)} aria-pressed={pilotId === c.id} title={c.name}>
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setPilotId(c.id)}
+              aria-pressed={pilotId === c.id}
+              title={c.name}
+              className="cb-bump"
+            >
               <CBCrewDot child={c} size={44} ring={pilotId === c.id ? CB.yellow : undefined} />
             </button>
           ))}
         </div>
       </fieldset>
 
-      <fieldset className="mb-4" disabled={phase !== 'idle'}>
+      <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
         <legend className="mb-1 font-body text-sm font-bold">Mission length</legend>
         <div className="flex gap-2" role="group" aria-label="Mission length">
           {MISSION_MODES.map((m) => (
@@ -138,7 +145,7 @@ export function FocusPage() {
               type="button"
               onClick={() => selectMode(m.id)}
               aria-pressed={modeId === m.id}
-              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 cb-raise ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
             >
               {m.label}
               <br />
@@ -151,11 +158,18 @@ export function FocusPage() {
       <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
         <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
         <div className="relative mx-auto mt-4 h-1 w-full max-w-xs border-t-2 border-dashed border-white/50">
+          {/* translateX(pct%) of the full-width wrapper composites on the GPU — this
+              transition runs every 250ms tick for up to 25 minutes, so no layout props. */}
           <div
-            className="absolute -top-3"
-            style={{ left: `calc(${Math.min(100, Math.max(0, elapsedFraction * 100))}% - 13px)`, transition: 'left .25s linear' }}
+            className="pointer-events-none absolute inset-x-0 -top-3"
+            style={{
+              transform: `translateX(${Math.min(100, Math.max(0, elapsedFraction * 100))}%)`,
+              transition: 'transform 250ms linear',
+            }}
           >
-            <RocketArt size={26} />
+            <div className="absolute -left-[13px]">
+              <RocketArt size={26} />
+            </div>
           </div>
         </div>
 
@@ -171,17 +185,17 @@ export function FocusPage() {
               type="button"
               onClick={launch}
               disabled={!pilotId}
-              className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display disabled:opacity-40"
+              className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display disabled:opacity-40 cb-raise"
             >
               🚀 LAUNCH
             </button>
           )}
           {phase === 'running' && (
             <>
-              <button type="button" onClick={pause} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={pause} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
                 ⏸ PAUSE
               </button>
-              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
                 ↺ RESET
               </button>
               {parentMode && (
@@ -189,7 +203,7 @@ export function FocusPage() {
                   type="button"
                   onClick={finish}
                   title="Skip (parent mode demo affordance)"
-                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display"
+                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise"
                 >
                   ⏩ SKIP
                 </button>
@@ -198,16 +212,16 @@ export function FocusPage() {
           )}
           {phase === 'paused' && (
             <>
-              <button type="button" onClick={resume} className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display">
+              <button type="button" onClick={resume} className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display cb-raise">
                 ▶ RESUME
               </button>
-              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
                 ↺ RESET
               </button>
             </>
           )}
           {phase === 'done' && (
-            <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display">
+            <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display cb-raise">
               🚀 LAUNCH AGAIN
             </button>
           )}

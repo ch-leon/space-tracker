@@ -46,7 +46,9 @@ function cardFor(title: string) {
   return screen.getByText(title).closest('div')!.parentElement!
 }
 
+/** Redeeming is deliberately two-tap: first tap arms ("SURE? ★N"), second tap spends. */
 function buy(title: string) {
+  act(() => fireEvent.click(within(cardFor(title)).getByRole('button')))
   act(() => fireEvent.click(within(cardFor(title)).getByRole('button')))
 }
 
@@ -65,6 +67,18 @@ describe('ShopPage', () => {
     renderPage()
     expect(within(cardFor('15 min screen time')).getByRole('button', { name: /redeem!/i })).toBeInTheDocument()
     expect(within(cardFor('Choose dessert')).getByRole('button', { name: /need ★5/i })).toBeInTheDocument()
+  })
+
+  it('first tap arms a SURE? confirm instead of spending; it disarms after 3s', () => {
+    seed(25)
+    renderPage()
+    const button = () => within(cardFor('15 min screen time')).getByRole('button')
+    act(() => fireEvent.click(button()))
+    expect(button()).toHaveTextContent('SURE? ★25')
+    expect(JSON.parse(localStorage.getItem('st_purchases') ?? '[]')).toEqual([]) // not spent yet
+    act(() => vi.advanceTimersByTime(3000))
+    expect(button()).toHaveTextContent('REDEEM!') // disarmed, still nothing spent
+    expect(JSON.parse(localStorage.getItem('st_purchases') ?? '[]')).toEqual([])
   })
 
   it('buying decrements the star bank and records a purchase', () => {

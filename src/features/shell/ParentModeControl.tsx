@@ -75,13 +75,19 @@ export function ParentModeControl() {
 
   return (
     <>
+      {parentMode && (
+        <span className="border-[3px] border-cb-ink bg-cb-yellow px-2 py-1 font-display text-xs tracking-wide">
+          PARENT MODE
+        </span>
+      )}
       <button
         ref={triggerRef}
         type="button"
         onClick={handleUnlockClick}
         aria-pressed={parentMode}
+        aria-label={parentMode ? 'Exit parent mode' : 'Enter parent mode'}
         title={parentMode ? 'Exit parent mode' : 'Enter parent mode'}
-        className="flex items-center justify-center w-10 h-10 border-[3px] border-cb-ink bg-cb-paper-hi text-lg"
+        className={`flex items-center justify-center w-11 h-11 border-[3px] border-cb-ink text-lg cb-raise ${parentMode ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
       >
         {parentMode ? '🔓' : '🔒'}
       </button>
@@ -92,9 +98,9 @@ export function ParentModeControl() {
           role="dialog"
           aria-modal="true"
           aria-label="Enter parent PIN"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="cb-overlay-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
-          <form onSubmit={handleSubmit} style={cbPanel({ padding: 24, width: 280, background: CB.paperHi })}>
+          <form className="cb-pop-in" onSubmit={handleSubmit} style={cbPanel({ padding: 24, width: 280, background: CB.paperHi })}>
             <CBCaption rot={-1.5}>{hasPin ? 'PARENT PIN' : 'SET A PIN'}</CBCaption>
             <label htmlFor="parent-pin" className="block mt-4 mb-1 font-body font-bold text-sm">
               {hasPin ? 'Enter your PIN' : 'Choose a PIN for parent mode'}

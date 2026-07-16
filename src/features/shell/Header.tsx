@@ -23,8 +23,9 @@ export function Header() {
           type="button"
           onClick={() => setSoundEnabled(!soundEnabled)}
           aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
           title={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-          className="flex items-center justify-center w-10 h-10 border-[3px] border-cb-ink bg-cb-paper-hi text-lg"
+          className="flex items-center justify-center w-11 h-11 border-[3px] border-cb-ink bg-cb-paper-hi text-lg cb-raise"
         >
           {soundEnabled ? '🔊' : '🔇'}
         </button>

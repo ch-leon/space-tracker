@@ -39,7 +39,7 @@ function StatBar({ label, value, color }: StatBarProps) {
         aria-valuenow={Math.round(value)}
         aria-valuemin={0}
         aria-valuemax={STAT_MAX}
-        className="h-5 border-[3px] border-cb-ink bg-white"
+        className="h-5 border-[3px] border-cb-ink bg-cb-paper-hi"
       >
         <div className="h-full" style={{ width: `${value}%`, background: color }} />
       </div>
@@ -92,7 +92,6 @@ export function CreaturePage() {
     if (!stars.spendStars(cost)) {
       CBSound.play('nope')
       setDenied(action)
-      setTimeout(() => setDenied((d) => (d === action ? null : d)), 500)
       return
     }
     CBSound.play(ACTION_SOUND[action])
@@ -127,7 +126,14 @@ export function CreaturePage() {
         {crew.length > 1 && (
           <div className="flex gap-2" role="group" aria-label="Whose creature">
             {crew.map((c) => (
-              <button key={c.id} type="button" onClick={() => setHeroId(c.id)} aria-pressed={c.id === hero.id} title={c.name}>
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setHeroId(c.id)}
+                aria-pressed={c.id === hero.id}
+                title={c.name}
+                className="cb-bump"
+              >
                 <CBCrewDot child={c} size={44} ring={c.id === hero.id ? CB.yellow : undefined} />
               </button>
             ))}
@@ -159,18 +165,20 @@ export function CreaturePage() {
           const cost = CARE_COSTS[action]
           const afford = cost <= stars.available
           return (
+            // Green can't carry white text at AA (2.65:1) — TRAIN gets ink instead.
             <button
               key={action}
               type="button"
               onClick={() => care(action)}
-              className={`flex flex-1 flex-col items-center gap-1 border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide ${
+              onAnimationEnd={() => setDenied((d) => (d === action ? null : d))}
+              className={`flex flex-1 flex-col items-center gap-1 border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide cb-raise ${
                 denied === action ? 'animate-[cb-shake_0.4s]' : ''
               }`}
               style={{
                 background: afford ? color : CB.paper,
-                color: afford ? '#fff' : CB.mute,
+                color: afford ? (color === CB.green ? CB.ink : CB.paperHi) : CB.mute,
                 boxShadow: afford ? `3px 3px 0 0 ${CB.ink}` : 'none',
-                textShadow: afford ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
+                textShadow: afford && color !== CB.green ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
               }}
             >
               <span className="text-2xl">{icon}</span>

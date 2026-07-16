@@ -24,7 +24,7 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
 
   return (
     <div
-      className={`relative ${shapeClasses(shape)}`}
+      className={`cb-interactive cb-lift cb-pop relative ${shapeClasses(shape)}`}
       style={cbPanel({ padding: 14, background: CB.paperHi, transform: `rotate(${rot}deg)` })}
     >
       <div className="flex items-start justify-between gap-2">
@@ -36,7 +36,7 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
           {activity.icon}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <span className="border-2 border-cb-ink bg-cb-paper px-1.5 py-0.5 font-display text-[11px]">#{index + 1}</span>
+          <span className="border-2 border-cb-ink bg-cb-paper px-1.5 py-0.5 font-display text-xs">#{index + 1}</span>
           {onEdit && (
             <button
               type="button"
@@ -55,7 +55,7 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
 
       {partiallyDone && (
         <div className="mt-1 inline-block">
-          <CBCaption color={CB.orange} rot={0} style={{ color: '#fff', fontSize: 11, padding: '2px 8px' }}>
+          <CBCaption color={CB.orange} rot={0} style={{ fontSize: 12, padding: '2px 8px' }}>
             IN PROGRESS
           </CBCaption>
         </div>
@@ -63,7 +63,7 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
 
       <div className="mt-2 flex items-center justify-between gap-2">
         {isEvent ? (
-          <CBCaption color={CB.blue} rot={0} style={{ color: '#fff' }}>
+          <CBCaption color={CB.blue} rot={0} style={{ color: CB.paperHi }}>
             {activity.time ?? 'TODAY'}
           </CBCaption>
         ) : (
@@ -73,8 +73,14 @@ export function StoryPanel({ activity, shape, index, crew, isComplete, onToggle,
         {!isEvent && (
           <div className="flex gap-1" role="group" aria-label={`Who did ${activity.title}`}>
             {assignedCrew.map((c) => (
-              <button key={c.id} type="button" onClick={() => onToggle(c.id)} aria-pressed={isComplete(c.id)}>
-                <CBCrewDot child={c} done={isComplete(c.id)} size={32} />
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onToggle(c.id)}
+                aria-pressed={isComplete(c.id)}
+                className="cb-bump"
+              >
+                <CBCrewDot child={c} done={isComplete(c.id)} size={44} />
               </button>
             ))}
           </div>

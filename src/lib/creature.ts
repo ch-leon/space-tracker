@@ -35,15 +35,38 @@ export const LOW_STAT_THRESHOLD = 30
 
 export const STAT_MAX = 100
 
-/** Linear decay from 100 at `lastCaredAtIso` to 0 after `decayHours`, clamped both ends. */
-export function computeStat(lastCaredAtIso: string, nowIso: string, decayHours: number): number {
-  const hoursSince = (Date.parse(nowIso) - Date.parse(lastCaredAtIso)) / 3_600_000
+export interface AwayInterval {
+  fromMs: number
+  toMs: number
+}
+
+/** Total hours of [fromIso, toIso] covered by away intervals (clipped to the window). */
+function awayHoursBetween(fromMs: number, toMs: number, away: AwayInterval[]): number {
+  let ms = 0
+  for (const interval of away) {
+    const overlap = Math.min(toMs, interval.toMs) - Math.max(fromMs, interval.fromMs)
+    if (overlap > 0) ms += overlap
+  }
+  return ms / 3_600_000
+}
+
+/** Linear decay from 100 at `lastCaredAtIso` to 0 after `decayHours`, clamped both ends.
+ * Time spent on an adventure (awayIntervals) does not count — stats freeze mid-trip. */
+export function computeStat(lastCaredAtIso: string, nowIso: string, decayHours: number, awayIntervals: AwayInterval[] = []): number {
+  const fromMs = Date.parse(lastCaredAtIso)
+  const toMs = Date.parse(nowIso)
+  const hoursSince = (toMs - fromMs) / 3_600_000 - awayHoursBetween(fromMs, toMs, awayIntervals)
   const value = STAT_MAX - (STAT_MAX / decayHours) * hoursSince
   return Math.max(0, Math.min(STAT_MAX, value))
 }
 
 /** All three stats, derived from the most recent matching care event (or createdAt). */
-export function computeStats(creature: Creature, events: CreatureCareEvent[], nowIso: string): CreatureStats {
+export function computeStats(
+  creature: Creature,
+  events: CreatureCareEvent[],
+  nowIso: string,
+  awayIntervals: AwayInterval[] = [],
+): CreatureStats {
   const lastFor = (action: CareAction): string => {
     let last = creature.createdAt
     for (const e of events) {
@@ -52,9 +75,9 @@ export function computeStats(creature: Creature, events: CreatureCareEvent[], no
     return last
   }
   return {
-    hunger: computeStat(lastFor('feed'), nowIso, DECAY_HOURS.hunger),
-    cleanliness: computeStat(lastFor('clean'), nowIso, DECAY_HOURS.cleanliness),
-    energy: computeStat(lastFor('train'), nowIso, DECAY_HOURS.energy),
+    hunger: computeStat(lastFor('feed'), nowIso, DECAY_HOURS.hunger, awayIntervals),
+    cleanliness: computeStat(lastFor('clean'), nowIso, DECAY_HOURS.cleanliness, awayIntervals),
+    energy: computeStat(lastFor('train'), nowIso, DECAY_HOURS.energy, awayIntervals),
   }
 }
 

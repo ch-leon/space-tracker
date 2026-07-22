@@ -83,6 +83,35 @@ describe('computeStats', () => {
   })
 })
 
+describe('computeStat with away intervals (stat freeze)', () => {
+  it('subtracts away time that overlaps the decay window', () => {
+    // 12h elapsed, but 4h of it away → decays as if 8h passed: 100 - (100/24)*8 ≈ 67
+    const away = [{ fromMs: Date.parse(hoursAfter(T0, 2)), toMs: Date.parse(hoursAfter(T0, 6)) }]
+    expect(computeStat(T0, hoursAfter(T0, 12), 24, away)).toBeCloseTo(100 - (100 / 24) * 8, 5)
+  })
+
+  it('clips intervals extending past now (mid-trip freeze)', () => {
+    // 4h elapsed, away from 2h onward (trip still running) → only 2h of decay
+    const away = [{ fromMs: Date.parse(hoursAfter(T0, 2)), toMs: Date.parse(hoursAfter(T0, 8)) }]
+    expect(computeStat(T0, hoursAfter(T0, 4), 24, away)).toBeCloseTo(100 - (100 / 24) * 2, 5)
+  })
+
+  it('ignores intervals entirely before the last care time', () => {
+    const away = [{ fromMs: Date.parse(hoursAfter(T0, -5)), toMs: Date.parse(hoursAfter(T0, -1)) }]
+    expect(computeStat(T0, hoursAfter(T0, 12), 24, away)).toBe(50)
+  })
+})
+
+describe('computeStats passes away intervals through', () => {
+  it('freezes all three stats during a trip', () => {
+    const away = [{ fromMs: Date.parse(T0), toMs: Date.parse(hoursAfter(T0, 12)) }]
+    const stats = computeStats(creature, [], hoursAfter(T0, 12), away)
+    expect(stats.hunger).toBe(100)
+    expect(stats.cleanliness).toBe(100)
+    expect(stats.energy).toBe(100)
+  })
+})
+
 describe('moodFor', () => {
   it('is happy when every stat is above the low threshold', () => {
     expect(moodFor({ hunger: 100, cleanliness: 100, energy: 100 })).toBe('happy')

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../contexts/AuthContext'
 import { FamilyProvider } from '../../contexts/FamilyContext'
@@ -29,6 +29,29 @@ function seedStars(earned: number) {
       longestStreak: 0,
       bonusByDate: {},
     }),
+  )
+}
+
+function seedMorningBlockDone() {
+  // One MORNING task for c1, completed today (2026-07-15 is a Wednesday in the mocked clock).
+  const activity = {
+    id: 'act1',
+    type: 'TASK',
+    title: 'Brush teeth',
+    timeBlock: 'MORNING',
+    days: ['Wed'],
+    icon: '🪥',
+    stars: 5,
+    assignees: ['c1'],
+  }
+  localStorage.setItem('st_activities', JSON.stringify([activity]))
+  localStorage.setItem('st_completions', JSON.stringify([{ activityId: 'act1', childId: 'c1', date: '2026-07-15' }]))
+}
+
+function seedCreature() {
+  localStorage.setItem(
+    'st_creatures',
+    JSON.stringify([{ id: 'cr_1', childId: 'c1', speciesKey: 'ember', name: 'Blaze', createdAt: '2026-07-15T00:00:00.000Z' }]),
   )
 }
 
@@ -100,5 +123,53 @@ describe('CreaturePage', () => {
     expect(localStorage.getItem('st_creature_care') ?? '[]').toBe('[]')
     const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
     expect(stats.totalStarsSpent).toBe(0)
+  })
+
+  it('shows a charged adventure meter when a block is fully complete', () => {
+    seedStars(20)
+    seedCreature()
+    seedMorningBlockDone()
+    renderPage()
+    expect(screen.getByRole('button', { name: /SEND OFF/i })).toBeEnabled()
+    expect(screen.getByText(/1 adventure ready/i)).toBeInTheDocument()
+  })
+
+  it('adventure meter is disabled with no completed block', () => {
+    seedStars(20)
+    seedCreature()
+    renderPage()
+    expect(screen.getByRole('button', { name: /SEND OFF/i })).toBeDisabled()
+  })
+
+  it('sending the creature departs it: away state, care hidden, adventure logged', () => {
+    seedStars(20)
+    seedCreature()
+    seedMorningBlockDone()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /SEND OFF/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Crystal Caves/i }))
+    expect(JSON.parse(localStorage.getItem('st_creature_adventures')!)).toHaveLength(1)
+    expect(screen.getByText(/ON AN ADVENTURE/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /FEED/i })).not.toBeInTheDocument()
+    // Meter spent: no second send available.
+    expect(screen.getByRole('button', { name: /SEND OFF/i })).toBeDisabled()
+  })
+
+  it('when the trip ends, the postcard shows and a souvenir lands on the shelf', () => {
+    seedStars(20)
+    seedCreature()
+    seedMorningBlockDone()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /SEND OFF/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Crystal Caves/i }))
+    act(() => {
+      vi.advanceTimersByTime(2 * 3_600_000 + 60_000) // 2h trip + one tick
+    })
+    expect(screen.getByText(/POSTCARD FROM CRYSTAL CAVES/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /WELCOME HOME/i }))
+    expect(screen.queryByText(/POSTCARD FROM/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/KEEPSAKE SHELF/i)).toBeInTheDocument()
+    // Care actions are back.
+    expect(screen.getByRole('button', { name: /FEED/i })).toBeInTheDocument()
   })
 })

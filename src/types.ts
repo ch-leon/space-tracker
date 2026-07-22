@@ -82,6 +82,30 @@ export interface CreatureCareEvent {
   at: string
 }
 
+export type SouvenirRarity = 'common' | 'uncommon' | 'rare'
+
+/** A collectible brought home from an adventure. Emoji-first; spriteUrl when art lands. */
+export interface Souvenir {
+  key: string
+  name: string
+  emoji: string
+  flavor: string
+  rarity: SouvenirRarity
+  spriteUrl?: string
+}
+
+/** Append-only adventure log entry. Trip state, story, and souvenir all derive from it. */
+export interface CreatureAdventure {
+  id: string
+  creatureId: string
+  destinationKey: string
+  /** ISO timestamp of departure. */
+  departedAt: string
+  durationHours: number
+  /** Fixed at departure; story + souvenir derive deterministically from it. */
+  seed: string
+}
+
 export type RewardCategory = 'TREAT' | 'UNLOCK' | 'BIG'
 
 export interface Reward {

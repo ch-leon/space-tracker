@@ -3,7 +3,6 @@ import { usePersistentState } from '../lib/storage'
 import { newId } from '../lib/id'
 import { computeStats, type CreatureStats } from '../lib/creature'
 import { activeTrip, awayIntervalsFor, returnAtIso } from '../lib/adventure'
-import { destinationFor } from '../features/creature/destinations'
 import type { CareAction, Creature, CreatureAdventure, CreatureCareEvent } from '../types'
 
 /** How often on-screen stats/countdowns re-derive while the page is open. */
@@ -51,17 +50,15 @@ export function useCreature() {
   )
 
   /** Send the creature to a destination. No-op if a trip is already in flight —
-   * charge availability is the PAGE's check (it has activities/completions). */
+   * charge availability AND destination content are the PAGE's concern (it has
+   * activities/completions and the destinations catalog); the hook just stores what
+   * it's told, keeping hooks/ free of a dependency on features/. */
   const depart = useCallback(
-    (creatureId: string, destinationKey: string) => {
+    (creatureId: string, destinationKey: string, durationHours: number) => {
       const at = new Date().toISOString()
       setAdventures((prev) => {
         if (activeTrip(prev, creatureId, at)) return prev
-        const destination = destinationFor(destinationKey)
-        return [
-          ...prev,
-          { id: newId('adventure'), creatureId, destinationKey: destination.key, departedAt: at, durationHours: destination.durationHours, seed: newId('seed') },
-        ]
+        return [...prev, { id: newId('adventure'), creatureId, destinationKey, departedAt: at, durationHours, seed: newId('seed') }]
       })
       setNowIso(at)
     },

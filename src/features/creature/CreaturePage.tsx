@@ -253,9 +253,9 @@ export function CreaturePage() {
         open={pickerOpen}
         creatureName={creature.name}
         onClose={() => setPickerOpen(false)}
-        onPick={(destinationKey) => {
+        onPick={(destination) => {
           CBSound.play('whoosh')
-          depart(creature.id, destinationKey)
+          depart(creature.id, destination.key, destination.durationHours)
         }}
       />
 

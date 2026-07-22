@@ -31,7 +31,7 @@ export function KeepsakeShelf({ adventures, creatureId, nowIso }: KeepsakeShelfP
           <li
             key={souvenir.key}
             title={`${souvenir.name} — ${souvenir.flavor}`}
-            className="flex flex-col items-center gap-0.5 border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2"
+            className="flex w-24 flex-col items-center gap-0.5 border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2 text-center"
             style={souvenir.rarity === 'rare' ? { boxShadow: `3px 3px 0 0 ${CB.ink}`, background: CB.yellow } : undefined}
           >
             <span className="text-3xl">{souvenir.emoji}</span>
@@ -39,6 +39,7 @@ export function KeepsakeShelf({ adventures, creatureId, nowIso }: KeepsakeShelfP
               {souvenir.name}
               {count > 1 && <span className="text-cb-mute"> ×{count}</span>}
             </span>
+            <span className="font-body text-xs text-cb-mute">{souvenir.flavor}</span>
           </li>
         ))}
       </ul>

@@ -16,6 +16,15 @@ export interface Destination {
   souvenirs: readonly Souvenir[]
 }
 
+// ⚠️ Each destination's `stories` and `souvenirs` arrays are APPEND-ONLY. ⚠️
+// lib/adventure.ts's storyFor/souvenirFor pick by INDEX into these arrays, derived
+// from the trip's seed — a permanent value already baked into every logged
+// CreatureAdventure and every souvenir already sitting on a kid's keepsake shelf.
+// Reordering or deleting an entry in a `stories`/`souvenirs` array shifts every index
+// after it, silently rewriting what past trips' postcards and souvenirs resolve to.
+// Only ever ADD new entries at the end of a destination's stories/souvenirs; never
+// reorder or remove existing ones. (New destinations can be added freely — they're
+// looked up by `key`, not position.)
 export const DESTINATIONS: readonly Destination[] = [
   {
     key: 'crystal-caves',

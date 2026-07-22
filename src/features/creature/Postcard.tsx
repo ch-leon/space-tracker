@@ -17,7 +17,13 @@ export function Postcard({ adventure, creatureName, onClose }: PostcardProps) {
   const destination = adventure ? destinationFor(adventure.destinationKey) : undefined
   const souvenir = adventure && destination ? souvenirFor(destination, adventure.seed) : undefined
   return (
-    <CBDialog open={Boolean(adventure)} label="Adventure postcard" onClose={onClose} panelClassName="max-w-lg">
+    <CBDialog
+      open={Boolean(adventure)}
+      label="Adventure postcard"
+      onClose={onClose}
+      panelClassName="my-8 w-full max-w-lg"
+      panelStyle={cbPanel({ padding: 24, background: CB.paperHi })}
+    >
       {(close) =>
         adventure && destination && souvenir ? (
           <div className="relative">

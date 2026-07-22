@@ -75,7 +75,7 @@ describe('useCreature', () => {
     })
     const creature = result.current.creatureFor('c1')!
     act(() => {
-      result.current.depart(creature.id, 'crystal-caves')
+      result.current.depart(creature.id, 'crystal-caves', 2)
     })
     const log = JSON.parse(localStorage.getItem('st_creature_adventures')!)
     expect(log).toHaveLength(1)
@@ -91,8 +91,8 @@ describe('useCreature', () => {
     })
     const creature = result.current.creatureFor('c1')!
     act(() => {
-      result.current.depart(creature.id, 'crystal-caves')
-      result.current.depart(creature.id, 'comet-fields')
+      result.current.depart(creature.id, 'crystal-caves', 2)
+      result.current.depart(creature.id, 'comet-fields', 4)
     })
     expect(JSON.parse(localStorage.getItem('st_creature_adventures')!)).toHaveLength(1)
   })
@@ -104,7 +104,7 @@ describe('useCreature', () => {
     })
     const creature = result.current.creatureFor('c1')!
     act(() => {
-      result.current.depart(creature.id, 'crystal-caves') // 2h trip
+      result.current.depart(creature.id, 'crystal-caves', 2) // 2h trip
     })
     act(() => {
       vi.advanceTimersByTime(2 * 3_600_000) // whole trip elapses
@@ -119,7 +119,7 @@ describe('useCreature', () => {
     })
     const creature = result.current.creatureFor('c1')!
     act(() => {
-      result.current.depart(creature.id, 'crystal-caves')
+      result.current.depart(creature.id, 'crystal-caves', 2)
     })
     expect(result.current.pendingPostcardFor(creature)).toBeUndefined() // still away
     act(() => {

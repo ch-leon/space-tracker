@@ -1,6 +1,6 @@
 import { render, screen, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CBSprite } from './CBSprite'
+import { CBSprite, __clearSpriteLoadCache } from './CBSprite'
 
 function mockMatchMedia(reduced: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -22,6 +22,7 @@ describe('CBSprite', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     mockMatchMedia(false)
+    __clearSpriteLoadCache()
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -65,5 +66,29 @@ describe('CBSprite', () => {
     })
     const frameDiv = sprite.querySelector('[data-frame]') as HTMLElement
     expect(frameDiv.dataset.frame).toBe('0')
+  })
+
+  it('renders the sheet immediately on remount once that src has loaded before', () => {
+    const { unmount } = render(<CBSprite clip={clip} fallback="🐣" alt="sprite" />)
+    const sheet = screen.getByRole('img', { name: 'sprite' }).querySelector('img') as HTMLImageElement
+    act(() => {
+      sheet.dispatchEvent(new Event('load'))
+    })
+    unmount()
+    // Second mount, same src: no fallback flash — frame div present from first paint.
+    render(<CBSprite clip={clip} fallback="🐣" alt="sprite2" />)
+    expect(screen.queryByText('🐣')).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'sprite2' }).querySelector('[data-frame]')).toBeInTheDocument()
+  })
+
+  it('shows the fallback for a src that previously failed', () => {
+    const { unmount } = render(<CBSprite clip={clip} fallback="🐣" alt="sprite" />)
+    const sheet = screen.getByRole('img', { name: 'sprite' }).querySelector('img') as HTMLImageElement
+    act(() => {
+      sheet.dispatchEvent(new Event('error'))
+    })
+    unmount()
+    render(<CBSprite clip={clip} fallback="🐣" alt="sprite2" />)
+    expect(screen.getByText('🐣')).toBeInTheDocument()
   })
 })

@@ -91,4 +91,28 @@ describe('CBSprite', () => {
     render(<CBSprite clip={clip} fallback="🐣" alt="sprite2" />)
     expect(screen.getByText('🐣')).toBeInTheDocument()
   })
+
+  it('reads the cache immediately on a clip-prop change to an already-loaded src (no remount)', () => {
+    const clipB = { ...clip, src: '/sprites/test/eat.png' }
+    const sprite = () => screen.getByRole('img', { name: 'sprite' })
+    const sheet = () => sprite().querySelector('img') as HTMLImageElement
+
+    const { rerender } = render(<CBSprite clip={clip} fallback="🐣" alt="sprite" />)
+    act(() => {
+      sheet().dispatchEvent(new Event('load'))
+    })
+
+    // Switch to a different clip and cache it as loaded too.
+    rerender(<CBSprite clip={clipB} fallback="🐣" alt="sprite" />)
+    act(() => {
+      sheet().dispatchEvent(new Event('load'))
+    })
+
+    // Switch back to clip A, still the same component instance (prop change, not remount).
+    // clip A's src is already cached as 'loaded' — the change-effect must seed from the
+    // cache synchronously so this render never shows the fallback.
+    rerender(<CBSprite clip={clip} fallback="🐣" alt="sprite" />)
+    expect(screen.queryByText('🐣')).not.toBeInTheDocument()
+    expect(sprite().querySelector('[data-frame]')).toBeInTheDocument()
+  })
 })

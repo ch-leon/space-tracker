@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- component + test hook co-located by design */
 import { useEffect, useRef, useState } from 'react'
 
 export interface CBSpriteClip {
@@ -75,6 +76,7 @@ export function CBSprite({ clip, fallback, alt, scale = 4 }: CBSpriteProps) {
         onLoad={() => {
           loadCache.set(clip.src, 'loaded')
           setLoaded(true)
+          setFailed(false)
         }}
         onError={() => {
           loadCache.set(clip.src, 'failed')

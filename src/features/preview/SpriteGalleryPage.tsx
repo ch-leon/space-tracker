@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CB, CBCaption, CBDots, CBSprite, cbPanel } from '../../design-system'
 import { CLIP_NAMES, STARTER_SPECIES } from '../creature/species'
 
@@ -34,15 +34,16 @@ function useLoadedCount(srcs: string[]): number {
     return () => {
       alive = false
     }
-    // srcs derive from the static registry — join is a stable identity for the list.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [srcs.join()])
+  }, [srcs])
   return count
 }
 
 function SpeciesSection({ speciesIndex, scale }: { speciesIndex: number; scale: number }) {
   const species = STARTER_SPECIES[speciesIndex]
-  const loadedCount = useLoadedCount(CLIP_NAMES.map((n) => species.clips[n].src))
+  // Registry is static per species — memoize so useLoadedCount's effect only re-runs
+  // when the species actually changes, not on every render.
+  const srcs = useMemo(() => CLIP_NAMES.map((n) => species.clips[n].src), [species.clips])
+  const loadedCount = useLoadedCount(srcs)
   return (
     <section className="mb-8 p-5" style={cbPanel()}>
       <div className="absolute inset-0 overflow-hidden">

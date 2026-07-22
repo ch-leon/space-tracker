@@ -300,3 +300,25 @@ Append-only log of merges and holds. Each entry carries an undo line.
   0 blockers, 4 non-blocking findings all fixed pre-merge (`1a534f1`). Live art workflow
   browser-verified with a generated test sheet (removed before merge).
 - **Undo:** `git revert d18af90`.
+
+## 2026-07-22 · (no Linear issue) · Creature Adventures "Star Voyages" (Finch-inspired) — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/15 → squashed to `main` as `ee49e00`.
+- **Gate:** `MERGE_ALLOWED` (medium — src/ paths only, localStorage persistence, no
+  economy change; confirmed twice by fresh-context review). No outward actions.
+- **Scope:** completing all tasks in a time block charges an adventure (purely derived:
+  completed blocks − departures today). Kid picks one of 5 authored destinations
+  (2h–8h); stats freeze while away; care hidden; return brings a deterministic story
+  postcard + souvenir (seed fixed at departure, hashStr, 70/25/5 rarity) onto a
+  per-child keepsake shelf. New: destinations.ts catalog, lib/adventure.ts (TDD),
+  computeStat away-intervals, useCreature depart/postcards, DestinationPicker/Postcard/
+  KeepsakeShelf, CreaturePage integration.
+- **Review:** first pass BLOCKED on a real visual defect (dialogs missing comic-panel
+  framing — plan's component code omitted the CBDialog panelStyle convention); fixed in
+  `fac1e9a` + 3 non-blocking findings taken (hook layering, append-only content note,
+  visible flavor text). Re-review PASS with visual + computed-style confirmation.
+- **Checks:** typecheck/lint/test 251/251/build green; full loop browser-verified twice
+  (independent passes) incl. live stat-freeze proof and seed-determinism check.
+- **Follow-ups:** reward pools are append-only (index-derived) until BAK-141 persists
+  resolved souvenir keys; log/seen-list compaction folds into BAK-141.
+- **Undo:** `git revert ee49e00`.

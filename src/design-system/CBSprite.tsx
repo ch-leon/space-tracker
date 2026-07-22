@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- component + test hook co-located by design */
 import { useEffect, useRef, useState } from 'react'
 
 export interface CBSpriteClip {
@@ -23,22 +24,31 @@ function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+// Sheets load once per session; remembering the outcome lets clip switches and
+// remounts of an already-loaded sheet skip the emoji-fallback flash entirely.
+const loadCache = new Map<string, 'loaded' | 'failed'>()
+
+/** Test hook: reset the module-level cache between tests. */
+export function __clearSpriteLoadCache(): void {
+  loadCache.clear()
+}
+
 /**
  * Pixel sprite-sheet player. JS-stepped (the global reduced-motion CSS rule only covers
  * CSS animations), so it checks prefers-reduced-motion itself and holds frame 0.
  */
 export function CBSprite({ clip, fallback, alt, scale = 4 }: CBSpriteProps) {
-  const [loaded, setLoaded] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState(() => loadCache.get(clip.src) === 'loaded')
+  const [failed, setFailed] = useState(() => loadCache.get(clip.src) === 'failed')
   const [frame, setFrame] = useState(0)
   const clipRef = useRef(clip)
 
-  // Restart from frame 0 whenever the clip changes.
+  // Restart from frame 0 whenever the clip changes; seed load state from the cache.
   useEffect(() => {
     if (clipRef.current.src !== clip.src) {
       clipRef.current = clip
-      setLoaded(false)
-      setFailed(false)
+      setLoaded(loadCache.get(clip.src) === 'loaded')
+      setFailed(loadCache.get(clip.src) === 'failed')
       setFrame(0)
     }
   }, [clip])
@@ -63,8 +73,15 @@ export function CBSprite({ clip, fallback, alt, scale = 4 }: CBSpriteProps) {
         alt=""
         aria-hidden
         style={{ display: 'none' }}
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        onLoad={() => {
+          loadCache.set(clip.src, 'loaded')
+          setLoaded(true)
+          setFailed(false)
+        }}
+        onError={() => {
+          loadCache.set(clip.src, 'failed')
+          setFailed(true)
+        }}
       />
       {showSheet ? (
         <div

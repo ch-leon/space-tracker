@@ -10,6 +10,7 @@ import { ShopPage } from './features/shop/ShopPage'
 import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { CreaturePage } from './features/creature/CreaturePage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
+import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
 
 const router = createBrowserRouter(
   [
@@ -25,6 +26,8 @@ const router = createBrowserRouter(
         { path: 'family', element: <FamilyHqPage /> },
         // Design-system preview gallery — dev/QA tool, stays out of the nav.
         { path: 'preview', element: <PreviewGallery /> },
+        // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
+        { path: 'sprites', element: <SpriteGalleryPage /> },
       ],
     },
   ],

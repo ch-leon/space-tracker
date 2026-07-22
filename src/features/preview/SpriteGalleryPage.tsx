@@ -1,0 +1,127 @@
+import { useEffect, useMemo, useState } from 'react'
+import { CB, CBCaption, CBDots, CBSprite, cbPanel } from '../../design-system'
+import { CLIP_NAMES, STARTER_SPECIES } from '../creature/species'
+
+const SCALES = [2, 4, 6] as const
+
+function useReducedMotionFlag(): boolean {
+  const [reduced, setReduced] = useState(
+    () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = () => setReduced(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return reduced
+}
+
+/** Counts sheets that actually load, independent of CBSprite's internals. */
+function useLoadedCount(srcs: string[]): number {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    let alive = true
+    setCount(0)
+    for (const src of srcs) {
+      const img = new Image()
+      img.onload = () => {
+        if (alive) setCount((c) => c + 1)
+      }
+      img.src = src
+    }
+    return () => {
+      alive = false
+    }
+  }, [srcs])
+  return count
+}
+
+function SpeciesSection({ speciesIndex, scale }: { speciesIndex: number; scale: number }) {
+  const species = STARTER_SPECIES[speciesIndex]
+  // Registry is static per species — memoize so useLoadedCount's effect only re-runs
+  // when the species actually changes, not on every render.
+  const srcs = useMemo(() => CLIP_NAMES.map((n) => species.clips[n].src), [species.clips])
+  const loadedCount = useLoadedCount(srcs)
+  return (
+    <section className="mb-8 p-5" style={cbPanel()}>
+      <div className="absolute inset-0 overflow-hidden">
+        <CBDots color={species.color} size={12} opacity={0.1} />
+      </div>
+      <div className="relative mb-4 flex items-end justify-between gap-4">
+        <h2 className="font-display text-3xl uppercase text-cb-ink">
+          {species.emoji} {species.name}
+        </h2>
+        <span className="font-body text-sm font-bold text-cb-mute">
+          {loadedCount}/{CLIP_NAMES.length} sheets loaded
+        </span>
+      </div>
+      <div className="relative flex flex-wrap gap-5">
+        {CLIP_NAMES.map((clipName) => {
+          const clip = species.clips[clipName]
+          return (
+            <div key={clipName} className="flex flex-col items-center gap-1">
+              <div className="border-[3px] border-cb-ink bg-cb-paper-hi p-2">
+                <CBSprite clip={clip} fallback={species.emoji} alt={`${species.name} ${clipName}`} scale={scale} />
+              </div>
+              <div className="font-display text-sm uppercase text-cb-ink">{clipName}</div>
+              <div className="font-body text-xs font-bold text-cb-mute">
+                {clip.frameWidth}×{clip.frameHeight} · {clip.frameCount}f · {clip.fps}fps
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+/** Dev-only sprite-sheet gallery (like /preview): save a PNG under public/sprites/<key>/,
+ * refresh, and judge every clip through the real CBSprite pipeline. Not in the nav. */
+export function SpriteGalleryPage() {
+  const [scale, setScale] = useState<number>(4)
+  const reduced = useReducedMotionFlag()
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <CBCaption color={CB.yellow} rot={-2}>
+            ★ DEV TOOL
+          </CBCaption>
+          <h1 className="font-display text-4xl uppercase leading-[0.9] text-cb-ink">SPRITE GALLERY</h1>
+        </div>
+        <div className="flex gap-2" role="group" aria-label="Sprite scale">
+          {SCALES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setScale(s)}
+              aria-pressed={scale === s}
+              className="border-[3px] border-cb-ink px-3 py-1 font-display"
+              style={{ background: scale === s ? CB.yellow : CB.paperHi }}
+            >
+              {s}×
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {reduced && (
+        <div className="mb-4 px-4 py-2 font-body text-sm font-bold text-cb-mute" style={cbPanel()}>
+          prefers-reduced-motion is on — sprites hold frame 0 (expected, not a bug).
+        </div>
+      )}
+
+      {STARTER_SPECIES.map((s, i) => (
+        <SpeciesSection key={s.key} speciesIndex={i} scale={scale} />
+      ))}
+
+      <p className="mb-8 font-body text-sm font-bold text-cb-mute">
+        Workflow: save a sheet to <code>public/sprites/&lt;species&gt;/&lt;clip&gt;.png</code> (horizontal strip), refresh this
+        page. Frame size / count / fps live in <code>src/features/creature/species.ts</code>.
+      </p>
+    </div>
+  )
+}

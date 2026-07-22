@@ -285,3 +285,18 @@ Append-only log of merges and holds. Each entry carries an undo line.
   `docs/superpowers/` serve as the issue record; branch name deviated from
   `leon/bak-<n>-<slug>`.
 - **Undo:** `git revert b1b2b84`.
+
+## 2026-07-22 · (no Linear issue) · Sprite dev gallery + CBSprite load cache — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/14 → squashed to `main` as `d18af90`.
+- **Gate:** `MERGE_ALLOWED` (medium — src/ paths, dev-only surface, no economy change;
+  confirmed by fresh-context review). No irreversible outward actions.
+- **Scope:** dev-only `/sprites` route (URL-only, like `/preview`): species × clip grid
+  through the real `CBSprite`, per-species loaded-sheet counters, 2×/4×/6× scale toggle,
+  reduced-motion notice. `CBSprite` gained a per-src load cache (no emoji flash on clip
+  switch; closes the Creature Companion review follow-up). Unblocks Leon's sprite art:
+  drop PNG in `public/sprites/<species>/`, refresh, judge.
+- **Checks:** typecheck/lint (zero warnings)/test 224/224/build green; review PASS with
+  0 blockers, 4 non-blocking findings all fixed pre-merge (`1a534f1`). Live art workflow
+  browser-verified with a generated test sheet (removed before merge).
+- **Undo:** `git revert d18af90`.

@@ -57,9 +57,13 @@ The asset contract declares this requested base destination:
 Integration resolves that declaration to an absent, content-versioned destination
 without overwriting:
 
-- authoritative file: `public/assets/avatars/space-robot-v1-5263db70143c.png`
-- runtime URL: `/assets/avatars/space-robot-v1-5263db70143c.png`
+- authoritative file: `public/assets/avatars/space-robot-v1-bc0bcc6000ab.png`
+- runtime URL: `/assets/avatars/space-robot-v1-bc0bcc6000ab.png`
 - avatar registry entry: the existing `robot` item in `src/data/avatars.ts`
+
+The version token comes from the final processed PNG digest, not the immutable
+provider source. The integration plan also records the full final
+`source_sha256` and requires it to match before the no-overwrite copy.
 
 Generation and processing stop at an approval preview. Until Leon approves the
 rendered robot, the current robot emoji/SVG entry remains unchanged. After approval,

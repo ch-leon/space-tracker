@@ -41,3 +41,6 @@ test-results/
 
 # Brainstorming visual companion scratch files
 .superpowers/
+
+# Isolated Codex implementation worktrees
+.worktrees/

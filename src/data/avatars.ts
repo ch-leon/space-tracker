@@ -18,7 +18,7 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
   { id: 'cow', src: av(CB.paperHi, '🐄') },
   { id: 'alien', src: av(CB.green, '👽') },
   { id: 'dragon', src: av(CB.red, '🐉') },
-  { id: 'robot', src: av(CB.mute, '🤖') },
+  { id: 'robot', src: '/assets/avatars/space-robot-v1-5263db70143c.png' },
 ]
 
 export const COLOR_OPTIONS: readonly string[] = [

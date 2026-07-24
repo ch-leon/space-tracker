@@ -1,6 +1,6 @@
 # Space Robot Avatar — Codex Imagegen Smoke Design
 
-**Status:** Awaiting Leon's written-spec review
+**Status:** Approved by Leon (2026-07-24)
 **Asset:** First project-ready Hero avatar and live Codex Imagegen smoke test
 
 ## Goal

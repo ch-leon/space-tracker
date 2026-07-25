@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { StarLedgerProvider, useStarLedger } from './StarLedgerContext'
@@ -6,6 +6,27 @@ import { LEGACY_REF_ID } from '../lib/ledger'
 
 const wrapper = ({ children }: { children: ReactNode }) => <StarLedgerProvider>{children}</StarLedgerProvider>
 const setup = () => renderHook(() => useStarLedger(), { wrapper })
+
+/**
+ * The real app renders inside `<StrictMode>` (see src/main.tsx), which double-invokes
+ * useState initializers. The plain `setup()` above does not, so it cannot catch an impure
+ * initializer — use this for anything that depends on first-load migration.
+ */
+const strictWrapper = ({ children }: { children: ReactNode }) => (
+  <StrictMode>
+    <StarLedgerProvider>{children}</StarLedgerProvider>
+  </StrictMode>
+)
+const setupStrict = () => renderHook(() => useStarLedger(), { wrapper: strictWrapper })
+
+function seedPreLedgerState() {
+  localStorage.setItem(
+    'st_purchases',
+    JSON.stringify([{ id: 'p1', rewardId: 'movie', cost: 60, date: '2026-06-01' }]),
+  )
+  // 75 spent, only 60 with a row behind it: the missing 15 was creature care.
+  localStorage.setItem('st_star_stats', JSON.stringify({ totalStarsEarned: 500, totalStarsSpent: 75 }))
+}
 
 beforeEach(() => localStorage.clear())
 
@@ -65,24 +86,26 @@ describe('StarLedgerProvider', () => {
   })
 
   it('migrates legacy purchases and unaccounted spend, preserving the total', () => {
-    localStorage.setItem(
-      'st_purchases',
-      JSON.stringify([{ id: 'p1', rewardId: 'movie', cost: 60, date: '2026-06-01' }]),
-    )
-    // 75 spent, only 60 with a row behind it: the missing 15 was creature care.
-    localStorage.setItem('st_star_stats', JSON.stringify({ totalStarsEarned: 500, totalStarsSpent: 75 }))
+    seedPreLedgerState()
 
     const { result } = setup()
     expect(result.current.totalSpent).toBe(75)
     expect(result.current.spends.some((s) => s.refId === LEGACY_REF_ID)).toBe(true)
   })
 
+  it('migrates correctly under StrictMode double-invocation', () => {
+    // Regression: the initializer used to write an `st_ledger_migrated` flag, so
+    // StrictMode's second invocation saw that flag, returned [], and threw the migration
+    // away — silently refunding every star the family had ever spent.
+    seedPreLedgerState()
+
+    const { result } = setupStrict()
+    expect(result.current.totalSpent).toBe(75)
+    expect(result.current.spends.filter((s) => s.refId === LEGACY_REF_ID)).toHaveLength(1)
+  })
+
   it('does not migrate twice', () => {
-    localStorage.setItem(
-      'st_purchases',
-      JSON.stringify([{ id: 'p1', rewardId: 'movie', cost: 60, date: '2026-06-01' }]),
-    )
-    localStorage.setItem('st_star_stats', JSON.stringify({ totalStarsEarned: 500, totalStarsSpent: 75 }))
+    seedPreLedgerState()
 
     const first = setup()
     expect(first.result.current.totalSpent).toBe(75)
@@ -90,6 +113,18 @@ describe('StarLedgerProvider', () => {
 
     const second = setup()
     expect(second.result.current.totalSpent).toBe(75)
+  })
+
+  it('does not double-count the reconciliation row across remounts under StrictMode', () => {
+    seedPreLedgerState()
+
+    const first = setupStrict()
+    expect(first.result.current.totalSpent).toBe(75)
+    first.unmount()
+
+    const second = setupStrict()
+    expect(second.result.current.totalSpent).toBe(75)
+    expect(second.result.current.spends.filter((s) => s.refId === LEGACY_REF_ID)).toHaveLength(1)
   })
 
   it('throws a clear error when used outside its provider', () => {

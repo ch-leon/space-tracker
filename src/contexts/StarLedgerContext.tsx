@@ -24,26 +24,30 @@ export interface StarLedgerValue {
 }
 
 const SPENDS_KEY = 'st_star_spends'
-const MIGRATED_KEY = 'st_ledger_migrated'
 
 /**
- * Reads pre-ledger state once, on an install that has no spend list yet. `usePersistentState`
- * only calls this when `SPENDS_KEY` is absent; the flag makes that idempotency explicit
- * rather than emergent.
+ * Reads pre-ledger state on an install that has no spend list yet.
+ *
+ * MUST STAY PURE — no writes, no `newId()`. React StrictMode double-invokes `useState`
+ * initializers, so a side effect here runs twice and, worse, the second run can observe
+ * the first run's own writes. An earlier version set an `st_ledger_migrated` flag from in
+ * here; the second invocation then saw that flag and returned `[]`, silently discarding
+ * the migration and handing the family back every star they had ever spent.
+ *
+ * Idempotency needs no flag: `usePersistentState` only calls this when `SPENDS_KEY` is
+ * absent, and it persists the result immediately, so a migrated install never re-enters.
+ * Being pure also makes double-invocation harmless — both runs produce the same value.
  */
 function initialSpends(): StarSpend[] {
   try {
-    if (localStorage.getItem(MIGRATED_KEY) === '1') return []
     const rawPurchases = localStorage.getItem('st_purchases')
     const rawStats = localStorage.getItem('st_star_stats')
     const purchases: LegacyPurchase[] = rawPurchases ? JSON.parse(rawPurchases) : []
     const legacySpent: number = rawStats ? (JSON.parse(rawStats).totalStarsSpent ?? 0) : 0
-    const migrated = migrateLegacySpends(purchases, legacySpent, todayIso(), () => newId('spend'))
-    localStorage.setItem(MIGRATED_KEY, '1')
-    return migrated
+    // Deterministic id: `newId()` is random, so two StrictMode invocations would disagree.
+    return migrateLegacySpends(purchases, legacySpent, todayIso(), () => 'spend_legacy')
   } catch {
     // Corrupt legacy state — start clean rather than blocking the app from loading.
-    localStorage.setItem(MIGRATED_KEY, '1')
     return []
   }
 }

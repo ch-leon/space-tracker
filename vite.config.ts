@@ -29,5 +29,10 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
+    // Only this checkout's own tests. `.worktrees/` holds git worktrees for in-flight
+    // implementation branches (git-ignored, see .gitignore); each has its own node_modules,
+    // so collecting them loads a second React and every hook call throws. Without this,
+    // `npm test` reports ~140 phantom failures and stops being a usable gate.
+    exclude: ['**/node_modules/**', '**/dist/**', '**/.worktrees/**'],
   },
 })

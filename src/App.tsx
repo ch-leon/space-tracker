@@ -1,7 +1,5 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
-import { AuthProvider } from './contexts/AuthContext'
-import { FamilyProvider } from './contexts/FamilyContext'
-import { AppSettingsProvider } from './contexts/AppSettingsContext'
+import { AppProviders } from './contexts/AppProviders'
 import { Shell } from './features/shell/Shell'
 import { QuestsPage } from './features/quests/QuestsPage'
 import { FocusPage } from './features/focus/FocusPage'
@@ -36,12 +34,8 @@ const router = createBrowserRouter(
 
 export default function App() {
   return (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>
-          <RouterProvider router={router} future={{ v7_startTransition: true }} />
-        </AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
+    <AppProviders>
+      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+    </AppProviders>
   )
 }

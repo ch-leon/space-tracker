@@ -1,10 +1,7 @@
-import type { ReactNode } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ShopPage } from './ShopPage'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
 
 function seed(totalStarsEarned: number) {
   localStorage.setItem('st_children', JSON.stringify([]))
@@ -25,17 +22,10 @@ function seed(totalStarsEarned: number) {
 }
 
 function renderPage() {
-  const Providers = ({ children }: { children: ReactNode }) => (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>{children}</AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
-  )
   return render(
-    <Providers>
+    <AppProviders>
       <ShopPage />
-    </Providers>,
+    </AppProviders>,
   )
 }
 

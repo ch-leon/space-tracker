@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useStars } from './useStars'
-import { useFamily, FamilyProvider } from '../contexts/FamilyContext'
+import { useFamily } from '../contexts/FamilyContext'
+import { AppProviders } from '../contexts/AppProviders'
 import { isLuckyDay } from '../lib/stars'
 import { dowOf } from '../lib/date'
 import type { Activity } from '../types'
@@ -17,7 +18,7 @@ function findDate(wantLucky: boolean): string {
 }
 const findLuckyDate = () => findDate(true)
 
-const wrapper = ({ children }: { children: ReactNode }) => <FamilyProvider>{children}</FamilyProvider>
+const wrapper = ({ children }: { children: ReactNode }) => <AppProviders>{children}</AppProviders>
 
 // A single-task family so the economy math is easy to hand-verify, seeded once per test.
 const SOLO_TASK: Activity = {

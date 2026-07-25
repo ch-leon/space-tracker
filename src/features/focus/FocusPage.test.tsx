@@ -1,10 +1,8 @@
-import type { ReactNode } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FocusPage } from './FocusPage'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider, useAppSettings } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { todayIso } from '../../lib/date'
 import type { Child } from '../../types'
 
@@ -23,17 +21,10 @@ function Harness() {
 }
 
 function renderPage() {
-  const Providers = ({ children }: { children: ReactNode }) => (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>{children}</AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
-  )
   return render(
-    <Providers>
+    <AppProviders>
       <Harness />
-    </Providers>,
+    </AppProviders>,
   )
 }
 

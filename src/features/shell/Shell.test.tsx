@@ -1,23 +1,13 @@
-import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { act, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { Shell } from './Shell'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
 
 function renderShell(initialPath = '/quests') {
-  const Providers = ({ children }: { children: ReactNode }) => (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>{children}</AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
-  )
   return render(
-    <Providers>
+    <AppProviders>
       <MemoryRouter initialEntries={[initialPath]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route element={<Shell />}>
@@ -29,7 +19,7 @@ function renderShell(initialPath = '/quests') {
           </Route>
         </Routes>
       </MemoryRouter>
-    </Providers>,
+    </AppProviders>,
   )
 }
 

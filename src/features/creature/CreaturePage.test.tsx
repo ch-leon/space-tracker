@@ -1,8 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
 import { CreaturePage } from './CreaturePage'
 import { CARE_COSTS } from '../../lib/creature'
 import type { Child } from '../../types'
@@ -57,13 +55,9 @@ function seedCreature() {
 
 function renderPage() {
   return render(
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>
-          <CreaturePage />
-        </AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>,
+    <AppProviders>
+      <CreaturePage />
+    </AppProviders>,
   )
 }
 

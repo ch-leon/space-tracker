@@ -54,13 +54,6 @@ export interface BonusStarEvent {
   meta?: string
 }
 
-export interface Purchase {
-  id: string
-  rewardId: string
-  cost: number
-  date: string
-}
-
 /** A big shared prize the family saves toward together. Progress is the sum of its pledges. */
 export interface FamilyGoal {
   id: string

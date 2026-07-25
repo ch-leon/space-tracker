@@ -25,10 +25,11 @@ got out of this?", which is both the payoff for kids and the audit trail for a p
 ## Scope
 
 **In:**
-- One **active family goal** at a time: title, icon, cost, optional description.
-- Kids **pledge** stars into the goal from the shared bank. Pledged stars leave the
-  spendable balance immediately, so the goal genuinely competes with treats.
-- Per-hero **contribution breakdown** on the goal panel — who has put in what.
+- **Multiple concurrent family goals**, each with title, icon, cost, optional description.
+  A family can save toward a trampoline and a zoo day at once.
+- Kids **pledge** stars into a goal from the shared bank. Pledged stars leave the spendable
+  balance immediately, so goals compete both with treats and with each other.
+- Per-hero **contribution breakdown** on each goal panel — who has put in what.
 - Goal lifecycle: `ACTIVE` → `REACHED` (celebration, stays put) → `REDEEMED` (a parent
   confirms the real-world reward happened, which archives it).
 - A **purchase history** view: reverse-chronological family log of shop redemptions.
@@ -37,9 +38,6 @@ got out of this?", which is both the payoff for kids and the audit trail for a p
   (see "Ledger" below).
 
 **Out (deferred, not designed out):**
-- Multiple simultaneous goals. Pooling needs a single shared target; several at once split
-  focus and invite "which one do I pledge to?". Past goals appear in history, and the data
-  model below allows more later without migration.
 - Per-child purchase attribution. Explicitly decided against: pledging is a
   *contribution* (you want credit for giving), purchasing is *consumption* from a shared
   pot (no need to police it). See "Attribution asymmetry".
@@ -55,7 +53,7 @@ got out of this?", which is both the payoff for kids and the audit trail for a p
 | Purchase attribution | **None** — family-level log | Pooled money; the interesting question is what the family got, not who consumed it. |
 | Placement | **New `⭐ Goals` nav entry** | Room to grow (history, past goals) without loading more onto the Shop page. |
 | Ledger | **Spending fully derived** | Honours the "derived, never stored" invariant; kills existing drift; makes refunds a delete. |
-| Active goals | **One** | YAGNI. |
+| Concurrent goals | **Multiple** | Different kids want different things; a family can reasonably save toward more than one prize. Choosing where to put your stars is itself the interesting decision. |
 | Pledge confirmation | Two-step, hero face commits | Mirrors the shop's existing two-tap guard and captures `childId` in the same gesture — no extra friction. |
 
 ## Domain model
@@ -124,6 +122,15 @@ export function totalPledged(pledges: GoalPledge[]): number
 
 /** The amount a pledge tap actually commits: min(step, available, remaining). */
 export function clampPledge(step: number, available: number, remaining: number): number
+
+/**
+ * Splits goals into the display groups the page renders, applying the ordering rules:
+ * open = REACHED first, then ACTIVE by createdAt ascending; redeemed newest first.
+ */
+export function partitionGoals(
+  goals: FamilyGoal[],
+  pledges: GoalPledge[],
+): { open: FamilyGoal[]; redeemed: FamilyGoal[] }
 ```
 
 `goalProgress` reuses `progressPercent` from `lib/stars.ts` rather than reimplementing the
@@ -143,16 +150,17 @@ interface StarLedgerValue {
   /** Derived: sum(purchases.cost) + sum(pledges.stars). Never stored. */
   totalSpent: number
   /**
-   * The one goal occupying the active slot, or null. "Current" not "active" deliberately —
-   * it is the goal that is *not yet redeemed*, so its derived status may be either
-   * `ACTIVE` or `REACHED`.
+   * Goals not yet redeemed, display-ordered (see "Ordering"). "Open" not "active"
+   * deliberately — an open goal's derived status may be `ACTIVE` or `REACHED`.
    */
-  currentGoal: FamilyGoal | null
+  openGoals: FamilyGoal[]
+  /** Redeemed goals, newest first — the trophy shelf. */
+  redeemedGoals: FamilyGoal[]
   addPurchase: (rewardId: string, cost: number) => void
   addPledge: (goalId: string, childId: string, stars: number) => void
   /** Parent-mode refund — removes the pledge, returning its stars to the bank. */
   removePledge: (id: string) => void
-  /** Upsert. Refuses to create a second goal while `currentGoal` is non-null. */
+  /** Upsert by id. */
   saveGoal: (goal: FamilyGoal) => void
   /** Cascades: drops the goal's pledges, refunding them. Refuses on redeemed goals. */
   deleteGoal: (id: string) => void
@@ -215,14 +223,31 @@ Nav: `GOALS_NAV = { id: 'goals', label: 'Goals', icon: '⭐', path: '/goals' }` 
 
 | File | Responsibility |
 |---|---|
-| `GoalsPage.tsx` | Orchestration: active goal or empty state, then history. Reads `useStars` + `useStarLedger`. |
-| `GoalPanel.tsx` | The goal itself: icon, title, `CBBurst` cost stamp, progress rail, crew contribution dots, `REACHED!` state. |
-| `PledgeControl.tsx` | Two-step pledge: tap `+★10` arms → hero faces appear → tap a face commits. |
+| `GoalsPage.tsx` | Orchestration: star-bank header, open-goal list or empty state, trophy shelf, then history. Reads `useStars` + `useStarLedger`. |
+| `GoalPanel.tsx` | One goal: icon, title, `CBBurst` cost stamp, progress rail, crew contribution dots, `REACHED!` state. |
+| `PledgeControl.tsx` | Two-step pledge for its goal: tap `+★10` arms → hero faces appear → tap a face commits. |
 | `GoalEditorModal.tsx` | Parent-mode only. Title, icon, cost, description. Follows `HeroEditorModal`. |
 | `PurchaseHistory.tsx` | Reverse-chronological log grouped by date, joined to `CB_REWARDS`, total-spent footer. |
 
-**Empty state:** no active goal → a panel inviting a parent to set one ("ASK A GROWN-UP TO
-SET A FAMILY GOAL"), with the editor button visible only in parent mode.
+**Layout.** Open goals render as a responsive grid of panels — one column on phone, two from
+`sm`, matching the shop's `grid-cols-1 sm:grid-cols-2` rhythm. Each panel carries its own
+`PledgeControl`, so there is no goal picker: you pledge to the goal you are looking at.
+
+**Ordering.** `REACHED` goals first so a finished goal can't scroll out of sight while it
+waits on a parent, then `ACTIVE` by `createdAt` ascending. Stable and predictable — a goal
+never reorders because someone pledged to it. Redeemed goals sit in a separate "TROPHY
+SHELF" strip below, newest first.
+
+**Header.** The page header shows the star bank (`available`) alongside total pledged across
+all open goals, so the trade-off is visible in one glance: what you could spend now versus
+what the family has already committed.
+
+**Empty state:** no open goals → a panel inviting a parent to set one ("ASK A GROWN-UP TO SET
+A FAMILY GOAL"), with the editor button visible only in parent mode.
+
+**No hard cap** on concurrent goals. Creation is parent-mode-only, which is the natural
+limit, and the grid degrades gracefully. If a family really does open eight goals, the
+consequence is a longer page, not a broken one.
 
 **Design-system compliance:** everything through `cbPanel`, `CBDots`, `CBBurst`,
 `CBCaption`, `CBCrewDot`. Per-goal rotation from `hashStr(goal.id)` — deterministic, never
@@ -240,8 +265,9 @@ write; everything visible is derived from it.
 `CBSound.play('coin')` fires, and the pledge controls are replaced by the reached state. No
 write happens at this moment — it is purely a function of the pledge total.
 
-**Redeeming.** Parent mode → "WE DID IT" → `redeemedAt` stamped → the goal leaves the
-active slot and appears in history. A new goal can now be created.
+**Redeeming.** Parent mode → "WE DID IT" → `redeemedAt` stamped → `partitionGoals` moves it
+out of the open list and onto the trophy shelf. Its pledges stay in the ledger, so
+`totalSpent` is unaffected — the stars were genuinely spent.
 
 **Purchasing.** `ShopPage` → `ledger.addPurchase` → the row appears in Goals history. The
 Shop's own "redeemed N×" per-card counter now reads from the ledger too, so there is one
@@ -256,9 +282,10 @@ source for it.
 - **Cost must be > 0** — the editor blocks save otherwise.
 - **Reached or redeemed goals reject pledges** — no top-ups after the target. This falls out
   of `clampPledge` (remaining is 0), so it needs no separate branch.
-- **One slot:** a new goal cannot be created while a non-redeemed goal exists — including
-  one sitting in `REACHED`. A parent must confirm "WE DID IT" (or delete it) first. The
-  editor's create button is hidden in that state rather than failing on save.
+- **Goals share one bank.** `available` is family-wide, so pledging to one goal reduces what
+  is available for every other. This is the intended tension, not a bug — but it means
+  `clampPledge` must read live `available` at commit time, never a value captured when the
+  pledge was armed.
 - **Deleting a non-redeemed goal** (parent mode) refunds every pledge to the bank and warns
   first. It is the destructive path and is gated accordingly.
 - **Redeemed goals cannot be deleted.** History is immutable; refunding stars for a reward
@@ -277,7 +304,9 @@ source for it.
 
 **TDD `src/lib/goals.ts` first** — progress and status derivation at every boundary
 (0, partial, exactly cost, over cost, redeemed), `clampPledge` against each of the three
-limits, `contributionsByChild` with multiple heroes and with an unknown `childId`.
+limits, `contributionsByChild` with multiple heroes and with an unknown `childId`, and
+`partitionGoals` ordering (REACHED above ACTIVE, `createdAt` tiebreak, redeemed newest
+first, empty input).
 
 **Ledger invariants:**
 - `available === totalStarsEarned − (sum(purchases) + sum(pledges))` after any interleaving
@@ -288,11 +317,20 @@ limits, `contributionsByChild` with multiple heroes and with an unknown `childId
 - **Migration:** legacy stats with orphaned spend produce a reconciliation purchase and an
   unchanged bank total.
 
+**Multiple-goal cases:**
+- Pledges are isolated per goal — pledging to A never moves B's progress.
+- Pledging to A reduces the amount pledgeable to B, drawn from the same bank.
+- Ordering holds: `REACHED` above `ACTIVE`, `ACTIVE` by `createdAt`, and a pledge does not
+  reorder the list.
+- `deleteGoal` refunds only its own pledges and leaves sibling goals untouched.
+- With two goals and stars for only one, the second's steps clamp down rather than allowing
+  an overdraw.
+
 **Behaviour through public interfaces** (no internals): two-tap pledge commits and
-attributes to the tapped hero; over-pledge is blocked; a second goal cannot be created while
-one is unredeemed; a redeemed goal offers no delete control; the editor, redeem, and delete
-controls are absent outside parent mode; history renders newest-first and resolves reward
-titles; an unknown `rewardId` renders the neutral row.
+attributes to the tapped hero; over-pledge is blocked; a redeemed goal offers no delete
+control; the editor, redeem, and delete controls are absent outside parent mode; history
+renders newest-first and resolves reward titles; an unknown `rewardId` renders the neutral
+row.
 
 **No RLS tests in this change** — the project has no `supabase/` directory yet; state is
 localStorage behind `usePersistentState`, which is the seam the Supabase adapter replaces.

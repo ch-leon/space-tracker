@@ -76,18 +76,42 @@ export interface FamilyGoal {
 
 export type GoalStatus = 'ACTIVE' | 'REACHED' | 'REDEEMED'
 
-/** Append-only. One hero moving stars from the shared bank into a goal. */
-export interface GoalPledge {
+export type SpendKind = 'PURCHASE' | 'PLEDGE' | 'CARE'
+
+/**
+ * Append-only. Every way a star leaves the bank, in one list — so `totalSpent` is the sum
+ * of a single collection and a future spend kind cannot be left out of it.
+ */
+export interface StarSpend {
   id: string
-  goalId: string
-  childId: string
-  stars: number
+  kind: SpendKind
+  /** PURCHASE → `rewardId` · PLEDGE → `goalId` · CARE → `CareAction`. */
+  refId: string
+  cost: number
   /** YYYY-MM-DD. */
   date: string
+  /** PLEDGE only — which hero contributed. */
+  childId?: string
 }
+
+/** A PLEDGE-kind spend, with `childId` narrowed to always-present. */
+export type Pledge = StarSpend & { kind: 'PLEDGE'; childId: string }
 ```
 
-`Purchase` is unchanged — no `childId` added.
+The old `Purchase` interface is **removed** — a purchase is now a `PURCHASE`-kind spend.
+
+### Why one list, not three
+
+Planning caught a bug in an earlier draft of this spec: creature care already spends stars
+via `useStars().spendStars` ([`CreaturePage.tsx`](../../../src/features/creature/CreaturePage.tsx)
+— feed 2★, clean 2★, train 3★), and a purchases-plus-pledges model silently omitted it. As
+written, care would have become free and the bank would have over-reported by every star
+ever spent on the creature.
+
+Parallel per-kind lists make `totalSpent` an N-term sum that every new spend kind must
+remember to join. One list with a `kind` discriminator makes that class of bug structurally
+impossible: adding a kind cannot change the sum's shape. Purchases, pledges, and care are
+filtered views over the same collection.
 
 **Status is derived, never stored**, matching the star-balance rule:
 
@@ -106,19 +130,16 @@ TDD'd per CLAUDE.md. No React, no storage.
 export const PLEDGE_STEPS: readonly number[] = [5, 10, 25, 50]
 
 /** Total stars pledged to one goal. */
-export function pledgedFor(pledges: GoalPledge[], goalId: string): number
+export function pledgedFor(pledges: Pledge[], goalId: string): number
 
 /** Derived progress + status for a goal. */
 export function goalProgress(
   goal: FamilyGoal,
-  pledges: GoalPledge[],
+  pledges: Pledge[],
 ): { pledged: number; remaining: number; pct: number; status: GoalStatus }
 
 /** childId -> stars pledged, for the crew contribution dots. */
-export function contributionsByChild(pledges: GoalPledge[], goalId: string): Record<string, number>
-
-/** Every pledge across every goal — feeds the ledger's derived spend total. */
-export function totalPledged(pledges: GoalPledge[]): number
+export function contributionsByChild(pledges: Pledge[], goalId: string): Record<string, number>
 
 /** The amount a pledge tap actually commits: min(step, available, remaining). */
 export function clampPledge(step: number, available: number, remaining: number): number
@@ -129,7 +150,7 @@ export function clampPledge(step: number, available: number, remaining: number):
  */
 export function partitionGoals(
   goals: FamilyGoal[],
-  pledges: GoalPledge[],
+  pledges: Pledge[],
 ): { open: FamilyGoal[]; redeemed: FamilyGoal[] }
 ```
 
@@ -139,15 +160,17 @@ prevented, so the UI cannot get it wrong independently.
 
 ## Ledger — `StarLedgerContext`
 
-New context under `src/contexts/StarLedgerContext.tsx`, owning the two append-only spend
-streams plus the goals themselves.
+New context under `src/contexts/StarLedgerContext.tsx`, owning the append-only spend list
+plus the goals themselves.
 
 ```ts
 interface StarLedgerValue {
   goals: FamilyGoal[]
-  pledges: GoalPledge[]
-  purchases: Purchase[]
-  /** Derived: sum(purchases.cost) + sum(pledges.stars). Never stored. */
+  /** Every spend, newest last. Filtered views below. */
+  spends: StarSpend[]
+  pledges: Pledge[]
+  purchases: StarSpend[]
+  /** Derived: sum(spends.cost). One list, one sum. Never stored. */
   totalSpent: number
   /**
    * Goals not yet redeemed, display-ordered (see "Ordering"). "Open" not "active"
@@ -158,6 +181,8 @@ interface StarLedgerValue {
   redeemedGoals: FamilyGoal[]
   addPurchase: (rewardId: string, cost: number) => void
   addPledge: (goalId: string, childId: string, stars: number) => void
+  /** Creature feed/clean/train. Keeps care inside the one ledger. */
+  addCareSpend: (action: CareAction, cost: number) => void
   /** Parent-mode refund — removes the pledge, returning its stars to the bank. */
   removePledge: (id: string) => void
   /** Upsert by id. */
@@ -168,10 +193,14 @@ interface StarLedgerValue {
 }
 ```
 
-Persisted keys: `st_purchases` (existing key and shape, unchanged), `st_goal_pledges`,
-`st_family_goals`.
+Persisted keys: `st_star_spends` (new — all three kinds) and `st_family_goals`. The legacy
+`st_purchases` key is read once by the migration and then left alone as an untouched
+backup, rather than rewritten in place.
 
-Provider nests inside `FamilyProvider`, wrapping `AppSettingsProvider`, in `App.tsx`.
+Provider nests inside `FamilyProvider`, wrapping `AppSettingsProvider`. Because nine test
+files and `App.tsx` all build the same provider tree, the composition moves into a single
+`src/contexts/AppProviders.tsx` used by both — so the tree is declared once and adding a
+future provider is a one-line change instead of a ten-file sweep.
 
 ### Why this refactor is in scope
 
@@ -190,29 +219,34 @@ a small addition that removes a whole class of bug.
 
 - `totalStarsSpent` is removed from the persisted `StarStats` shape.
 - `available` becomes `availableStars(stats.totalStarsEarned, ledger.totalSpent)`.
-- `spendStars(cost)` becomes an affordability guard only — it no longer mutates state.
-  `ShopPage` calls `ledger.addPurchase` on success.
+- `spendStars(cost)` becomes an affordability guard only — it no longer mutates state, so
+  **every existing caller must be rewired or it spends nothing**:
+  - `ShopPage` → `ledger.addPurchase(reward.id, reward.cost)`
+  - `CreaturePage` → `ledger.addCareSpend(action, cost)`
+
+  These are the only two callers; a grep for `spendStars` must come back empty of
+  unconverted sites before this stage is done.
 
 Earning logic (streaks, bonus stars, day stats) is untouched. This shrinks `useStars`
 rather than growing it.
 
 ### One-time migration
 
-An existing install may have `st_star_stats.totalStarsSpent` greater than
-`sum(st_purchases.cost)` — historical spend with no purchase row behind it. Dropping the
-difference would silently hand those stars back.
+Two things must carry across, and the migration runs once during `StarLedgerProvider`
+initialisation — before `useStars` stops reading the legacy counter.
 
-The migration runs once during `StarLedgerProvider` initialisation, before `useStars` stops
-reading the legacy field. It reads `st_star_stats.totalStarsSpent` (which may be absent),
-compares it to `sum(st_purchases.cost)`, and if there is an excess writes a **single
-synthetic reconciliation purchase**:
-`{ id: newId('purchase'), rewardId: 'legacy', cost: excess, date: todayIso() }`.
+1. **Existing purchases** in `st_purchases` (old shape `{id, rewardId, cost, date}`) become
+   `PURCHASE` spends: `{ id, kind: 'PURCHASE', refId: rewardId, cost, date }`.
+2. **Unaccounted spend.** `st_star_stats.totalStarsSpent` may exceed
+   `sum(st_purchases.cost)` — historical creature care, which was never given a row of its
+   own. Dropping the difference would hand those stars back. So if an excess exists, write a
+   single reconciliation row:
+   `{ id: newId('spend'), kind: 'PURCHASE', refId: 'legacy', cost: excess, date: todayIso() }`.
 
-It is guarded by a `st_ledger_migrated` flag so it cannot run twice — the comparison alone
-would be self-cancelling, but the flag makes idempotency explicit rather than emergent.
-The bank total is preserved, and the row is self-documenting in history.
-`PurchaseHistory` renders an unknown `rewardId` as a neutral "Earlier spending" row rather
-than failing to find it in `CB_REWARDS`.
+Guarded by a `st_ledger_migrated` flag so it cannot run twice — the comparison alone would
+be self-cancelling, but the flag makes idempotency explicit rather than emergent. The bank
+total is preserved exactly. `PurchaseHistory` renders the unknown `refId` `'legacy'` as a
+neutral "Earlier spending" row rather than failing to find it in `CB_REWARDS`.
 
 ## UI — `src/features/goals/`
 
@@ -309,8 +343,10 @@ limits, `contributionsByChild` with multiple heroes and with an unknown `childId
 first, empty input).
 
 **Ledger invariants:**
-- `available === totalStarsEarned − (sum(purchases) + sum(pledges))` after any interleaving
-  of pledges and purchases.
+- `available === totalStarsEarned − sum(spends)` after any interleaving of purchases,
+  pledges, and creature care.
+- **Care still costs stars:** a feed/clean/train writes a `CARE` spend and reduces
+  `available`. This is the regression guard for the bug that motivated the one-list model.
 - **Refund symmetry:** `addPledge` then `removePledge` returns `available` to its starting
   value exactly.
 - **Cascade:** `deleteGoal` refunds precisely that goal's pledges and leaves others alone.
@@ -342,13 +378,12 @@ own RLS policy and a cross-family denial test per CLAUDE.md:
 
 - `family_goal` — `id`, `family_id`, `title`, `description`, `icon`, `cost`, `created_at`,
   `redeemed_at`. No status column: status is derived.
-- `goal_pledge` — `id`, `family_id`, `goal_id`, `child_id`, `stars`, `date`. Append-only;
-  deletion is the refund path.
+- `star_spend` — `id`, `family_id`, `kind` (`PURCHASE`/`PLEDGE`/`CARE`), `ref_id`, `cost`,
+  `date`, `child_id` (nullable). Append-only; deletion is the pledge-refund path. Replaces
+  the localStorage-only purchase list.
 
-`purchase` also needs lifting to a real table with `family_id` (it is currently
-localStorage-only). Spend totals must be a derived view — `sum(purchase.cost) +
-sum(goal_pledge.stars)` — never a stored counter, matching the rule this spec upholds
-locally.
+Spend totals must be a derived view — `sum(star_spend.cost)` scoped by family — never a
+stored counter, matching the rule this spec upholds locally.
 
 ## Attribution asymmetry
 
@@ -359,17 +394,18 @@ useful question is what the family got, not who ate the dessert.
 
 One consequence worth noting: the crew contribution dots on the goal panel are the only
 per-child star display anywhere in the spending surfaces. If per-child purchase reporting
-is ever wanted, `Purchase` gains an optional `childId` and history groups by it — the
-absence of the field now does not block adding it later.
+is ever wanted, `StarSpend.childId` is already on the type (currently `PLEDGE`-only) and
+`PURCHASE` rows can start populating it — the model does not block adding it later.
 
 ## Suggested build order
 
 Three stages, each independently verifiable. The first is a pure refactor with no new
 surface, which keeps the risky part small and reviewable on its own.
 
-1. **Ledger refactor.** `StarLedgerContext` with purchases only, `useStars` reading derived
-   `totalSpent`, the migration, and `ShopPage` rewired. No visible change; existing tests
-   plus the new invariant tests prove the bank total is unchanged.
+1. **Ledger refactor.** `StarLedgerContext` with the `StarSpend` list, `AppProviders`,
+   `useStars` reading derived `totalSpent`, the migration, and both spend callers
+   (`ShopPage`, `CreaturePage`) rewired. No visible change; existing tests plus the new
+   invariant tests prove the bank total is unchanged and care still costs stars.
 2. **Goals.** `lib/goals.ts` (TDD), the pledge/goal surface, nav entry and route, parent-mode
    editor and redeem.
 3. **Purchase history.** `PurchaseHistory` on the Goals page, reading the ledger from
@@ -377,5 +413,8 @@ surface, which keeps the risky part small and reviewable on its own.
 
 ## Docs to update alongside implementation
 
-- `CONTEXT.md` glossary: **Family goal**, **Pledge**, **Goals** (nav surface).
+- `CONTEXT.md` glossary: **Family goal**, **Pledge**, **Star spend** (the one append-only
+  spend list — purchases, pledges, and creature care), **Goals** (nav surface). The existing
+  "Star bank / available stars" entry stays accurate but should note spend is now derived
+  from the spend list.
 - `docs/PRD.md` user stories: pooling toward a shared goal; seeing what was redeemed.

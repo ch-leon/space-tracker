@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { CB, CBBurst, CBCrewDot, CBDots, cbPanel } from '../../design-system'
 import { hashStr } from '../../lib/hash'
 import { contributionsByChild, goalProgress, pledgeOptions } from '../../lib/goals'
@@ -9,7 +10,11 @@ export interface GoalPanelProps {
   pledges: Pledge[]
   crew: Child[]
   available: number
+  /** Parent mode unlocks redeem + delete. */
+  parentMode: boolean
   onPledge: (childId: string, stars: number) => void
+  onRedeem: () => void
+  onDelete: () => void
 }
 
 /**
@@ -17,7 +22,8 @@ export interface GoalPanelProps {
  * pledge list — nothing about the goal's state is stored on the goal itself except
  * `redeemedAt`, and a redeemed goal never reaches this component.
  */
-export function GoalPanel({ goal, pledges, crew, available, onPledge }: GoalPanelProps) {
+export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge, onRedeem, onDelete }: GoalPanelProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const { pledged, remaining, pct, status } = goalProgress(goal, pledges)
   const contributions = contributionsByChild(pledges, goal.id)
   // Deterministic per-goal tilt — never random, so it can't jitter between renders.
@@ -75,10 +81,54 @@ export function GoalPanel({ goal, pledges, crew, available, onPledge }: GoalPane
         )}
 
         {reached ? (
-          <div className="font-display text-xl tracking-wide text-cb-green">✓ REACHED!</div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="font-display text-xl tracking-wide text-cb-green">✓ REACHED!</div>
+            {parentMode && (
+              <button
+                type="button"
+                onClick={onRedeem}
+                className="cb-raise border-[3.5px] border-cb-ink px-3 py-2 font-display text-base tracking-wide"
+                style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+              >
+                WE DID IT!
+              </button>
+            )}
+          </div>
         ) : (
           <PledgeControl options={pledgeOptions(available, remaining)} crew={crew} onPledge={onPledge} />
         )}
+
+        {parentMode &&
+          (confirmingDelete ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-body text-xs font-bold text-cb-mute">
+                Deleting gives ★{pledged} back to the bank.
+              </span>
+              <button
+                type="button"
+                onClick={onDelete}
+                className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                style={{ background: CB.red, color: CB.paperHi }}
+              >
+                YES, DELETE
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
+              >
+                KEEP IT
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              className="self-start font-body text-xs font-bold text-cb-mute underline"
+            >
+              Delete goal
+            </button>
+          ))}
       </div>
     </div>
   )

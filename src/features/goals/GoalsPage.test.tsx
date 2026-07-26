@@ -205,4 +205,76 @@ describe('GoalsPage', () => {
     expect(screen.getByText('Trampoline')).toBeInTheDocument()
     expect(screen.getByText('Zoo day')).toBeInTheDocument()
   })
+
+  const REACHED_GOAL: FamilyGoal = { ...TRAMPOLINE, cost: 20 }
+  const REACHED_PLEDGE = [{ id: 's1', kind: 'PLEDGE', refId: 'g1', childId: 'leo', cost: 20, date: '2026-07-02' }]
+
+  it('hides the redeem control outside parent mode', () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    expect(screen.getByText(/reached!/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /we did it/i })).not.toBeInTheDocument()
+  })
+
+  it('a parent redeeming a reached goal moves it to the trophy shelf', async () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /we did it/i }))
+
+    expect(screen.getByText(/trophy shelf/i)).toBeInTheDocument()
+    expect(screen.getByText(/ask a grown-up to set a family goal/i)).toBeInTheDocument()
+  })
+
+  it('redeeming does not refund the pledged stars', async () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    seedEarned(100)
+    renderPage()
+    enterParentMode()
+
+    expect(screen.getByText('80')).toBeInTheDocument() // 100 earned − 20 pledged
+    await userEvent.click(screen.getByRole('button', { name: /we did it/i }))
+    expect(screen.getByText('80')).toBeInTheDocument() // the reward was delivered; still spent
+  })
+
+  it('a parent deleting a goal refunds its pledges', async () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    seedEarned(100)
+    renderPage()
+    enterParentMode()
+
+    expect(screen.getByText('80')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /delete goal/i }))
+    await userEvent.click(screen.getByRole('button', { name: /yes, delete/i }))
+
+    expect(screen.getByText('100')).toBeInTheDocument()
+    expect(screen.queryByText('Trampoline')).not.toBeInTheDocument()
+  })
+
+  it('deleting can be backed out of', async () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /delete goal/i }))
+    await userEvent.click(screen.getByRole('button', { name: /keep it/i }))
+
+    expect(screen.getByText('Trampoline')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /yes, delete/i })).not.toBeInTheDocument()
+  })
+
+  it('a redeemed goal offers no delete control', () => {
+    seed([{ ...REACHED_GOAL, redeemedAt: '2026-07-10T00:00:00.000Z' }])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    enterParentMode()
+    expect(screen.queryByRole('button', { name: /delete goal/i })).not.toBeInTheDocument()
+  })
 })

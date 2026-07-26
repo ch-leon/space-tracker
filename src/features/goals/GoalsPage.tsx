@@ -15,7 +15,7 @@ export function GoalsPage() {
   const stars = useStars()
   const { children: crew } = useFamily()
   const { parentMode } = useAppSettings()
-  const { openGoals, redeemedGoals, pledges, addPledge, saveGoal } = useStarLedger()
+  const { openGoals, redeemedGoals, pledges, addPledge, saveGoal, deleteGoal, redeemGoal } = useStarLedger()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<FamilyGoal | undefined>(undefined)
 
@@ -75,10 +75,13 @@ export function GoalsPage() {
               pledges={pledges}
               crew={crew}
               available={stars.available}
+              parentMode={parentMode}
               onPledge={(childId, amount) => {
                 CBSound.play('coin')
                 addPledge(goal.id, childId, amount)
               }}
+              onRedeem={() => redeemGoal(goal.id)}
+              onDelete={() => deleteGoal(goal.id)}
             />
           ))}
         </div>

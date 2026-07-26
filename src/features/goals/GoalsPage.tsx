@@ -1,11 +1,15 @@
 import { useStars } from '../../hooks/useStars'
+import { useFamily } from '../../contexts/FamilyContext'
 import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { pledgedFor } from '../../lib/goals'
+import { CBSound } from '../../lib/audio'
 import { CB, CBCaption, CBDots, cbPanel } from '../../design-system'
+import { GoalPanel } from './GoalPanel'
 
 export function GoalsPage() {
   const stars = useStars()
-  const { openGoals, redeemedGoals, pledges } = useStarLedger()
+  const { children: crew } = useFamily()
+  const { openGoals, redeemedGoals, pledges, addPledge } = useStarLedger()
 
   const committed = openGoals.reduce((sum, g) => sum + pledgedFor(pledges, g.id), 0)
 
@@ -44,9 +48,17 @@ export function GoalsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {openGoals.map((goal) => (
-            <div key={goal.id} style={cbPanel({ padding: 16 })}>
-              <h3 className="font-display text-2xl uppercase leading-[0.95] text-cb-ink">{goal.title}</h3>
-            </div>
+            <GoalPanel
+              key={goal.id}
+              goal={goal}
+              pledges={pledges}
+              crew={crew}
+              available={stars.available}
+              onPledge={(childId, amount) => {
+                CBSound.play('coin')
+                addPledge(goal.id, childId, amount)
+              }}
+            />
           ))}
         </div>
       )}

@@ -3,6 +3,15 @@ import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { StarLedgerProvider, useStarLedger } from './StarLedgerContext'
 import { LEGACY_REF_ID } from '../lib/ledger'
+import type { FamilyGoal } from '../types'
+
+const makeGoal = (id: string, title: string, createdAt = '2026-07-01T00:00:00.000Z'): FamilyGoal => ({
+  id,
+  title,
+  icon: '🤸',
+  cost: 100,
+  createdAt,
+})
 
 const wrapper = ({ children }: { children: ReactNode }) => <StarLedgerProvider>{children}</StarLedgerProvider>
 const setup = () => renderHook(() => useStarLedger(), { wrapper })
@@ -129,5 +138,81 @@ describe('StarLedgerProvider', () => {
 
   it('throws a clear error when used outside its provider', () => {
     expect(() => renderHook(() => useStarLedger())).toThrow(/StarLedgerProvider/)
+  })
+
+  it('saves a goal and exposes it as open', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    expect(result.current.openGoals.map((g) => g.title)).toEqual(['Trampoline'])
+    expect(result.current.redeemedGoals).toEqual([])
+  })
+
+  it('supports several concurrent goals', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline', '2026-07-01T00:00:00.000Z')))
+    act(() => result.current.saveGoal(makeGoal('g2', 'Zoo day', '2026-07-02T00:00:00.000Z')))
+    expect(result.current.openGoals.map((g) => g.id)).toEqual(['g1', 'g2'])
+  })
+
+  it('upserts by id rather than duplicating', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    act(() => result.current.saveGoal({ ...makeGoal('g1', 'Big trampoline'), cost: 250 }))
+    expect(result.current.openGoals).toHaveLength(1)
+    expect(result.current.openGoals[0]).toMatchObject({ title: 'Big trampoline', cost: 250 })
+  })
+
+  it('redeemGoal moves it to the trophy shelf and keeps its pledges spent', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    act(() => result.current.addPledge('g1', 'leo', 40))
+    act(() => result.current.redeemGoal('g1'))
+
+    expect(result.current.openGoals).toEqual([])
+    expect(result.current.redeemedGoals.map((g) => g.id)).toEqual(['g1'])
+    expect(result.current.redeemedGoals[0].redeemedAt).toBeTruthy()
+    expect(result.current.totalSpent).toBe(40)
+  })
+
+  it('deleteGoal refunds only its own pledges', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    act(() => result.current.saveGoal(makeGoal('g2', 'Zoo day')))
+    act(() => result.current.addPledge('g1', 'leo', 40))
+    act(() => result.current.addPledge('g2', 'mia', 15))
+
+    act(() => result.current.deleteGoal('g1'))
+
+    expect(result.current.openGoals.map((g) => g.id)).toEqual(['g2'])
+    expect(result.current.totalSpent).toBe(15)
+  })
+
+  it('refuses to delete a redeemed goal', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    act(() => result.current.addPledge('g1', 'leo', 40))
+    act(() => result.current.redeemGoal('g1'))
+
+    act(() => result.current.deleteGoal('g1'))
+
+    // History is immutable — refunding a delivered reward would corrupt the bank.
+    expect(result.current.redeemedGoals).toHaveLength(1)
+    expect(result.current.totalSpent).toBe(40)
+  })
+
+  it('redeeming twice does not overwrite the original redeemedAt', () => {
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    act(() => result.current.redeemGoal('g1'))
+    const first = result.current.redeemedGoals[0].redeemedAt
+    act(() => result.current.redeemGoal('g1'))
+    expect(result.current.redeemedGoals[0].redeemedAt).toBe(first)
+  })
+
+  it('persists goals across a remount', () => {
+    const first = setup()
+    act(() => first.result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    first.unmount()
+    expect(setup().result.current.openGoals.map((g) => g.title)).toEqual(['Trampoline'])
   })
 })

@@ -1,10 +1,11 @@
 /* eslint-disable react-refresh/only-export-components -- context module exports a provider + hook by design */
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
-import type { CareAction, Pledge, StarSpend } from '../types'
+import type { CareAction, FamilyGoal, Pledge, StarSpend } from '../types'
 import { usePersistentState } from '../lib/storage'
 import { newId } from '../lib/id'
 import { todayIso } from '../lib/date'
 import { migrateLegacySpends, pledgesOf, spendsOfKind, sumSpends, type LegacyPurchase } from '../lib/ledger'
+import { partitionGoals } from '../lib/goals'
 
 export interface StarLedgerValue {
   /** Every spend, oldest first. */
@@ -15,15 +16,28 @@ export interface StarLedgerValue {
   purchases: StarSpend[]
   /** Derived: sum of the one spend list. Never stored. */
   totalSpent: number
+  /** All goals, unordered. Prefer `openGoals` / `redeemedGoals` for display. */
+  goals: FamilyGoal[]
+  /** Goals not yet redeemed, display-ordered: REACHED first, then ACTIVE by createdAt. */
+  openGoals: FamilyGoal[]
+  /** Redeemed goals, newest first — the trophy shelf. */
+  redeemedGoals: FamilyGoal[]
   addPurchase: (rewardId: string, cost: number) => void
   addPledge: (goalId: string, childId: string, stars: number) => void
   /** Creature feed/clean/train — keeps care inside the one ledger. */
   addCareSpend: (action: CareAction, cost: number) => void
   /** Parent-mode refund: removes the pledge, returning its stars to the bank. */
   removePledge: (id: string) => void
+  /** Upsert by id. */
+  saveGoal: (goal: FamilyGoal) => void
+  /** Drops the goal and refunds its pledges. No-op on a redeemed goal. */
+  deleteGoal: (id: string) => void
+  /** Stamps `redeemedAt`, archiving the goal to the trophy shelf. */
+  redeemGoal: (id: string) => void
 }
 
 const SPENDS_KEY = 'st_star_spends'
+const GOALS_KEY = 'st_family_goals'
 
 /**
  * Reads pre-ledger state on an install that has no spend list yet.
@@ -56,6 +70,7 @@ const StarLedgerContext = createContext<StarLedgerValue | null>(null)
 
 export function StarLedgerProvider({ children }: { children: ReactNode }) {
   const [spends, setSpends] = usePersistentState<StarSpend[]>(SPENDS_KEY, initialSpends)
+  const [goals, setGoals] = usePersistentState<FamilyGoal[]>(GOALS_KEY, [])
 
   const append = useCallback(
     (spend: Omit<StarSpend, 'id' | 'date'>) => {
@@ -85,19 +100,55 @@ export function StarLedgerProvider({ children }: { children: ReactNode }) {
     [setSpends],
   )
 
-  const value = useMemo<StarLedgerValue>(
-    () => ({
+  const saveGoal = useCallback(
+    (goal: FamilyGoal) => {
+      setGoals((prev) =>
+        prev.some((g) => g.id === goal.id) ? prev.map((g) => (g.id === goal.id ? goal : g)) : [...prev, goal],
+      )
+    },
+    [setGoals],
+  )
+
+  const deleteGoal = useCallback(
+    (id: string) => {
+      // Redeemed goals are history: refunding a delivered reward would corrupt the bank.
+      if (goals.find((g) => g.id === id)?.redeemedAt) return
+      setGoals((prev) => prev.filter((g) => g.id !== id))
+      setSpends((prev) => prev.filter((s) => !(s.kind === 'PLEDGE' && s.refId === id)))
+    },
+    [goals, setGoals, setSpends],
+  )
+
+  const redeemGoal = useCallback(
+    (id: string) => {
+      const at = new Date().toISOString()
+      // The `!g.redeemedAt` guard keeps the original stamp — a second tap must not rewrite
+      // when the reward was actually delivered.
+      setGoals((prev) => prev.map((g) => (g.id === id && !g.redeemedAt ? { ...g, redeemedAt: at } : g)))
+    },
+    [setGoals],
+  )
+
+  const value = useMemo<StarLedgerValue>(() => {
+    const pledges = pledgesOf(spends)
+    const { open, redeemed } = partitionGoals(goals, pledges)
+    return {
       spends,
-      pledges: pledgesOf(spends),
+      pledges,
       purchases: spendsOfKind(spends, 'PURCHASE'),
       totalSpent: sumSpends(spends),
+      goals,
+      openGoals: open,
+      redeemedGoals: redeemed,
       addPurchase,
       addPledge,
       addCareSpend,
       removePledge,
-    }),
-    [spends, addPurchase, addPledge, addCareSpend, removePledge],
-  )
+      saveGoal,
+      deleteGoal,
+      redeemGoal,
+    }
+  }, [spends, goals, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal])
 
   return <StarLedgerContext.Provider value={value}>{children}</StarLedgerContext.Provider>
 }

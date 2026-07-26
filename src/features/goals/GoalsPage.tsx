@@ -9,13 +9,14 @@ import { newId } from '../../lib/id'
 import { CB, CBCaption, CBDots, cbPanel } from '../../design-system'
 import { GoalPanel } from './GoalPanel'
 import { GoalEditorModal } from './GoalEditorModal'
+import { PurchaseHistory } from './PurchaseHistory'
 import type { FamilyGoal } from '../../types'
 
 export function GoalsPage() {
   const stars = useStars()
   const { children: crew } = useFamily()
   const { parentMode } = useAppSettings()
-  const { openGoals, redeemedGoals, pledges, addPledge, saveGoal, deleteGoal, redeemGoal } = useStarLedger()
+  const { openGoals, redeemedGoals, pledges, purchases, addPledge, saveGoal, deleteGoal, redeemGoal } = useStarLedger()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<FamilyGoal | undefined>(undefined)
 
@@ -106,6 +107,8 @@ export function GoalsPage() {
           </div>
         </section>
       )}
+
+      <PurchaseHistory purchases={purchases} />
 
       <GoalEditorModal
         open={editorOpen}

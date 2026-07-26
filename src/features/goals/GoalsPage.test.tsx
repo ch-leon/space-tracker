@@ -277,4 +277,31 @@ describe('GoalsPage', () => {
     enterParentMode()
     expect(screen.queryByRole('button', { name: /delete goal/i })).not.toBeInTheDocument()
   })
+
+  it('shows shop redemptions in history', () => {
+    seed()
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([{ id: 's1', kind: 'PURCHASE', refId: 'movie', cost: 60, date: '2026-07-01' }]),
+    )
+    renderPage()
+    expect(screen.getByText(/redeemed so far/i)).toBeInTheDocument()
+    expect(screen.getByText('Movie night pick')).toBeInTheDocument()
+  })
+
+  it('keeps pledges out of the purchase history', () => {
+    seed([TRAMPOLINE])
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([
+        { id: 's1', kind: 'PURCHASE', refId: 'movie', cost: 60, date: '2026-07-01' },
+        { id: 's2', kind: 'PLEDGE', refId: 'g1', childId: 'leo', cost: 25, date: '2026-07-02' },
+        { id: 's3', kind: 'CARE', refId: 'feed', cost: 2, date: '2026-07-02' },
+      ]),
+    )
+    renderPage()
+    // History is the shop log: only the 60 purchase, not the pledge or the creature care.
+    expect(screen.getByText(/★60 spent on rewards/i)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
 })

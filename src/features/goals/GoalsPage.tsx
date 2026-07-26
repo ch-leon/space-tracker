@@ -1,15 +1,23 @@
+import { useState } from 'react'
 import { useStars } from '../../hooks/useStars'
 import { useFamily } from '../../contexts/FamilyContext'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { pledgedFor } from '../../lib/goals'
 import { CBSound } from '../../lib/audio'
+import { newId } from '../../lib/id'
 import { CB, CBCaption, CBDots, cbPanel } from '../../design-system'
 import { GoalPanel } from './GoalPanel'
+import { GoalEditorModal } from './GoalEditorModal'
+import type { FamilyGoal } from '../../types'
 
 export function GoalsPage() {
   const stars = useStars()
   const { children: crew } = useFamily()
-  const { openGoals, redeemedGoals, pledges, addPledge } = useStarLedger()
+  const { parentMode } = useAppSettings()
+  const { openGoals, redeemedGoals, pledges, addPledge, saveGoal } = useStarLedger()
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<FamilyGoal | undefined>(undefined)
 
   const committed = openGoals.reduce((sum, g) => sum + pledgedFor(pledges, g.id), 0)
 
@@ -23,6 +31,19 @@ export function GoalsPage() {
           <h1 className="font-display text-5xl uppercase leading-[0.9] text-cb-ink">
             SAVE UP <span className="text-cb-red">TOGETHER!</span>
           </h1>
+          {parentMode && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditTarget(undefined)
+                setEditorOpen(true)
+              }}
+              className="cb-raise mt-3 border-[3.5px] border-cb-ink px-4 py-2 font-display text-lg tracking-wide"
+              style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+            >
+              + NEW GOAL
+            </button>
+          )}
         </div>
         <div
           className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
@@ -82,6 +103,20 @@ export function GoalsPage() {
           </div>
         </section>
       )}
+
+      <GoalEditorModal
+        open={editorOpen}
+        initial={editTarget}
+        onClose={() => setEditorOpen(false)}
+        onSave={(input) =>
+          saveGoal({
+            ...input,
+            id: editTarget?.id ?? newId('goal'),
+            createdAt: editTarget?.createdAt ?? new Date().toISOString(),
+            redeemedAt: editTarget?.redeemedAt,
+          })
+        }
+      />
     </div>
   )
 }

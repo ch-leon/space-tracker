@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { GoalsPage } from './GoalsPage'
 import { AppProviders } from '../../contexts/AppProviders'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import type { Child, FamilyGoal } from '../../types'
 
 const CHILD: Child = { id: 'leo', name: 'Leo', avatar: 'data:,', color: '#2b6fd6' }
@@ -38,12 +39,25 @@ const TRAMPOLINE: FamilyGoal = {
   createdAt: '2026-07-01T00:00:00.000Z',
 }
 
+let settingsApi: ReturnType<typeof useAppSettings>
+function Harness() {
+  settingsApi = useAppSettings()
+  return <GoalsPage />
+}
+
 const renderPage = () =>
   render(
     <AppProviders>
-      <GoalsPage />
+      <Harness />
     </AppProviders>,
   )
+
+/** First call with no PIN set adopts it, so this works on a fresh install. */
+function enterParentMode() {
+  act(() => {
+    settingsApi.enterParentMode('0000')
+  })
+}
 
 beforeEach(() => localStorage.clear())
 
@@ -158,5 +172,37 @@ describe('GoalsPage', () => {
     // goal at once, which is the intended tension.
     expect(screen.queryByRole('button', { name: /pledge 25 stars/i })).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /pledge 5 stars/i })).toHaveLength(2)
+  })
+
+  it('hides the new-goal button outside parent mode', () => {
+    seed()
+    renderPage()
+    expect(screen.queryByRole('button', { name: /new goal/i })).not.toBeInTheDocument()
+  })
+
+  it('a parent can create a goal', async () => {
+    seed()
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /new goal/i }))
+    await userEvent.type(screen.getByLabelText(/title/i), 'Zoo day')
+    await userEvent.click(screen.getByRole('button', { name: /save goal/i }))
+
+    expect(screen.getByText('Zoo day')).toBeInTheDocument()
+    expect(screen.queryByText(/ask a grown-up to set a family goal/i)).not.toBeInTheDocument()
+  })
+
+  it('a parent can create a second goal alongside the first', async () => {
+    seed([TRAMPOLINE])
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /new goal/i }))
+    await userEvent.type(screen.getByLabelText(/title/i), 'Zoo day')
+    await userEvent.click(screen.getByRole('button', { name: /save goal/i }))
+
+    expect(screen.getByText('Trampoline')).toBeInTheDocument()
+    expect(screen.getByText('Zoo day')).toBeInTheDocument()
   })
 })

@@ -1,0 +1,75 @@
+import { useStars } from '../../hooks/useStars'
+import { useStarLedger } from '../../contexts/StarLedgerContext'
+import { pledgedFor } from '../../lib/goals'
+import { CB, CBCaption, CBDots, cbPanel } from '../../design-system'
+
+export function GoalsPage() {
+  const stars = useStars()
+  const { openGoals, redeemedGoals, pledges } = useStarLedger()
+
+  const committed = openGoals.reduce((sum, g) => sum + pledgedFor(pledges, g.id), 0)
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <CBCaption color={CB.purple} rot={-2}>
+            ⭐ FAMILY GOALS
+          </CBCaption>
+          <h1 className="font-display text-5xl uppercase leading-[0.9] text-cb-ink">
+            SAVE UP <span className="text-cb-red">TOGETHER!</span>
+          </h1>
+        </div>
+        <div
+          className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
+          style={{ background: CB.purple, border: `4px solid ${CB.ink}`, boxShadow: `5px 5px 0 0 ${CB.ink}` }}
+        >
+          <CBDots color={CB.paperHi} size={11} opacity={0.18} />
+          <div className="relative text-4xl">⭐</div>
+          <div className="relative">
+            <div className="font-display text-sm tracking-wide text-white">STAR BANK</div>
+            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: `3px 3px 0 ${CB.ink}` }}>
+              {stars.available}
+            </div>
+            <div className="font-body text-xs font-bold text-white/85">★{committed} saved into goals</div>
+          </div>
+        </div>
+      </div>
+
+      {openGoals.length === 0 ? (
+        <div className="flex items-center gap-3 px-5 py-6" style={cbPanel({ background: CB.paperHi })}>
+          <span className="text-3xl">🎯</span>
+          <span className="font-display text-2xl uppercase text-cb-ink">Ask a grown-up to set a family goal!</span>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+          {openGoals.map((goal) => (
+            <div key={goal.id} style={cbPanel({ padding: 16 })}>
+              <h3 className="font-display text-2xl uppercase leading-[0.95] text-cb-ink">{goal.title}</h3>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {redeemedGoals.length > 0 && (
+        <section className="mt-9">
+          <div className="mb-4 flex items-center gap-4">
+            <CBCaption color={CB.yellow} rot={-2}>
+              TROPHY SHELF
+            </CBCaption>
+            <div className="h-1 flex-1 bg-cb-ink" />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {redeemedGoals.map((goal) => (
+              <div key={goal.id} className="flex items-center gap-2 px-3 py-2" style={cbPanel({ background: CB.paperHi })}>
+                <span className="text-2xl">{goal.icon}</span>
+                <span className="font-display text-lg uppercase text-cb-ink">{goal.title}</span>
+                <span className="font-display text-lg text-cb-green">✓</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

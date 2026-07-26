@@ -3,13 +3,13 @@ import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useViewport } from '../../hooks/useViewport'
 import { Header } from './Header'
 import { Nav } from './Nav'
-import { FAMILY_NAV, MINI_APP_NAV, SHOP_NAV, type NavItem } from './navItems'
+import { FAMILY_NAV, GOALS_NAV, MINI_APP_NAV, SHOP_NAV, type NavItem } from './navItems'
 
 export function Shell() {
   const { enabledMiniApps } = useAppSettings()
   const { phone } = useViewport()
 
-  const navItems: NavItem[] = [...enabledMiniApps.map((id) => MINI_APP_NAV[id]), SHOP_NAV, FAMILY_NAV]
+  const navItems: NavItem[] = [...enabledMiniApps.map((id) => MINI_APP_NAV[id]), GOALS_NAV, SHOP_NAV, FAMILY_NAV]
 
   return (
     <div className="flex min-h-screen flex-col bg-cb-paper text-cb-ink sm:flex-row">

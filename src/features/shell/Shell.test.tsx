@@ -14,6 +14,7 @@ function renderShell(initialPath = '/quests') {
             <Route path="quests" element={<div>Quests content</div>} />
             <Route path="focus" element={<div>Focus content</div>} />
             <Route path="days" element={<div>Days content</div>} />
+            <Route path="goals" element={<div>Goals content</div>} />
             <Route path="shop" element={<div>Shop content</div>} />
             <Route path="family" element={<div>Family content</div>} />
           </Route>
@@ -39,7 +40,7 @@ describe('Shell', () => {
   it('renders every nav item when all mini-apps are enabled, plus Shop and Family', () => {
     renderShell()
     const nav = screen.getByRole('navigation', { name: /main/i })
-    for (const label of ['Quests', 'Focus', 'Days', 'Shop', 'Family']) {
+    for (const label of ['Quests', 'Focus', 'Days', 'Goals', 'Shop', 'Family']) {
       expect(within(nav).getByText(label)).toBeInTheDocument()
     }
   })

@@ -1,7 +1,7 @@
 import type { MiniAppId } from '../../types'
 
 export interface NavItem {
-  id: MiniAppId | 'shop' | 'family'
+  id: MiniAppId | 'goals' | 'shop' | 'family'
   label: string
   icon: string
   path: string
@@ -16,5 +16,6 @@ export const MINI_APP_NAV: Record<MiniAppId, NavItem> = {
 }
 
 /** Always-on nav entries — not gated by the mini-app toggle. */
+export const GOALS_NAV: NavItem = { id: 'goals', label: 'Goals', icon: '⭐', path: '/goals' }
 export const SHOP_NAV: NavItem = { id: 'shop', label: 'Shop', icon: '🛒', path: '/shop' }
 export const FAMILY_NAV: NavItem = { id: 'family', label: 'Family', icon: '👨‍👩‍👧', path: '/family' }

@@ -25,6 +25,7 @@ export interface GoalPanelProps {
  */
 export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge, onEdit, onRedeem, onDelete }: GoalPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [confirmingRedeem, setConfirmingRedeem] = useState(false)
   const { pledged, remaining, pct, status } = goalProgress(goal, pledges)
   const contributions = contributionsByChild(pledges, goal.id)
   const knownIds = new Set(crew.map((c) => c.id))
@@ -100,16 +101,45 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
         {reached ? (
           <div className="flex flex-wrap items-center gap-3">
             <div className="font-display text-xl tracking-wide text-cb-green">✓ REACHED!</div>
-            {parentMode && (
-              <button
-                type="button"
-                onClick={onRedeem}
-                className="cb-raise border-[3.5px] border-cb-ink px-3 py-2 font-display text-base tracking-wide"
-                style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
-              >
-                WE DID IT!
-              </button>
-            )}
+            {/* Redeeming is the one action in this feature with NO undo: a redeemed goal
+                can't be edited, deleted or un-redeemed, so a mis-tap is only recoverable by
+                hand-editing storage. It therefore gets the same two-step confirm as delete —
+                which is strictly less destructive, since delete refunds. */}
+            {parentMode &&
+              (confirmingRedeem ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-body text-xs font-bold text-cb-mute">
+                    Got the real reward? This can&apos;t be undone.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onRedeem}
+                    className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                    style={{ background: CB.green, color: CB.paperHi }}
+                  >
+                    YES, WE DID IT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingRedeem(false)}
+                    className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                  >
+                    NOT YET
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmingDelete(false) // never offer "refund everything" and "burn everything" at once
+                    setConfirmingRedeem(true)
+                  }}
+                  className="cb-raise border-[3.5px] border-cb-ink px-3 py-2 font-display text-base tracking-wide"
+                  style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+                >
+                  WE DID IT!
+                </button>
+              ))}
           </div>
         ) : (
           <PledgeControl available={available} remaining={remaining} crew={crew} onPledge={onPledge} />
@@ -144,7 +174,10 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmingDelete(true)}
+                onClick={() => {
+                  setConfirmingRedeem(false)
+                  setConfirmingDelete(true)
+                }}
                 className="font-body text-xs font-bold text-cb-mute underline"
               >
                 Delete goal

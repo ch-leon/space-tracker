@@ -53,16 +53,25 @@ const GOALS_KEY = 'st_family_goals'
  * Being pure also makes double-invocation harmless — both runs produce the same value.
  */
 function initialSpends(): StarSpend[] {
+  // The two keys are read INDEPENDENTLY. Sharing one try/catch meant an unreadable
+  // st_purchases also discarded a perfectly good totalStarsSpent, persisting an empty
+  // ledger and silently handing the family back every star they had ever spent — strictly
+  // worse than the old behaviour, which would have lost only the itemised history.
+  // Losing history is recoverable; inventing currency is not.
+  const purchases = readJson<LegacyPurchase[]>('st_purchases', [])
+  const legacySpent = readJson<{ totalStarsSpent?: number }>('st_star_stats', {}).totalStarsSpent ?? 0
+  // Deterministic id: `newId()` is random, so two StrictMode invocations would disagree.
+  return migrateLegacySpends(Array.isArray(purchases) ? purchases : [], legacySpent, todayIso(), () => 'spend_legacy')
+}
+
+/** Parse one storage key, falling back on absence, unparseable JSON, or a null payload. */
+function readJson<T>(key: string, fallback: T): T {
   try {
-    const rawPurchases = localStorage.getItem('st_purchases')
-    const rawStats = localStorage.getItem('st_star_stats')
-    const purchases: LegacyPurchase[] = rawPurchases ? JSON.parse(rawPurchases) : []
-    const legacySpent: number = rawStats ? (JSON.parse(rawStats).totalStarsSpent ?? 0) : 0
-    // Deterministic id: `newId()` is random, so two StrictMode invocations would disagree.
-    return migrateLegacySpends(purchases, legacySpent, todayIso(), () => 'spend_legacy')
+    const raw = localStorage.getItem(key)
+    if (raw == null) return fallback
+    return (JSON.parse(raw) as T | null) ?? fallback
   } catch {
-    // Corrupt legacy state — start clean rather than blocking the app from loading.
-    return []
+    return fallback
   }
 }
 
@@ -71,6 +80,12 @@ const StarLedgerContext = createContext<StarLedgerValue | null>(null)
 export function StarLedgerProvider({ children }: { children: ReactNode }) {
   const [spends, setSpends] = usePersistentState<StarSpend[]>(SPENDS_KEY, initialSpends)
   const [goals, setGoals] = usePersistentState<FamilyGoal[]>(GOALS_KEY, [])
+
+  /** Goals whose reward was actually delivered — their pledges are immutable history. */
+  const redeemedGoalIds = useMemo(
+    () => new Set(goals.filter((g) => g.redeemedAt).map((g) => g.id)),
+    [goals],
+  )
 
   const append = useCallback(
     (spend: Omit<StarSpend, 'id' | 'date'>) => {
@@ -96,8 +111,16 @@ export function StarLedgerProvider({ children }: { children: ReactNode }) {
   )
 
   const removePledge = useCallback(
-    (id: string) => setSpends((prev) => prev.filter((s) => !(s.id === id && s.kind === 'PLEDGE'))),
-    [setSpends],
+    (id: string) => {
+      setSpends((prev) => {
+        const target = prev.find((s) => s.id === id && s.kind === 'PLEDGE')
+        // Same rule as deleteGoal: a delivered reward's stars are history and must never be
+        // refunded. Guarded here too so a future caller can't reach around deleteGoal.
+        if (!target || redeemedGoalIds.has(target.refId)) return prev
+        return prev.filter((s) => s.id !== id)
+      })
+    },
+    [setSpends, redeemedGoalIds],
   )
 
   const saveGoal = useCallback(

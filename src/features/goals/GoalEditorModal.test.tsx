@@ -40,7 +40,7 @@ describe('GoalEditorModal', () => {
     await userEvent.type(screen.getByLabelText(/star cost/i), '0')
     await userEvent.click(screen.getByRole('button', { name: /save goal/i }))
 
-    expect(screen.getByText(/cost at least 1 star/i)).toBeInTheDocument()
+    expect(screen.getByText(/cost at least 1 whole star/i)).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
   })
 
@@ -52,7 +52,22 @@ describe('GoalEditorModal', () => {
     await userEvent.clear(screen.getByLabelText(/star cost/i))
     await userEvent.click(screen.getByRole('button', { name: /save goal/i }))
 
-    expect(screen.getByText(/cost at least 1 star/i)).toBeInTheDocument()
+    expect(screen.getByText(/cost at least 1 whole star/i)).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('refuses a fractional cost', async () => {
+    // Stars are integral everywhere else; a ★2.5 goal would write a fractional spend into
+    // the ledger and offer a child "Pledge 2.5 stars".
+    const onSave = vi.fn()
+    render(<GoalEditorModal open onSave={onSave} onClose={vi.fn()} />)
+
+    await userEvent.type(screen.getByLabelText(/title/i), 'Trampoline')
+    await userEvent.clear(screen.getByLabelText(/star cost/i))
+    await userEvent.type(screen.getByLabelText(/star cost/i), '2.5')
+    await userEvent.click(screen.getByRole('button', { name: /save goal/i }))
+
+    expect(screen.getByText(/cost at least 1 whole star/i)).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
   })
 

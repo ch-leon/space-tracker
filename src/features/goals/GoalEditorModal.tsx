@@ -53,9 +53,11 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
                 setError('Give the goal a name.')
                 return
               }
-              // Number.isFinite also catches the NaN a cleared number input produces.
-              if (!Number.isFinite(cost) || cost < 1) {
-                setError('A goal must cost at least 1 star.')
+              // Integer check also catches the NaN a cleared number input produces. Stars are
+              // integral everywhere else in the economy, so a ★2.5 goal would write a
+              // fractional spend into the ledger and render "Pledge 2.5 stars" to a child.
+              if (!Number.isInteger(cost) || cost < 1) {
+                setError('A goal must cost at least 1 whole star.')
                 return
               }
               onSave({ title: trimmed, description: description.trim() || undefined, icon, cost })

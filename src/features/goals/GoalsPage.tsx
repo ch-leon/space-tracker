@@ -78,7 +78,7 @@ export function GoalsPage() {
               available={stars.available}
               parentMode={parentMode}
               onPledge={(childId, amount) => {
-                // A pledge that completes the goal gets the bigger celebration, per spec.
+                // A pledge that completes the goal earns the bigger fanfare.
                 const reaches = pledgedFor(pledges, goal.id) + amount >= goal.cost
                 CBSound.play(reaches ? 'tada' : 'coin')
                 addPledge(goal.id, childId, amount)

@@ -217,16 +217,65 @@ describe('GoalsPage', () => {
     expect(screen.queryByRole('button', { name: /we did it/i })).not.toBeInTheDocument()
   })
 
+  it('hides the edit and delete controls outside parent mode', () => {
+    seed([TRAMPOLINE])
+    renderPage()
+    expect(screen.queryByRole('button', { name: /edit goal/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete goal/i })).not.toBeInTheDocument()
+  })
+
+  it('redeeming needs a second confirming tap', async () => {
+    // Redeem is unrecoverable — a mis-tap must not archive the goal and burn the stars.
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /^we did it/i }))
+
+    expect(screen.getByText(/can't be undone/i)).toBeInTheDocument()
+    expect(screen.queryByText(/trophy shelf/i)).not.toBeInTheDocument()
+    expect(screen.getByText('Trampoline')).toBeInTheDocument()
+  })
+
+  it('redeeming can be backed out of', async () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /^we did it/i }))
+    await userEvent.click(screen.getByRole('button', { name: /not yet/i }))
+
+    expect(screen.queryByText(/trophy shelf/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^we did it/i })).toBeInTheDocument()
+  })
+
   it('a parent redeeming a reached goal moves it to the trophy shelf', async () => {
     seed([REACHED_GOAL])
     localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
     renderPage()
     enterParentMode()
 
-    await userEvent.click(screen.getByRole('button', { name: /we did it/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^we did it/i }))
+    await userEvent.click(screen.getByRole('button', { name: /yes, we did it/i }))
 
     expect(screen.getByText(/trophy shelf/i)).toBeInTheDocument()
     expect(screen.getByText(/ask a grown-up to set a family goal/i)).toBeInTheDocument()
+  })
+
+  it('never offers refund-everything and burn-everything at the same time', async () => {
+    seed([REACHED_GOAL])
+    localStorage.setItem('st_star_spends', JSON.stringify(REACHED_PLEDGE))
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /delete goal/i }))
+    expect(screen.getByRole('button', { name: /yes, delete/i })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /^we did it/i }))
+    expect(screen.queryByRole('button', { name: /yes, delete/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /yes, we did it/i })).toBeInTheDocument()
   })
 
   it('redeeming does not refund the pledged stars', async () => {
@@ -237,7 +286,8 @@ describe('GoalsPage', () => {
     enterParentMode()
 
     expect(screen.getByText('80')).toBeInTheDocument() // 100 earned − 20 pledged
-    await userEvent.click(screen.getByRole('button', { name: /we did it/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^we did it/i }))
+    await userEvent.click(screen.getByRole('button', { name: /yes, we did it/i }))
     expect(screen.getByText('80')).toBeInTheDocument() // the reward was delivered; still spent
   })
 

@@ -209,6 +209,36 @@ describe('StarLedgerProvider', () => {
     expect(result.current.redeemedGoals[0].redeemedAt).toBe(first)
   })
 
+  it('refuses to refund a pledge belonging to a redeemed goal', () => {
+    // removePledge must honour the same "delivered rewards are history" rule as deleteGoal,
+    // so a future caller cannot reach around it and refund a delivered reward.
+    const { result } = setup()
+    act(() => result.current.saveGoal(makeGoal('g1', 'Trampoline')))
+    act(() => result.current.addPledge('g1', 'leo', 40))
+    const pledgeId = result.current.pledges[0].id
+    act(() => result.current.redeemGoal('g1'))
+
+    act(() => result.current.removePledge(pledgeId))
+
+    expect(result.current.totalSpent).toBe(40)
+  })
+
+  it('keeps the legacy spend counter when only the purchase list is unreadable', () => {
+    // Losing itemised history is recoverable; inventing currency is not. A corrupt purchase
+    // list must not discard a readable totalStarsSpent and refund the family.
+    localStorage.setItem('st_purchases', '{ not valid json')
+    localStorage.setItem('st_star_stats', JSON.stringify({ totalStarsEarned: 500, totalStarsSpent: 75 }))
+
+    expect(setup().result.current.totalSpent).toBe(75)
+  })
+
+  it('survives a legacy purchase list that is valid JSON of the wrong shape', () => {
+    localStorage.setItem('st_purchases', JSON.stringify({ nope: true }))
+    localStorage.setItem('st_star_stats', JSON.stringify({ totalStarsEarned: 500, totalStarsSpent: 75 }))
+
+    expect(setup().result.current.totalSpent).toBe(75)
+  })
+
   it('persists goals across a remount', () => {
     const first = setup()
     act(() => first.result.current.saveGoal(makeGoal('g1', 'Trampoline')))

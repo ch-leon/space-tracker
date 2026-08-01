@@ -219,13 +219,14 @@ a small addition that removes a whole class of bug.
 
 - `totalStarsSpent` is removed from the persisted `StarStats` shape.
 - `available` becomes `availableStars(stats.totalStarsEarned, ledger.totalSpent)`.
-- `spendStars(cost)` becomes an affordability guard only — it no longer mutates state, so
-  **every existing caller must be rewired or it spends nothing**:
+- `spendStars(cost)` becomes an affordability guard only — it no longer mutates state — and
+  is **renamed `canAfford`**, so a caller that was not rewired becomes a typecheck error
+  rather than a silent free spend. **Every existing caller must be rewired:**
   - `ShopPage` → `ledger.addPurchase(reward.id, reward.cost)`
   - `CreaturePage` → `ledger.addCareSpend(action, cost)`
 
   These are the only two callers; a grep for `spendStars` must come back empty of
-  unconverted sites before this stage is done.
+  unconverted sites (comments aside) before this stage is done.
 
 Earning logic (streaks, bonus stars, day stats) is untouched. This shrinks `useStars`
 rather than growing it.
@@ -249,6 +250,11 @@ That was actively wrong: React StrictMode double-invokes `useState` initializers
 second invocation observed the flag the first had just written, returned `[]`, and discarded
 the migration — silently refunding every star the family had ever spent. The reconciliation
 id is fixed rather than random for the same reason: both invocations must agree.
+
+**Read the two legacy keys independently.** Sharing one `try` means an unreadable
+`st_purchases` also discards a perfectly good `totalStarsSpent`, persisting an empty ledger
+and handing the family back every star they ever spent. Losing itemised history is
+recoverable; inventing currency is not.
 
 Idempotency needs no flag. `usePersistentState` only calls the initializer when the key is
 absent and persists the result immediately, so a migrated install never re-enters. The bank
@@ -306,13 +312,21 @@ inventing a second progress language.
 list grows → `totalSpent` recomputes → `available` drops → `goalProgress` recomputes. One
 write; everything visible is derived from it.
 
-**Reaching.** When `pledged >= cost`, status derives to `REACHED`: a `CBBurst` stamp lands,
-`CBSound.play('coin')` fires, and the pledge controls are replaced by the reached state. No
-write happens at this moment — it is purely a function of the pledge total.
+**Reaching.** When `pledged >= cost`, status derives to `REACHED`: a `CBBurst` stamp lands
+and the pledge controls are replaced by the reached state. No write happens at this moment —
+it is purely a function of the pledge total. The completing pledge plays `tada` rather than
+the ordinary `coin`, so the milestone sounds different from the taps that led to it.
 
-**Redeeming.** Parent mode → "WE DID IT" → `redeemedAt` stamped → `partitionGoals` moves it
-out of the open list and onto the trophy shelf. Its pledges stay in the ledger, so
-`totalSpent` is unaffected — the stars were genuinely spent.
+**Redeeming.** Parent mode → "WE DID IT" → **a second confirming tap** → `redeemedAt`
+stamped → `partitionGoals` moves it out of the open list and onto the trophy shelf. Its
+pledges stay in the ledger, so `totalSpent` is unaffected — the stars were genuinely spent.
+
+The two-step confirm is not optional. Redeeming is the **only unrecoverable action in the
+feature**: a redeemed goal cannot be edited, deleted or un-redeemed, so a single mis-tap on a
+touch surface is recoverable only by hand-editing storage. Deleting a goal — which merely
+refunds — already required a confirm, so without this the confirmation gradient was inverted.
+Arming one confirm cancels the other; "refund everything" and "burn everything" must never be
+on screen together.
 
 **Purchasing.** `ShopPage` → `ledger.addPurchase` → the row appears in Goals history. The
 Shop's own "redeemed N×" per-card counter now reads from the ledger too, so there is one
@@ -321,8 +335,14 @@ source for it.
 ## Guards and edge cases
 
 - **Pledge amount** is always `clampPledge(step, available, remaining)` — cannot overdraw
-  the bank or over-fund the goal. A step that clamps to 0 renders disabled.
-- **No stars** → pledge buttons disabled with "NO STARS YET" rather than silently failing.
+  the bank or over-fund the goal. Steps that clamp to 0 are **omitted**, not rendered
+  disabled: a disabled `+★0` fights the collapsed-steps rule below, and when every step
+  clamps to 0 the control falls through to the no-stars state anyway.
+- **No stars** → the pledge buttons are replaced by "NO STARS YET" rather than silently
+  failing.
+- **Goal cost** must be a whole number ≥ 1. Stars are integral everywhere else in the
+  economy, so a fractional cost would write a fractional spend into the ledger and offer a
+  child "Pledge 2.5 stars".
 - **Arm timeout:** an armed pledge cancels itself after 3s, matching the shop's confirm.
 - **Cost must be > 0** — the editor blocks save otherwise.
 - **Reached or redeemed goals reject pledges** — no top-ups after the target. This falls out

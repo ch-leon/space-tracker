@@ -60,3 +60,17 @@ Squash-merge revert line, once merged:
 ```bash
 git revert -m 1 <merge-sha>
 ```
+
+## Addendum — revert safety is code-only (deep-review panel)
+
+`git revert` restores the code but **cannot undo persisted client state**. After the upgrade,
+every purchase, pledge and care spend lives only in `st_star_spends`. A reverted build reads
+`st_star_stats.totalStarsSpent` — frozen at upgrade time — plus a stale `st_purchases`, so the
+bank silently **inflates** by everything spent after the upgrade, and the post-upgrade purchase
+history disappears from view. Re-upgrading does not recover it, because the migration is
+skipped once `st_star_spends` exists.
+
+Practical rollback for a device that has already upgraded and then reverted: clear
+`st_star_spends` and `st_family_goals`, accepting the loss of post-upgrade goal history, and
+let the legacy counter resume. There is no lossless path, which is the strongest argument for
+the panel gate rather than a fast merge.

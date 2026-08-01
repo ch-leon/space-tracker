@@ -278,6 +278,60 @@ describe('GoalsPage', () => {
     expect(screen.queryByRole('button', { name: /delete goal/i })).not.toBeInTheDocument()
   })
 
+  it('cannot overdraw the bank by arming two goals before committing either', async () => {
+    // Regression: each panel owns its own armed state, so arming +★25 on both with only
+    // ★30 in the bank used to commit ★50 — availableStars floors at 0, so the overdraft
+    // was silently absorbed and the missing stars conjured into goal progress.
+    seed([TRAMPOLINE, { id: 'g2', title: 'Zoo day', icon: '🦁', cost: 150, createdAt: '2026-07-02T00:00:00.000Z' }])
+    seedEarned(30)
+    renderPage()
+
+    const arms = screen.getAllByRole('button', { name: /pledge 25 stars/i })
+    await userEvent.click(arms[0])
+    await userEvent.click(arms[1])
+    for (const face of screen.getAllByRole('button', { name: /as leo/i })) {
+      await userEvent.click(face)
+    }
+
+    const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]')
+    const pledged = spends
+      .filter((s: { kind: string }) => s.kind === 'PLEDGE')
+      .reduce((total: number, s: { cost: number }) => total + s.cost, 0)
+    expect(pledged).toBeLessThanOrEqual(30)
+  })
+
+  it('a parent can edit an existing goal in place', async () => {
+    seed([TRAMPOLINE])
+    renderPage()
+    enterParentMode()
+
+    await userEvent.click(screen.getByRole('button', { name: /edit goal/i }))
+    await userEvent.clear(screen.getByLabelText(/star cost/i))
+    await userEvent.type(screen.getByLabelText(/star cost/i), '250')
+    await userEvent.click(screen.getByRole('button', { name: /save goal/i }))
+
+    // Upserted, not duplicated.
+    expect(screen.getAllByText('Trampoline')).toHaveLength(1)
+    expect(screen.getByText('★0 / ★250')).toBeInTheDocument()
+  })
+
+  it('keeps a departed hero’s pledge visible as a neutral dot', () => {
+    seed([TRAMPOLINE])
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([
+        { id: 's1', kind: 'PLEDGE', refId: 'g1', childId: 'leo', cost: 15, date: '2026-07-02' },
+        { id: 's2', kind: 'PLEDGE', refId: 'g1', childId: 'gone', cost: 20, date: '2026-07-02' },
+      ]),
+    )
+    renderPage()
+
+    // The total counts both, so the dots must account for both or they disagree.
+    expect(screen.getByText('★35 / ★100')).toBeInTheDocument()
+    expect(screen.getByText('★15')).toBeInTheDocument()
+    expect(screen.getByText('★20')).toBeInTheDocument()
+  })
+
   it('shows shop redemptions in history', () => {
     seed()
     localStorage.setItem(

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CB, CBBurst, CBCrewDot, CBDots, cbPanel } from '../../design-system'
 import { hashStr } from '../../lib/hash'
-import { contributionsByChild, goalProgress, pledgeOptions } from '../../lib/goals'
+import { contributionsByChild, goalProgress } from '../../lib/goals'
 import { PledgeControl } from './PledgeControl'
 import type { Child, FamilyGoal, Pledge } from '../../types'
 
@@ -10,9 +10,10 @@ export interface GoalPanelProps {
   pledges: Pledge[]
   crew: Child[]
   available: number
-  /** Parent mode unlocks redeem + delete. */
+  /** Parent mode unlocks edit + redeem + delete. */
   parentMode: boolean
   onPledge: (childId: string, stars: number) => void
+  onEdit: () => void
   onRedeem: () => void
   onDelete: () => void
 }
@@ -22,16 +23,20 @@ export interface GoalPanelProps {
  * pledge list — nothing about the goal's state is stored on the goal itself except
  * `redeemedAt`, and a redeemed goal never reaches this component.
  */
-export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge, onRedeem, onDelete }: GoalPanelProps) {
+export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge, onEdit, onRedeem, onDelete }: GoalPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const { pledged, remaining, pct, status } = goalProgress(goal, pledges)
   const contributions = contributionsByChild(pledges, goal.id)
+  const knownIds = new Set(crew.map((c) => c.id))
+  const orphanedContribution = Object.entries(contributions)
+    .filter(([childId]) => !knownIds.has(childId))
+    .reduce((sum, [, stars]) => sum + stars, 0)
   // Deterministic per-goal tilt — never random, so it can't jitter between renders.
   const rot = ((hashStr(goal.id) % 100) / 100 - 0.5) * 1.6
   const reached = status === 'REACHED'
 
   return (
-    <div className="cb-pop overflow-visible" style={{ ...cbPanel(), transform: `rotate(${rot}deg)` }}>
+    <div className="overflow-visible" style={{ ...cbPanel(), transform: `rotate(${rot}deg)` }}>
       <div className="absolute inset-0 overflow-hidden">
         <CBDots color={reached ? CB.green : CB.purple} size={12} opacity={0.16} />
       </div>
@@ -67,16 +72,28 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
 
         {Object.keys(contributions).length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* Only heroes who pledged, in crew order — a hero removed from the family
-                simply drops out of the row; their pledge stays in the ledger. */}
             {crew
               .filter((child) => contributions[child.id])
               .map((child) => (
                 <div key={child.id} className="flex items-center gap-1">
-                  <CBCrewDot child={{ name: child.name, avatar: child.avatar }} size={30} ring={child.color} />
+                  <CBCrewDot child={child} size={30} ring={child.color} />
                   <span className="font-display text-sm text-cb-ink">★{contributions[child.id]}</span>
                 </div>
               ))}
+            {/* A hero removed from the family keeps their pledge in the ledger (it is
+                append-only history), so their stars still count toward the goal. Without
+                this the dots would silently sum to less than the displayed total. */}
+            {orphanedContribution > 0 && (
+              <div className="flex items-center gap-1" title="A hero who has since left the crew">
+                <div
+                  className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-[3px] border-cb-ink bg-cb-paper font-display text-sm text-cb-mute"
+                  style={{ boxShadow: `2px 2px 0 0 ${CB.ink}` }}
+                >
+                  ?
+                </div>
+                <span className="font-display text-sm text-cb-mute">★{orphanedContribution}</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -95,7 +112,7 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
             )}
           </div>
         ) : (
-          <PledgeControl options={pledgeOptions(available, remaining)} crew={crew} onPledge={onPledge} />
+          <PledgeControl available={available} remaining={remaining} crew={crew} onPledge={onPledge} />
         )}
 
         {parentMode &&
@@ -121,13 +138,18 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(true)}
-              className="self-start font-body text-xs font-bold text-cb-mute underline"
-            >
-              Delete goal
-            </button>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={onEdit} className="font-body text-xs font-bold text-cb-mute underline">
+                Edit goal
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                className="font-body text-xs font-bold text-cb-mute underline"
+              >
+                Delete goal
+              </button>
+            </div>
           ))}
       </div>
     </div>

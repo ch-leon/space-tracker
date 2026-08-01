@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -29,10 +29,11 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
-    // Only this checkout's own tests. `.worktrees/` holds git worktrees for in-flight
-    // implementation branches (git-ignored, see .gitignore); each has its own node_modules,
-    // so collecting them loads a second React and every hook call throws. Without this,
-    // `npm test` reports ~140 phantom failures and stops being a usable gate.
-    exclude: ['**/node_modules/**', '**/dist/**', '**/.worktrees/**'],
+    // Only this checkout's own tests. Git worktrees for in-flight branches live in BOTH
+    // `.worktrees/` and `.claude/worktrees/` (git-ignored). Each has its own node_modules,
+    // so collecting them either loads a second React — every hook call then throws — or
+    // silently inflates the pass count with a stale copy of the suite. Both are fatal to
+    // `npm test` as the gate .agent-loop/checks.yml treats it as.
+    exclude: [...configDefaults.exclude, '**/.worktrees/**', '**/worktrees/**'],
   },
 })

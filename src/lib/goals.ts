@@ -41,8 +41,10 @@ export function contributionsByChild(pledges: Pledge[], goalId: string): Record<
 }
 
 /**
- * The amount a pledge tap actually commits. The single place overdraw and over-funding are
- * prevented — the UI must never compute this itself.
+ * The amount a pledge tap actually commits — the single implementation of the overdraw and
+ * over-funding rules. Callers must apply it at COMMIT time against the live balance, not
+ * only when rendering the options: goals share one bank, so a value clamped at render can
+ * be stale by the time a hero face is tapped.
  */
 export function clampPledge(step: number, available: number, remaining: number): number {
   return Math.max(0, Math.min(step, available, remaining))

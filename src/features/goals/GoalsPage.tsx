@@ -78,8 +78,14 @@ export function GoalsPage() {
               available={stars.available}
               parentMode={parentMode}
               onPledge={(childId, amount) => {
-                CBSound.play('coin')
+                // A pledge that completes the goal gets the bigger celebration, per spec.
+                const reaches = pledgedFor(pledges, goal.id) + amount >= goal.cost
+                CBSound.play(reaches ? 'tada' : 'coin')
                 addPledge(goal.id, childId, amount)
+              }}
+              onEdit={() => {
+                setEditTarget(goal)
+                setEditorOpen(true)
               }}
               onRedeem={() => redeemGoal(goal.id)}
               onDelete={() => deleteGoal(goal.id)}

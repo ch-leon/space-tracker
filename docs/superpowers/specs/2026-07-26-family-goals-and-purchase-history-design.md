@@ -241,12 +241,23 @@ initialisation — before `useStars` stops reading the legacy counter.
    `sum(st_purchases.cost)` — historical creature care, which was never given a row of its
    own. Dropping the difference would hand those stars back. So if an excess exists, write a
    single reconciliation row:
-   `{ id: newId('spend'), kind: 'PURCHASE', refId: 'legacy', cost: excess, date: todayIso() }`.
+   `{ id: 'spend_legacy', kind: 'PURCHASE', refId: 'legacy', cost: excess, date: todayIso() }`.
 
-Guarded by a `st_ledger_migrated` flag so it cannot run twice — the comparison alone would
-be self-cancelling, but the flag makes idempotency explicit rather than emergent. The bank
+**The reader must stay pure — no flag, no `newId()`.** An earlier draft of this spec called
+for an `st_ledger_migrated` flag written from the initializer "to make idempotency explicit."
+That was actively wrong: React StrictMode double-invokes `useState` initializers, so the
+second invocation observed the flag the first had just written, returned `[]`, and discarded
+the migration — silently refunding every star the family had ever spent. The reconciliation
+id is fixed rather than random for the same reason: both invocations must agree.
+
+Idempotency needs no flag. `usePersistentState` only calls the initializer when the key is
+absent and persists the result immediately, so a migrated install never re-enters. The bank
 total is preserved exactly. `PurchaseHistory` renders the unknown `refId` `'legacy'` as a
 neutral "Earlier spending" row rather than failing to find it in `CB_REWARDS`.
+
+**Testing note:** anything doing first-load work in a `useState` initializer must be tested
+inside `<StrictMode>`. `renderHook` does not wrap in it, so a plain test passes while the
+real app is broken — which is exactly what happened here.
 
 ## UI — `src/features/goals/`
 
@@ -318,8 +329,13 @@ source for it.
   of `clampPledge` (remaining is 0), so it needs no separate branch.
 - **Goals share one bank.** `available` is family-wide, so pledging to one goal reduces what
   is available for every other. This is the intended tension, not a bug — but it means
-  `clampPledge` must read live `available` at commit time, never a value captured when the
-  pledge was armed.
+  `clampPledge` must read live `available` **at commit time**, never a value captured when the
+  pledge was armed. Each panel owns its own armed state, so arming `+★25` on two goals with
+  only ★30 banked and then committing both otherwise pledges ★50: `availableStars` floors at
+  0, so the overdraft is silently absorbed and the missing stars are conjured into goal
+  progress. Rendering the clamped options is not sufficient — the hero-tap handler must
+  re-clamp. If the bank empties entirely while armed, the prompt is withdrawn rather than
+  left offering a pledge that cannot be honoured.
 - **Deleting a non-redeemed goal** (parent mode) refunds every pledge to the bank and warns
   first. It is the destructive path and is gated accordingly.
 - **Redeemed goals cannot be deleted.** History is immutable; refunding stars for a reward

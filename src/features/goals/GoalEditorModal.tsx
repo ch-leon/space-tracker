@@ -115,7 +115,11 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
               </div>
             </fieldset>
 
-            {error && <p className="mt-3 font-body text-sm font-bold text-cb-red">{error}</p>}
+            {error && (
+              <p role="alert" className="mt-3 font-body text-sm font-bold text-cb-red">
+                {error}
+              </p>
+            )}
 
             <div className="mt-5 flex gap-3">
               <button

@@ -20,6 +20,14 @@ export interface PurchaseHistoryProps {
 export function PurchaseHistory({ purchases }: PurchaseHistoryProps) {
   // Copy before reversing — `reverse` is in-place and this is the ledger's own array.
   const newestFirst = [...purchases].reverse()
+  // Group consecutive rows under one date heading, so a day's spending reads as a block
+  // instead of repeating the same date down the column.
+  const byDate = newestFirst.reduce<{ date: string; rows: StarSpend[] }[]>((groups, spend) => {
+    const last = groups[groups.length - 1]
+    if (last?.date === spend.date) last.rows.push(spend)
+    else groups.push({ date: spend.date, rows: [spend] })
+    return groups
+  }, [])
 
   return (
     <section className="mt-9">
@@ -39,22 +47,25 @@ export function PurchaseHistory({ purchases }: PurchaseHistoryProps) {
         </div>
       ) : (
         <div style={cbPanel({ background: CB.paperHi })}>
-          <ul>
-            {newestFirst.map((spend) => {
-              const { icon, title } = labelFor(spend.refId)
-              return (
-                <li
-                  key={spend.id}
-                  className="flex items-center gap-3 border-b-[3px] border-cb-ink px-4 py-3 last:border-b-0"
-                >
-                  <span className="text-2xl">{icon}</span>
-                  <span className="flex-1 font-display text-lg uppercase leading-none text-cb-ink">{title}</span>
-                  <span className="font-body text-xs font-bold text-cb-mute">{spend.date}</span>
-                  <span className="font-display text-lg text-cb-red">★{spend.cost}</span>
-                </li>
-              )
-            })}
-          </ul>
+          {byDate.map((group) => (
+            <div key={group.date}>
+              <div className="border-b-[3px] border-cb-ink bg-cb-paper px-4 py-1.5 font-display text-sm tracking-wide text-cb-mute">
+                {group.date}
+              </div>
+              <ul>
+                {group.rows.map((spend) => {
+                  const { icon, title } = labelFor(spend.refId)
+                  return (
+                    <li key={spend.id} className="flex items-center gap-3 border-b-[3px] border-cb-ink px-4 py-3">
+                      <span className="text-2xl">{icon}</span>
+                      <span className="flex-1 font-display text-lg uppercase leading-none text-cb-ink">{title}</span>
+                      <span className="font-display text-lg text-cb-red">★{spend.cost}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ))}
           <div className="border-t-[3.5px] border-cb-ink px-4 py-3 text-right font-display text-lg tracking-wide text-cb-ink">
             ★{sumSpends(purchases)} SPENT ON REWARDS
           </div>

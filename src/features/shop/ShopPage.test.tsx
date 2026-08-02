@@ -1,10 +1,7 @@
-import type { ReactNode } from 'react'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ShopPage } from './ShopPage'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
 
 function seed(totalStarsEarned: number) {
   localStorage.setItem('st_children', JSON.stringify([]))
@@ -14,7 +11,6 @@ function seed(totalStarsEarned: number) {
     'st_star_stats',
     JSON.stringify({
       totalStarsEarned,
-      totalStarsSpent: 0,
       completionHistory: {},
       streakAwardedDates: {},
       currentStreak: 0,
@@ -25,18 +21,17 @@ function seed(totalStarsEarned: number) {
 }
 
 function renderPage() {
-  const Providers = ({ children }: { children: ReactNode }) => (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>{children}</AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
-  )
   return render(
-    <Providers>
+    <AppProviders>
       <ShopPage />
-    </Providers>,
+    </AppProviders>,
   )
+}
+
+/** The persisted spend ledger — PURCHASE rows only, which is all this page writes. */
+function purchaseRows(): { refId: string; cost: number }[] {
+  const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]')
+  return spends.filter((s: { kind: string }) => s.kind === 'PURCHASE')
 }
 
 function cardFor(title: string) {
@@ -75,10 +70,10 @@ describe('ShopPage', () => {
     const button = () => within(cardFor('15 min screen time')).getByRole('button')
     act(() => fireEvent.click(button()))
     expect(button()).toHaveTextContent('SURE? ★25')
-    expect(JSON.parse(localStorage.getItem('st_purchases') ?? '[]')).toEqual([]) // not spent yet
+    expect(purchaseRows()).toEqual([]) // not spent yet
     act(() => vi.advanceTimersByTime(3000))
     expect(button()).toHaveTextContent('REDEEM!') // disarmed, still nothing spent
-    expect(JSON.parse(localStorage.getItem('st_purchases') ?? '[]')).toEqual([])
+    expect(purchaseRows()).toEqual([])
   })
 
   it('buying decrements the star bank and records a purchase', () => {
@@ -86,9 +81,9 @@ describe('ShopPage', () => {
     renderPage()
     buy('15 min screen time')
     expect(screen.getByText('0')).toBeInTheDocument() // star bank now empty
-    const purchases = JSON.parse(localStorage.getItem('st_purchases')!)
+    const purchases = purchaseRows()
     expect(purchases).toHaveLength(1)
-    expect(purchases[0].rewardId).toBe('screen15')
+    expect(purchases[0].refId).toBe('screen15')
     expect(purchases[0].cost).toBe(25)
   })
 
@@ -97,7 +92,7 @@ describe('ShopPage', () => {
     renderPage()
     buy('Choose dessert') // costs 30, only have 10
     expect(screen.getByText('10')).toBeInTheDocument() // unchanged
-    expect(JSON.parse(localStorage.getItem('st_purchases')!)).toEqual([])
+    expect(purchaseRows()).toEqual([])
   })
 
   it('one-time unlocks stay unlocked and cannot be bought twice', () => {
@@ -107,8 +102,7 @@ describe('ShopPage', () => {
     expect(within(cardFor('Hero cape')).getByText(/unlocked/i)).toBeInTheDocument()
     expect(within(cardFor('Hero cape')).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText('120')).toBeInTheDocument() // charged once (200 - 80)
-    const purchases = JSON.parse(localStorage.getItem('st_purchases')!)
-    expect(purchases.filter((p: { rewardId: string }) => p.rewardId === 'cape')).toHaveLength(1)
+    expect(purchaseRows().filter((p) => p.refId === 'cape')).toHaveLength(1)
   })
 
   it('repeatable rewards can be bought again and show a redeemed count', () => {

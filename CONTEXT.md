@@ -13,7 +13,17 @@ Shared domain language for the project. Keep terms here as they firm up.
 - **Completion** — a `(activity, child, date)` record: this child did this activity on this
   date. Replaces the old dateless `completedBy[]`.
 - **Daily jar** — the day's earned-star total: task stars + Focus/Days bonus stars.
-- **Star bank / available stars** — spendable balance = lifetime earned − lifetime spent.
+- **Star bank / available stars** — spendable balance = lifetime earned − lifetime spent,
+  where spent is derived by summing the star-spend list (never a stored counter).
+- **Star spend** — one append-only record of stars leaving the bank. Three kinds:
+  `PURCHASE` (Star Shop), `PLEDGE` (into a family goal), `CARE` (creature feed/clean/train).
+  One list, so a new spend kind can't be left out of the total.
+- **Family goal** — a big shared prize the family saves toward. Several can run at once.
+  Status derives from `redeemedAt` plus the pledge total: ACTIVE → REACHED → REDEEMED.
+- **Pledge** — a hero moving stars from the shared bank into a family goal. Attributed to
+  that child, so each goal shows who contributed what.
+- **Goals** — the always-on nav surface holding family goals, the trophy shelf of redeemed
+  goals, and the purchase history.
 - **Bonus star event** — a Focus mission or Days-game award; unified in one table.
 - **Lucky day** — 20% chance per calendar day; goal ×0.75, star gains ×1.5. Persisted per date.
 - **Streak** — consecutive calendar days completed to 100%; triggers bonus stars at 3/7/14/30.

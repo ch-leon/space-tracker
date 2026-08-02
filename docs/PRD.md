@@ -28,6 +28,9 @@ publicly distributed yet. Architecture keeps the door open to internal beta / pu
   count goes up immediately.
 - As a **kid**, I run a Focus mission or play the Days game to earn bonus stars.
 - As a **kid**, I spend my stars in the Star Shop on treats, unlocks, and big rewards.
+- As a **family**, we pool stars into shared goals — several at once — and see who
+  contributed what; a parent confirms the real-world reward once we've saved enough.
+- As a **family**, we can see everything we've redeemed from the Star Shop and what it cost.
 - As a **family**, our state syncs across our devices in real time.
 
 ## Implementation decisions (see spec for detail)

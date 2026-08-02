@@ -1,0 +1,8 @@
+{"event":"run_start","run_id":"2026-08-01-family-goals-purchase-history","branch":"leon/bak-family-goals-purchase-history","target":"main","merge_base":"bb7615b"}
+{"event":"checks","result":"pass","typecheck":"pass","lint":"pass","test":"40 files / 358 tests","build":"pass"}
+{"event":"review","kind":"fresh_context_standards","verdict":"block_then_resolved","blockers":1,"note":"unreachable goal-edit path; resolved by adding a parent-mode Edit control"}
+{"event":"review","kind":"fresh_context_spec","verdict":"block_then_resolved","blockers":1,"note":"armed pledge committed a stale amount; overdraw reproduced (50 pledged vs 30 banked); resolved by commit-time re-clamp"}
+{"event":"risk_classification","highest":"high","basis":"risk.yml high class covers money/data/migrations/irreversible effects; path matching alone scores medium","deep_review_required":true}
+{"event":"deep_review","reviewers":3,"verdicts":["clear","block","clear"],"result":"failed_then_resolved","blockers":1,"note":"one-tap unrecoverable redeem; resolved at 35ac378 with a two-step confirm"}
+{"event":"outward_action","action":"git push + gh pr create","pr":17,"authorised_by":"Leon","explicit":true}
+{"event":"merge","status":"held","reason":"awaiting Leon's go-ahead; panel now clear"}

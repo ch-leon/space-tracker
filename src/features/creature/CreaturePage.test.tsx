@@ -1,8 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
 import { CreaturePage } from './CreaturePage'
 import { CARE_COSTS } from '../../lib/creature'
 import type { Child } from '../../types'
@@ -17,12 +15,19 @@ function seedChild(): Child {
   return child
 }
 
+/** CARE rows in the one spend ledger, reduced to what these tests assert on. */
+function careSpends(): { refId: string; cost: number }[] {
+  const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]')
+  return spends
+    .filter((s: { kind: string }) => s.kind === 'CARE')
+    .map((s: { refId: string; cost: number }) => ({ refId: s.refId, cost: s.cost }))
+}
+
 function seedStars(earned: number) {
   localStorage.setItem(
     'st_star_stats',
     JSON.stringify({
       totalStarsEarned: earned,
-      totalStarsSpent: 0,
       completionHistory: [],
       streakAwardedDates: [],
       currentStreak: 0,
@@ -57,13 +62,9 @@ function seedCreature() {
 
 function renderPage() {
   return render(
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>
-          <CreaturePage />
-        </AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>,
+    <AppProviders>
+      <CreaturePage />
+    </AppProviders>,
   )
 }
 
@@ -104,8 +105,8 @@ describe('CreaturePage', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /FEED/i }))
     expect(JSON.parse(localStorage.getItem('st_creature_care')!)).toHaveLength(1)
-    const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
-    expect(stats.totalStarsSpent).toBe(CARE_COSTS.feed)
+    // Care is a CARE-kind row in the one spend ledger — not a separate counter.
+    expect(careSpends()).toEqual([{ refId: 'feed', cost: CARE_COSTS.feed }])
   })
 
   it('a care tap is refused and spends nothing when the balance cannot cover the cost', () => {
@@ -121,8 +122,7 @@ describe('CreaturePage', () => {
     expect(feed).toHaveTextContent('NEED ★1')
     fireEvent.click(feed)
     expect(localStorage.getItem('st_creature_care') ?? '[]').toBe('[]')
-    const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
-    expect(stats.totalStarsSpent).toBe(0)
+    expect(careSpends()).toEqual([])
   })
 
   it('shows a charged adventure meter when a block is fully complete', () => {

@@ -1,20 +1,18 @@
 import { useState } from 'react'
 import { useStars } from '../../hooks/useStars'
-import { usePersistentState } from '../../lib/storage'
-import { todayIso } from '../../lib/date'
-import { newId } from '../../lib/id'
+import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { hashStr } from '../../lib/hash'
 import { CBSound } from '../../lib/audio'
 import { CB, CBBurst, CBCaption, CBDots, cbPanel } from '../../design-system'
 import { CATEGORY_LABEL, CATEGORY_ORDER, CB_REWARDS } from './rewards'
-import type { Purchase, Reward } from '../../types'
+import type { Reward } from '../../types'
 
 const CARD_COLORS = [CB.yellow, CB.pink, CB.green, CB.blue]
 const CATEGORY_COLOR: Record<Reward['category'], string> = { TREAT: CB.yellow, UNLOCK: CB.green, BIG: CB.pink }
 
 export function ShopPage() {
   const stars = useStars()
-  const [purchases, setPurchases] = usePersistentState<Purchase[]>('st_purchases', [])
+  const { purchases, addPurchase } = useStarLedger()
   const [justBought, setJustBought] = useState<string | null>(null)
   const [denied, setDenied] = useState<string | null>(null)
   // Two-tap redeem: first tap arms ("SURE? ★N"), second tap spends. Stars are shared
@@ -22,22 +20,22 @@ export function ShopPage() {
   const [confirming, setConfirming] = useState<string | null>(null)
 
   function buy(reward: Reward) {
-    const alreadyOwned = reward.oneTime && purchases.some((p) => p.rewardId === reward.id)
+    const alreadyOwned = reward.oneTime && purchases.some((p) => p.refId === reward.id)
     if (alreadyOwned) return
-    if (reward.cost <= stars.available && confirming !== reward.id) {
+    if (stars.canAfford(reward.cost) && confirming !== reward.id) {
       CBSound.play('pop')
       setConfirming(reward.id)
       setTimeout(() => setConfirming((c) => (c === reward.id ? null : c)), 3000)
       return
     }
     setConfirming(null)
-    if (!stars.spendStars(reward.cost)) {
+    if (!stars.canAfford(reward.cost)) {
       CBSound.play('nope')
       setDenied(reward.id)
       return
     }
     CBSound.play('coin')
-    setPurchases((prev) => [...prev, { id: newId('purchase'), rewardId: reward.id, cost: reward.cost, date: todayIso() }])
+    addPurchase(reward.id, reward.cost)
     setJustBought(reward.id)
     setTimeout(() => setJustBought((b) => (b === reward.id ? null : b)), 900)
   }
@@ -81,7 +79,7 @@ export function ShopPage() {
             </div>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {rewards.map((reward, i) => {
-                const boughtCount = purchases.filter((p) => p.rewardId === reward.id).length
+                const boughtCount = purchases.filter((p) => p.refId === reward.id).length
                 const owned = Boolean(reward.oneTime) && boughtCount > 0
                 const afford = reward.cost <= stars.available
                 const color = CARD_COLORS[(ci + i) % CARD_COLORS.length]

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
+import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { useStars } from '../../hooks/useStars'
 import { useCreature } from '../../hooks/useCreature'
 import { CARE_COSTS, LOW_STAT_THRESHOLD, STAT_FOR_ACTION, STAT_MAX, moodFor, type CreatureMood } from '../../lib/creature'
@@ -55,6 +56,7 @@ function StatBar({ label, value, color }: StatBarProps) {
 
 export function CreaturePage() {
   const { children: crew, activities, completions } = useFamily()
+  const { addCareSpend } = useStarLedger()
   const stars = useStars()
   const { creatureFor, adopt, logCare, statsFor, depart, activeTripFor, pendingPostcardFor, markPostcardSeen, adventures, nowIso } = useCreature()
 
@@ -100,11 +102,12 @@ export function CreaturePage() {
 
   const care = (action: CareAction) => {
     const cost = CARE_COSTS[action]
-    if (!stars.spendStars(cost)) {
+    if (!stars.canAfford(cost)) {
       CBSound.play('nope')
       setDenied(action)
       return
     }
+    addCareSpend(action, cost)
     CBSound.play(ACTION_SOUND[action])
     logCare(creature.id, action)
     // Predict post-action stats here: statsFor inside the timeout would be a stale

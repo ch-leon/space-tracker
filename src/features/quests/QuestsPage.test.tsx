@@ -1,11 +1,9 @@
-import type { ReactNode } from 'react'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { QuestsPage } from './QuestsPage'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider, useAppSettings } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { dateForDayInWeek, dowOf } from '../../lib/date'
 import { starGoalForDay } from '../../lib/stars'
 import type { Activity, Child } from '../../types'
@@ -26,17 +24,10 @@ function Harness() {
 }
 
 function renderPage() {
-  const Providers = ({ children }: { children: ReactNode }) => (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>{children}</AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
-  )
   return render(
-    <Providers>
+    <AppProviders>
       <Harness />
-    </Providers>,
+    </AppProviders>,
   )
 }
 

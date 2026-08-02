@@ -54,12 +54,42 @@ export interface BonusStarEvent {
   meta?: string
 }
 
-export interface Purchase {
+/** A big shared prize the family saves toward together. Progress is the sum of its pledges. */
+export interface FamilyGoal {
   id: string
-  rewardId: string
+  title: string
+  description?: string
+  icon: string
   cost: number
-  date: string
+  /** ISO timestamp. */
+  createdAt: string
+  /** Stamped when a parent taps WE DID IT — also the archive marker. */
+  redeemedAt?: string
 }
+
+/** Derived from `redeemedAt` + the pledge total. Never stored. */
+export type GoalStatus = 'ACTIVE' | 'REACHED' | 'REDEEMED'
+
+export type SpendKind = 'PURCHASE' | 'PLEDGE' | 'CARE'
+
+/**
+ * Append-only. Every way a star leaves the bank, in ONE list — so `totalSpent` is the sum
+ * of a single collection and a future spend kind cannot be silently left out of it.
+ */
+export interface StarSpend {
+  id: string
+  kind: SpendKind
+  /** PURCHASE -> rewardId · PLEDGE -> goalId · CARE -> CareAction. */
+  refId: string
+  cost: number
+  /** YYYY-MM-DD. */
+  date: string
+  /** PLEDGE only — which hero contributed. */
+  childId?: string
+}
+
+/** A PLEDGE-kind spend, with `childId` narrowed to always-present. */
+export type Pledge = StarSpend & { kind: 'PLEDGE'; childId: string }
 
 export type CareAction = 'feed' | 'clean' | 'train'
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { journeyState } from '../lib/journey'
-import { hashStr } from '../lib/hash'
+import { hashStr, mixHash } from '../lib/hash'
 import { CB } from './tokens'
 import { CBCrewDot, type CrewChild } from './CBCrewDot'
 
@@ -20,11 +20,14 @@ interface Star {
   sizePx: number
 }
 
-// Deterministic starfield — hashStr, never Math.random (no re-render jitter).
+// Deterministic starfield — hashStr+mixHash, never Math.random (no re-render jitter).
+// mixHash matters: raw hashStr values for sequential keys are sequential, which made
+// every star clump into one spot (and signed >> shifts pushed half of them off-panel).
+// Division-based field extraction stays in unsigned space.
 function makeStars(layer: string, count: number): Star[] {
   return Array.from({ length: count }, (_, i) => {
-    const h = hashStr(`${layer}-${i}`)
-    return { left: h % 100, top: (h >> 7) % 88, sizePx: 2 + ((h >> 3) % 3) }
+    const h = mixHash(hashStr(`${layer}-star-${i}`))
+    return { left: h % 100, top: 2 + (Math.floor(h / 100) % 84), sizePx: 2 + (Math.floor(h / 8400) % 3) }
   })
 }
 const FAR_STARS = makeStars('far', 14)
@@ -78,7 +81,7 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden" data-landed={landed || undefined}>
       <StarLayer stars={FAR_STARS} duration="70s" testId="journey-star" />
-      <StarLayer stars={NEAR_STARS} duration="38s" />
+      <StarLayer stars={NEAR_STARS} duration="38s" testId="journey-star" />
 
       {/* Flight path */}
       <div
@@ -104,8 +107,10 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
           {MILESTONE_EMOJI[i]}
         </span>
       ))}
+      {/* Inline transform only — a translate-y utility here would compound with it
+          (CSS `translate` and `transform` compose) and double the shift. */}
       <span
-        className="absolute right-1 -translate-y-1/2 text-xl sm:text-2xl"
+        className="absolute right-1 text-xl sm:text-2xl"
         style={{ top: flightCenter, transform: landed ? 'translateY(-50%) scale(1.25)' : 'translateY(-50%)', transition: 'transform 400ms var(--ease-cb-out)' }}
       >
         {landed ? '🌍✨' : '🌍'}
@@ -120,10 +125,17 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
           className="absolute inset-0"
           style={{ transform: `translateX(${x * 100}%)`, transition: 'transform 800ms cubic-bezier(0.34, 1.2, 0.4, 1)' }}
         >
+          {/* Centering uses the `transform` property, NOT Tailwind translate utilities:
+              those compile to the CSS `translate` property, which the cb-rocket-bob
+              keyframes (also `translate`) would override while animating — cancelling
+              the centering in normal mode and shifting the rocket ~half its size
+              relative to reduced-motion mode. Bob lives on a dedicated inner wrapper. */}
           <div
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ top: flightCenter, animation: 'cb-rocket-bob 2.4s ease-in-out infinite' }}
+            data-testid="journey-rocket-group"
+            className="absolute"
+            style={{ top: flightCenter, transform: 'translate(-50%, -50%)' }}
           >
+            <div style={{ animation: 'cb-rocket-bob 2.4s ease-in-out infinite' }}>
             {/* Exhaust puffs — re-keyed per flight so they animate exactly once. */}
             {flight > 0 && !landed && (
               <span key={flight} className="absolute right-full top-1/2 flex" aria-hidden>
@@ -158,6 +170,7 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
                 </span>
               ))}
             </span>
+            </div>
           </div>
         </div>
       </div>

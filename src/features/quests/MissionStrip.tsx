@@ -30,21 +30,33 @@ export function MissionStrip({ selectedDay, filteredChild, crew, stats }: Missio
       ? "TODAY'S MISSION!"
       : `${DAY_NAMES[selectedDay]}'S MISSION!`
 
-  // Whoosh on forward progress only (the completion pop itself is played elsewhere).
+  // Whoosh on forward progress only — and only within one board context. Switching
+  // day or crew filter changes pct without anything being completed; that must not
+  // sound (or puff — the scene remounts on the same key, resetting its flight ref).
+  const context = `${selectedDay}:${filteredChild?.id ?? 'all'}`
+  const prevContext = useRef(context)
   const prevPct = useRef(stats.pct)
   useEffect(() => {
-    if (stats.pct > prevPct.current) CBSound.play('whoosh')
+    const contextChanged = prevContext.current !== context
+    prevContext.current = context
+    if (!contextChanged && stats.pct > prevPct.current) CBSound.play('whoosh')
     prevPct.current = stats.pct
-  }, [stats.pct])
+  }, [stats.pct, context])
 
   return (
     <section
-      aria-label="Today's progress"
+      aria-label={caption}
       className="relative h-24 overflow-hidden"
       style={cbPanel({ background: CB.blue })}
     >
-      {/* Flight band rides at 58% so the rocket clears the caption chip at low pct. */}
-      <CBRocketJourney pct={stats.pct} passengers={filteredChild ? [filteredChild] : crew} flightCenter="58%" />
+      {/* Flight band rides at 58% so the rocket clears the caption chip at low pct.
+          Keyed by board context so day/filter switches remount (no phantom flight). */}
+      <CBRocketJourney
+        key={context}
+        pct={stats.pct}
+        passengers={filteredChild ? [filteredChild] : crew}
+        flightCenter="58%"
+      />
 
       <div className="pointer-events-none absolute left-2 top-2">
         <CBCaption rot={-1.5} style={{ fontSize: 13, padding: '3px 10px' }}>

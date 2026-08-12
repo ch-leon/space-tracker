@@ -51,8 +51,23 @@ describe('MissionStrip', () => {
     expect(CBSound.play).not.toHaveBeenCalled()
   })
 
-  it('is labelled as the progress region', () => {
-    render(<MissionStrip selectedDay={dowOf()} filteredChild={undefined} crew={crew} stats={stats} />)
-    expect(screen.getByLabelText("Today's progress")).toBeInTheDocument()
+  it('stays silent when pct jumps because the day or filter changed', () => {
+    const today = dowOf()
+    const other = today === 'Mon' ? 'Tue' : 'Mon'
+    const { rerender } = render(<MissionStrip selectedDay={today} filteredChild={undefined} crew={crew} stats={stats} />)
+    rerender(<MissionStrip selectedDay={other} filteredChild={undefined} crew={crew} stats={{ ...stats, pct: 90 }} />)
+    expect(CBSound.play).not.toHaveBeenCalled()
+    rerender(<MissionStrip selectedDay={other} filteredChild={crew[1]} crew={crew} stats={{ ...stats, pct: 95 }} />)
+    expect(CBSound.play).not.toHaveBeenCalled()
+    // Same context again, genuine progress: sounds.
+    rerender(<MissionStrip selectedDay={other} filteredChild={crew[1]} crew={crew} stats={{ ...stats, pct: 99 }} />)
+    expect(CBSound.play).toHaveBeenCalledWith('whoosh')
+  })
+
+  it('is labelled with its caption (region name follows day/filter)', () => {
+    const { rerender } = render(<MissionStrip selectedDay={dowOf()} filteredChild={undefined} crew={crew} stats={stats} />)
+    expect(screen.getByRole('region')).toHaveAccessibleName("TODAY'S MISSION!")
+    rerender(<MissionStrip selectedDay={dowOf()} filteredChild={crew[0]} crew={crew} stats={stats} />)
+    expect(screen.getByRole('region')).toHaveAccessibleName("LEO'S JAR!")
   })
 })

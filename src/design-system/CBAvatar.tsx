@@ -15,6 +15,15 @@ export function avatarClip(childId: string, name: CBAvatarClipName): CBSpriteCli
   return { src: `/sprites/avatars/${childId}/${name}.png`, ...CLIPS[name] }
 }
 
+// Probe outcomes are remembered per sheet URL for the session: a board full of crew
+// dots must not re-request a missing sheet (404) on every mount.
+const probeCache = new Map<string, 'ok' | 'fail'>()
+
+/** Test hook: reset the module-level probe cache between tests. */
+export function __clearAvatarProbeCache(): void {
+  probeCache.clear()
+}
+
 export interface CBAvatarProps {
   childId: string
   /** Accessible name. */
@@ -30,25 +39,47 @@ export interface CBAvatarProps {
 
 export function CBAvatar({ childId, name, staticSrc, size = 40, celebrateSignal = 0 }: CBAvatarProps) {
   const idle = avatarClip(childId, 'idle')
-  const [sheetOk, setSheetOk] = useState(false)
+  const celebrate = avatarClip(childId, 'celebrate')
+  const [idleOk, setIdleOk] = useState(() => probeCache.get(idle.src) === 'ok')
+  const [celebrateOk, setCelebrateOk] = useState(() => probeCache.get(celebrate.src) === 'ok')
   const [clipName, setClipName] = useState<CBAvatarClipName>('idle')
   const lastSignal = useRef(celebrateSignal)
 
   useEffect(() => {
     if (celebrateSignal === lastSignal.current) return
     lastSignal.current = celebrateSignal
-    if (!sheetOk) return
+    // Only play celebrate when that sheet is confirmed present — otherwise CBSprite
+    // would flash the emoji fallback for the whole clip window.
+    if (!idleOk || !celebrateOk) return
     setClipName('celebrate')
     const clip = CLIPS.celebrate
     const id = setTimeout(() => setClipName('idle'), (clip.frameCount / clip.fps) * 1000)
     return () => clearTimeout(id)
-  }, [celebrateSignal, sheetOk])
+  }, [celebrateSignal, idleOk, celebrateOk])
+
+  const probe = (src: string, onOk: () => void) => (
+    <img
+      src={src}
+      alt=""
+      aria-hidden
+      style={{ display: 'none' }}
+      onLoad={() => {
+        probeCache.set(src, 'ok')
+        onOk()
+      }}
+      onError={() => {
+        probeCache.set(src, 'fail')
+      }}
+    />
+  )
 
   return (
     <div style={{ width: size, height: size, position: 'relative' }}>
-      {/* Probe the idle sheet off-screen; browsers cache it so CBSprite re-loads free. */}
-      <img src={idle.src} alt="" aria-hidden style={{ display: 'none' }} onLoad={() => setSheetOk(true)} />
-      {sheetOk ? (
+      {/* Probe sheets off-screen once per session; browsers cache them so CBSprite
+          re-loads free. The celebrate probe only runs once idle exists. */}
+      {probeCache.get(idle.src) === undefined && probe(idle.src, () => setIdleOk(true))}
+      {idleOk && probeCache.get(celebrate.src) === undefined && probe(celebrate.src, () => setCelebrateOk(true))}
+      {idleOk ? (
         <CBSprite clip={avatarClip(childId, clipName)} fallback="🧑‍🚀" alt={name} scale={size / idle.frameWidth} />
       ) : (
         <img

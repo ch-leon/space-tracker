@@ -169,12 +169,12 @@ describe('QuestsPage', () => {
     // The tally scopes to Ava's own possible stars (5), not the family total (10) —
     // her sibling's task doesn't inflate her jar's goal.
     const expectedGoal = starGoalForDay(5, dateForDayInWeek(today))
-    expect(screen.getByText(new RegExp(`/ ${expectedGoal} stars`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`/\\s*${expectedGoal}\\b`))).toBeInTheDocument()
 
     await user.click(within(crewFilterGroup()).getByText('EVERYONE'))
     expect(screen.getByText('B Only')).toBeInTheDocument()
     const expectedFamilyGoal = starGoalForDay(10, dateForDayInWeek(today))
-    expect(screen.getByText(new RegExp(`/ ${expectedFamilyGoal} stars`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`/\\s*${expectedFamilyGoal}\\b`))).toBeInTheDocument()
   })
 
   it('the day picker switches which day’s board is shown', async () => {

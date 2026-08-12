@@ -1,8 +1,11 @@
 import { CB } from './tokens'
+import { CBAvatar } from './CBAvatar'
 
 export interface CrewChild {
   name: string
   avatar: string
+  /** Child id — enables the animated sprite avatar. Optional so plain portraits still work. */
+  id?: string
 }
 
 export interface CBCrewDotProps {
@@ -11,10 +14,12 @@ export interface CBCrewDotProps {
   locked?: boolean
   size?: number
   ring?: string
+  /** Bump to play the child's celebrate clip once (passed through to CBAvatar). */
+  celebrateSignal?: number
 }
 
 /** Round inked crew portrait with a green tick when done. */
-export function CBCrewDot({ child, done = false, locked = false, size = 40, ring = CB.ink }: CBCrewDotProps) {
+export function CBCrewDot({ child, done = false, locked = false, size = 40, ring = CB.ink, celebrateSignal }: CBCrewDotProps) {
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }} title={child.name}>
       <div
@@ -29,10 +34,12 @@ export function CBCrewDot({ child, done = false, locked = false, size = 40, ring
           filter: locked ? 'grayscale(1) opacity(0.5)' : 'none',
         }}
       >
-        <img
-          src={child.avatar}
-          alt={child.name}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center' }}
+        <CBAvatar
+          childId={child.id ?? ''}
+          name={child.name}
+          staticSrc={child.avatar}
+          size={size - 6 /* inside the 3px ring */}
+          celebrateSignal={celebrateSignal}
         />
       </div>
       {done && (

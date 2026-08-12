@@ -40,13 +40,16 @@ export function MissionStrip({ selectedDay, filteredChild, crew, stats }: Missio
   return (
     <section
       aria-label="Today's progress"
-      className="relative h-20 overflow-hidden sm:h-24"
+      className="relative h-24 overflow-hidden"
       style={cbPanel({ background: CB.blue })}
     >
-      <CBRocketJourney pct={stats.pct} passengers={filteredChild ? [filteredChild] : crew} />
+      {/* Flight band rides at 58% so the rocket clears the caption chip at low pct. */}
+      <CBRocketJourney pct={stats.pct} passengers={filteredChild ? [filteredChild] : crew} flightCenter="58%" />
 
       <div className="pointer-events-none absolute left-2 top-2">
-        <CBCaption rot={-1.5}>{caption}</CBCaption>
+        <CBCaption rot={-1.5} style={{ fontSize: 13, padding: '3px 10px' }}>
+          {caption}
+        </CBCaption>
       </div>
 
       <div className="pointer-events-none absolute bottom-1.5 right-2 text-right">

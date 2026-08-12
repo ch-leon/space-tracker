@@ -9,6 +9,9 @@ export interface CBRocketJourneyProps {
   pct: number
   /** Crew riding the rocket (1 when a filter is active). */
   passengers: CrewChild[]
+  /** Vertical centre of the flight path as a CSS length (default '50%'). Callers with
+   * overlaid chrome (caption chips etc.) push the flight band below it. */
+  flightCenter?: string
 }
 
 interface Star {
@@ -60,7 +63,7 @@ function StarLayer({ stars, duration, testId }: { stars: Star[]; duration: strin
 /** Decorative rocket-journey scene for progress display. Numbers/labels are the
  * caller's job (this whole scene is aria-hidden). All motion is CSS, so the global
  * reduced-motion override freezes it. */
-export function CBRocketJourney({ pct, passengers }: CBRocketJourneyProps) {
+export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRocketJourneyProps) {
   const { x, landed, milestones } = journeyState(pct)
 
   // Exhaust puffs fire on forward motion: key them by a counter so each flight
@@ -79,8 +82,8 @@ export function CBRocketJourney({ pct, passengers }: CBRocketJourneyProps) {
 
       {/* Flight path */}
       <div
-        className="absolute left-3 right-3 top-1/2"
-        style={{ borderTop: `2px dashed ${CB.paperHi}66`, transform: 'translateY(-50%)' }}
+        className="absolute left-3 right-3"
+        style={{ top: flightCenter, borderTop: `2px dashed ${CB.paperHi}66`, transform: 'translateY(-50%)' }}
       />
 
       {/* Milestones + landing planet */}
@@ -89,8 +92,9 @@ export function CBRocketJourney({ pct, passengers }: CBRocketJourneyProps) {
           key={m.at}
           data-testid="journey-milestone"
           data-passed={m.passed}
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-base sm:text-lg"
+          className="absolute -translate-x-1/2 -translate-y-1/2 text-base sm:text-lg"
           style={{
+            top: flightCenter,
             left: `${m.at * 100}%`,
             opacity: m.passed ? 1 : 0.35,
             filter: m.passed ? 'none' : 'grayscale(1)',
@@ -101,8 +105,8 @@ export function CBRocketJourney({ pct, passengers }: CBRocketJourneyProps) {
         </span>
       ))}
       <span
-        className="absolute right-1 top-1/2 -translate-y-1/2 text-xl sm:text-2xl"
-        style={{ transform: landed ? 'translateY(-50%) scale(1.25)' : 'translateY(-50%)', transition: 'transform 400ms var(--ease-cb-out)' }}
+        className="absolute right-1 -translate-y-1/2 text-xl sm:text-2xl"
+        style={{ top: flightCenter, transform: landed ? 'translateY(-50%) scale(1.25)' : 'translateY(-50%)', transition: 'transform 400ms var(--ease-cb-out)' }}
       >
         {landed ? '🌍✨' : '🌍'}
       </span>
@@ -117,8 +121,8 @@ export function CBRocketJourney({ pct, passengers }: CBRocketJourneyProps) {
           style={{ transform: `translateX(${x * 100}%)`, transition: 'transform 800ms cubic-bezier(0.34, 1.2, 0.4, 1)' }}
         >
           <div
-            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-            style={{ animation: 'cb-rocket-bob 2.4s ease-in-out infinite' }}
+            className="absolute -translate-x-1/2 -translate-y-1/2"
+            style={{ top: flightCenter, animation: 'cb-rocket-bob 2.4s ease-in-out infinite' }}
           >
             {/* Exhaust puffs — re-keyed per flight so they animate exactly once. */}
             {flight > 0 && !landed && (

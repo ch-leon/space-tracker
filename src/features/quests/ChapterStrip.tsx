@@ -1,6 +1,5 @@
 import { CB, CBCaption, CB_BLOCKS, cbPanel } from '../../design-system'
 import type { Activity, Child, TimeBlock } from '../../types'
-import { getPanelShape } from './shapePlan'
 import { StoryPanel } from './StoryPanel'
 
 export interface ChapterStripProps {
@@ -11,8 +10,6 @@ export interface ChapterStripProps {
   counts: { done: number; total: number }
   isComplete: (activityId: string, childId: string) => boolean
   onToggle: (activityId: string, childId: string) => void
-  /** The one activity in this block that gets the big "hero" panel treatment, if any. */
-  heroActivityId?: string
   /** Parent-mode only — omit to hide every panel's edit affordance. */
   onEditActivity?: (activity: Activity) => void
 }
@@ -31,7 +28,6 @@ export function ChapterStrip({
   counts,
   isComplete,
   onToggle,
-  heroActivityId,
   onEditActivity,
 }: ChapterStripProps) {
   return (
@@ -51,13 +47,11 @@ export function ChapterStrip({
           Nothing here yet.
         </div>
       ) : (
-        <div className="grid auto-rows-fr grid-cols-12 gap-3">
-          {activities.map((a, i) => (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {activities.map((a) => (
             <StoryPanel
               key={a.id}
               activity={a}
-              index={i}
-              shape={getPanelShape(a, a.id === heroActivityId)}
               crew={crew}
               isComplete={(childId) => isComplete(a.id, childId)}
               onToggle={(childId) => onToggle(a.id, childId)}

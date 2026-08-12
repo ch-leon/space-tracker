@@ -66,7 +66,7 @@ describe('QuestsPage', () => {
 
     expect(screen.getByText('Brush Teeth')).toBeInTheDocument()
     const panelCrew = screen.getByRole('group', { name: /who did brush teeth/i })
-    const toggle = within(panelCrew).getByRole('button', { name: 'Ava' })
+    const toggle = within(panelCrew).getByRole('button', { name: /^ava /i })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
 
     await user.click(toggle)
@@ -92,12 +92,12 @@ describe('QuestsPage', () => {
 
     expect(screen.queryByText('IN PROGRESS')).not.toBeInTheDocument()
     const panelCrew = screen.getByRole('group', { name: /who did shared task/i })
-    await user.click(within(panelCrew).getByRole('button', { name: 'Ava' }))
+    await user.click(within(panelCrew).getByRole('button', { name: /^ava /i }))
 
     expect(screen.getByText('IN PROGRESS')).toBeInTheDocument()
     expect(screen.queryByText('DONE!')).not.toBeInTheDocument()
 
-    await user.click(within(panelCrew).getByRole('button', { name: 'Ben' }))
+    await user.click(within(panelCrew).getByRole('button', { name: /^ben /i }))
     expect(screen.queryByText('IN PROGRESS')).not.toBeInTheDocument()
     expect(screen.getByText('DONE!')).toBeInTheDocument()
   })
@@ -138,7 +138,7 @@ describe('QuestsPage', () => {
     renderPage()
 
     const panelCrew = screen.getByRole('group', { name: /who did only task/i })
-    await user.click(within(panelCrew).getByRole('button', { name: 'Ava' }))
+    await user.click(within(panelCrew).getByRole('button', { name: /^ava /i }))
 
     const dialog = screen.getByRole('dialog', { name: /full star day/i })
     expect(dialog).toBeInTheDocument()
@@ -169,12 +169,12 @@ describe('QuestsPage', () => {
     // The tally scopes to Ava's own possible stars (5), not the family total (10) —
     // her sibling's task doesn't inflate her jar's goal.
     const expectedGoal = starGoalForDay(5, dateForDayInWeek(today))
-    expect(screen.getByText(new RegExp(`/ ${expectedGoal} stars`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`/\\s*${expectedGoal}\\b`))).toBeInTheDocument()
 
     await user.click(within(crewFilterGroup()).getByText('EVERYONE'))
     expect(screen.getByText('B Only')).toBeInTheDocument()
     const expectedFamilyGoal = starGoalForDay(10, dateForDayInWeek(today))
-    expect(screen.getByText(new RegExp(`/ ${expectedFamilyGoal} stars`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`/\\s*${expectedFamilyGoal}\\b`))).toBeInTheDocument()
   })
 
   it('the day picker switches which day’s board is shown', async () => {
@@ -207,7 +207,7 @@ describe('QuestsPage', () => {
 
     expect(screen.getByText('0/2 CLEARED')).toBeInTheDocument()
     const panelCrew = screen.getByRole('group', { name: /who did t1/i })
-    await user.click(within(panelCrew).getByRole('button', { name: 'Ava' }))
+    await user.click(within(panelCrew).getByRole('button', { name: /^ava /i }))
     expect(screen.getByText('1/2 CLEARED')).toBeInTheDocument()
   })
 

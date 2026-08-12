@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CB, CBCaption, CBDots, CBSprite, cbPanel } from '../../design-system'
+import { CB, CBAvatar, CBCaption, CBDots, CBSprite, cbPanel } from '../../design-system'
+import { useFamily } from '../../contexts/FamilyContext'
 import { CLIP_NAMES, STARTER_SPECIES } from '../creature/species'
 
 const SCALES = [2, 4, 6] as const
@@ -82,6 +83,7 @@ function SpeciesSection({ speciesIndex, scale }: { speciesIndex: number; scale: 
 export function SpriteGalleryPage() {
   const [scale, setScale] = useState<number>(4)
   const reduced = useReducedMotionFlag()
+  const { children: crew } = useFamily()
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -122,6 +124,23 @@ export function SpriteGalleryPage() {
         Workflow: save a sheet to <code>public/sprites/&lt;species&gt;/&lt;clip&gt;.png</code> (horizontal strip), refresh this
         page. Frame size / count / fps live in <code>src/features/creature/species.ts</code>.
       </p>
+
+      <section className="mt-8">
+        <CBCaption rot={-1}>AVATARS</CBCaption>
+        <p className="mt-1 font-body text-xs text-cb-mute">
+          Drop sheets at public/sprites/avatars/&lt;childId&gt;/idle.png (32×32 ×4 @4fps) and
+          celebrate.png (32×32 ×6 @8fps), then refresh.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-6">
+          {crew.map((c) => (
+            <div key={c.id} data-testid="gallery-avatar" className="text-center">
+              <CBAvatar childId={c.id} name={c.name} staticSrc={c.avatar} size={96} />
+              <p className="mt-1 font-display text-sm">{c.name}</p>
+              <p className="font-body text-[10px] text-cb-mute">sprites/avatars/{c.id}/</p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from 'react'
+import { journeyState } from '../lib/journey'
+import { hashStr } from '../lib/hash'
+import { CB } from './tokens'
+import { CBCrewDot, type CrewChild } from './CBCrewDot'
+
+export interface CBRocketJourneyProps {
+  /** Progress percent, 0..100 (clamped inside). */
+  pct: number
+  /** Crew riding the rocket (1 when a filter is active). */
+  passengers: CrewChild[]
+}
+
+interface Star {
+  left: number // % of layer width
+  top: number // % of scene height
+  sizePx: number
+}
+
+// Deterministic starfield — hashStr, never Math.random (no re-render jitter).
+function makeStars(layer: string, count: number): Star[] {
+  return Array.from({ length: count }, (_, i) => {
+    const h = hashStr(`${layer}-${i}`)
+    return { left: h % 100, top: (h >> 7) % 88, sizePx: 2 + ((h >> 3) % 3) }
+  })
+}
+const FAR_STARS = makeStars('far', 14)
+const NEAR_STARS = makeStars('near', 8)
+
+const MILESTONE_EMOJI = ['🌙', '🪐', '⭐'] as const
+
+function StarLayer({ stars, duration, testId }: { stars: Star[]; duration: string; testId?: string }) {
+  // The layer is 200% wide and loops -50% for a seamless drift; stars are drawn twice.
+  return (
+    <div
+      className="pointer-events-none absolute inset-y-0 left-0"
+      style={{ width: '200%', animation: `cb-star-drift ${duration} linear infinite` }}
+    >
+      {[0, 1].map((half) =>
+        stars.map((s, i) => (
+          <span
+            key={`${half}-${i}`}
+            data-testid={half === 0 ? testId : undefined}
+            className="absolute rounded-full"
+            style={{
+              left: `${half * 50 + s.left / 2}%`,
+              top: `${s.top}%`,
+              width: s.sizePx,
+              height: s.sizePx,
+              background: CB.paperHi,
+              opacity: 0.8,
+            }}
+          />
+        )),
+      )}
+    </div>
+  )
+}
+
+/** Decorative rocket-journey scene for progress display. Numbers/labels are the
+ * caller's job (this whole scene is aria-hidden). All motion is CSS, so the global
+ * reduced-motion override freezes it. */
+export function CBRocketJourney({ pct, passengers }: CBRocketJourneyProps) {
+  const { x, landed, milestones } = journeyState(pct)
+
+  // Exhaust puffs fire on forward motion: key them by a counter so each flight
+  // renders a fresh burst that animates once (forwards fill) and stays invisible.
+  const prevX = useRef(x)
+  const [flight, setFlight] = useState(0)
+  useEffect(() => {
+    if (x > prevX.current) setFlight((f) => f + 1)
+    prevX.current = x
+  }, [x])
+
+  return (
+    <div aria-hidden="true" className="absolute inset-0 overflow-hidden" data-landed={landed || undefined}>
+      <StarLayer stars={FAR_STARS} duration="70s" testId="journey-star" />
+      <StarLayer stars={NEAR_STARS} duration="38s" />
+
+      {/* Flight path */}
+      <div
+        className="absolute left-3 right-3 top-1/2"
+        style={{ borderTop: `2px dashed ${CB.paperHi}66`, transform: 'translateY(-50%)' }}
+      />
+
+      {/* Milestones + landing planet */}
+      {milestones.map((m, i) => (
+        <span
+          key={m.at}
+          data-testid="journey-milestone"
+          data-passed={m.passed}
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-base sm:text-lg"
+          style={{
+            left: `${m.at * 100}%`,
+            opacity: m.passed ? 1 : 0.35,
+            filter: m.passed ? 'none' : 'grayscale(1)',
+            transition: 'opacity 400ms var(--ease-cb-out), filter 400ms var(--ease-cb-out)',
+          }}
+        >
+          {MILESTONE_EMOJI[i]}
+        </span>
+      ))}
+      <span
+        className="absolute right-1 top-1/2 -translate-y-1/2 text-xl sm:text-2xl"
+        style={{ transform: landed ? 'translateY(-50%) scale(1.25)' : 'translateY(-50%)', transition: 'transform 400ms var(--ease-cb-out)' }}
+      >
+        {landed ? '🌍✨' : '🌍'}
+      </span>
+
+      {/* Rocket track: inset-x so 0%..100% keeps the rocket inside the panel. The
+          full-width wrapper translates by x% of its own (== track) width — the same
+          GPU trick the old RocketRail used vertically. */}
+      <div className="absolute inset-y-0 left-4 right-10">
+        <div
+          data-testid="journey-rocket"
+          className="absolute inset-0"
+          style={{ transform: `translateX(${x * 100}%)`, transition: 'transform 800ms cubic-bezier(0.34, 1.2, 0.4, 1)' }}
+        >
+          <div
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+            style={{ animation: 'cb-rocket-bob 2.4s ease-in-out infinite' }}
+          >
+            {/* Exhaust puffs — re-keyed per flight so they animate exactly once. */}
+            {flight > 0 && !landed && (
+              <span key={flight} className="absolute right-full top-1/2 flex" aria-hidden>
+                {[0, 1, 2].map((p) => (
+                  <span
+                    key={p}
+                    className="absolute text-xs"
+                    style={{ animation: `cb-exhaust-puff 700ms ease-out ${p * 90}ms forwards`, opacity: 0 }}
+                  >
+                    ☁️
+                  </span>
+                ))}
+              </span>
+            )}
+            {/* Flame trails the rocket while in flight. */}
+            {!landed && (
+              <span
+                className="absolute right-full top-1/2 -translate-y-1/2 text-sm"
+                style={{ animation: 'cb-flame-flicker 220ms ease-in-out infinite alternate', transformOrigin: 'right center' }}
+              >
+                🔥
+              </span>
+            )}
+            <span className="block text-2xl sm:text-3xl" style={{ transform: 'rotate(45deg)' }}>
+              🚀
+            </span>
+            {/* Crew pod: overlapping avatar heads riding along. */}
+            <span className="absolute -top-4 left-1/2 flex -translate-x-1/2">
+              {passengers.map((c, i) => (
+                <span key={c.id ?? c.name} data-testid="journey-passenger" style={{ marginLeft: i === 0 ? 0 : -8 }}>
+                  <CBCrewDot child={c} size={22} ring={CB.paperHi} />
+                </span>
+              ))}
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

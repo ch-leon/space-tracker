@@ -83,7 +83,6 @@ export function QuestsPage() {
               counts={blockTaskCounts(activities, completions, selectedDay, date, block, filterChild ?? undefined)}
               isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
               onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
-              heroActivityId={undefined}
               onEditActivity={parentMode ? (a) => setActivityModal({ open: true, editing: a }) : undefined}
             />
           ))}

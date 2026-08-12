@@ -322,3 +322,35 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **Follow-ups:** reward pools are append-only (index-derived) until BAK-141 persists
   resolved souvenir keys; log/seen-list compaction folds into BAK-141.
 - **Undo:** `git revert ee49e00`.
+
+## 2026-08-12 · (no Linear issue) · Quests Mission Strip — home screen rework — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/18 → squashed to `main` as `aae77df`.
+- **Gate:** `MERGE_ALLOWED` (medium — src/ + docs/ paths only, no data-model/persistence
+  change, stars.ts/ledger untouched; fresh-context review round 2 PASS). No outward actions.
+- **Scope:** Leon's Direction A + "go bigger": one animated **MissionStrip** (parallax
+  starfield, milestone planets, rocket with flame/exhaust/bob, crew avatars riding as
+  passengers, landing at 100%) replaces all three progress surfaces (mission-jar banner,
+  RocketRail, HeroBanner — deleted). New `lib/journey.ts` (TDD) + `mixHash` in lib/hash.
+  **CBAvatar** animated sprite avatars (idle/celebrate, static fallback until Leon's art;
+  `/sprites` gallery section added) rendered through CBCrewDot app-wide. Card chrome diet:
+  uniform grid, mosaic/`auto-rows-fr`/#N badges/oversized bursts removed (fixes the
+  half-empty hardcoded bedtime hero card + sibling row inflation, both measured); crew
+  buttons gained accessible names; DayPicker slimmed.
+- **Measured:** boxes above the fold 58 → 31 (desktop); mobile first-card 485px → 342px;
+  progress readout now renders exactly once.
+- **Checks:** ✅ CI (self-hosted) + local typecheck · lint · test (381) · build. Live
+  browser-verified desktop+mobile: rocket flight on completion, crew-filter solo ride,
+  100% landing + celebration, no sibling card inflation.
+- **Review:** round 1 **BLOCKED** on two real bugs invisible to jsdom (cb-rocket-bob
+  animating the CSS `translate` property cancelled the rocket's Tailwind-translate
+  centering — different position under reduced motion; starfield degenerate from linear
+  hashStr + signed shifts — near layer 100% off-panel). Fixed in `852dced` with regression
+  tests; round 2 PASS with independent node + browser repro. 4 non-blocking findings also
+  taken (planet double-shift, phantom whoosh on day/filter switch, caption-accurate
+  aria-label, CBAvatar probe cache + celebrate guard).
+- **Follow-ups (minor, open):** screen readers announce the caption twice (region name =
+  visible text); mobile first-card 342px vs ~250px aspiration (would need merging control
+  rows — declined for kid tap targets); avatar/rocket sprite art is Leon's (drop sheets at
+  `public/sprites/avatars/<childId>/`, conventions in the /sprites gallery).
+- **Undo:** `git revert aae77df`.

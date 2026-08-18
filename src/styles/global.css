@@ -150,6 +150,48 @@ body {
   }
 }
 
+@keyframes cb-rocket-rev {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 6px -10px; }
+  70% { translate: -2px -2px; }
+}
+@keyframes cb-rocket-lunge {
+  0% { rotate: 0deg; }
+  30% { rotate: -14deg; }
+  100% { rotate: 0deg; }
+}
+@keyframes cb-flame-flare {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  40% { transform: scale(1.55, 1.2); opacity: 1; }
+}
+@keyframes cb-planet-wink {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.95; }
+}
+@keyframes cb-planet-pop {
+  0% { transform: translate(-50%, -50%) scale(0.45); }
+  60% { transform: translate(-50%, -50%) scale(1.4); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes cb-strip-punch {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -2px 1px; }
+  50% { translate: 2px -1px; }
+  75% { translate: -1px 0; }
+}
+@keyframes cb-fly-star {
+  0% { transform: translate(-50%, -50%) scale(0.55) rotate(-20deg); opacity: 1; }
+  70% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.15) rotate(40deg);
+    opacity: 0;
+  }
+}
+@keyframes cb-victory-sparkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.15) rotate(20deg); }
+}
+
 /* ─── Overlay / dialog entrances ─────────────────────────────────────────────
    Mounted-on-open surfaces ease in via @starting-style; exits stay instant
    (deliberate asymmetry: the system snaps, the arrival is softened). */

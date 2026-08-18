@@ -25,3 +25,10 @@ export function journeyState(pct: number): JourneyState {
     milestones: JOURNEY_MILESTONES.map((at) => ({ at, passed: x >= at })),
   }
 }
+
+/** Track positions (0..1) that flipped to passed between two percents. */
+export function newlyPassedMilestones(prevPct: number, nextPct: number): number[] {
+  const prev = journeyState(prevPct)
+  const next = journeyState(nextPct)
+  return next.milestones.filter((m, i) => m.passed && !prev.milestones[i].passed).map((m) => m.at)
+}

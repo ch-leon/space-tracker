@@ -70,4 +70,33 @@ describe('MissionStrip', () => {
     rerender(<MissionStrip selectedDay={dowOf()} filteredChild={crew[0]} crew={crew} stats={stats} />)
     expect(screen.getByRole('region')).toHaveAccessibleName("LEO'S JAR!")
   })
+
+  it('is a tall comic panel with a halftone overlay', () => {
+    const { container } = render(<MissionStrip selectedDay={dowOf()} filteredChild={undefined} crew={crew} stats={stats} />)
+    const region = screen.getByRole('region')
+    expect(region.className).toMatch(/h-28/)
+    expect(region.className).toMatch(/sm:h-36/)
+    expect(container.querySelector('[data-testid="mission-halftone"]')).not.toBeNull()
+  })
+
+  it('punches the strip and double-whooshes when a milestone is crossed', () => {
+    const { rerender } = render(<MissionStrip selectedDay={dowOf()} filteredChild={undefined} crew={crew} stats={stats} />)
+    rerender(<MissionStrip selectedDay={dowOf()} filteredChild={undefined} crew={crew} stats={{ ...stats, pct: 30 }} />)
+    expect(CBSound.play).toHaveBeenCalledTimes(2)
+    expect(CBSound.play).toHaveBeenNthCalledWith(1, 'whoosh')
+    expect(CBSound.play).toHaveBeenNthCalledWith(2, 'whoosh')
+    expect(screen.getByRole('region')).toHaveAttribute('data-punch', '1')
+  })
+
+  it('marks victory still-frame at 100%', () => {
+    render(
+      <MissionStrip
+        selectedDay={dowOf()}
+        filteredChild={undefined}
+        crew={crew}
+        stats={{ earned: 135, goal: 135, pct: 100, lucky: false }}
+      />,
+    )
+    expect(screen.getByRole('region')).toHaveAttribute('data-victory', 'true')
+  })
 })

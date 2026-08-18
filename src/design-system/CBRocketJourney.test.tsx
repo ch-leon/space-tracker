@@ -19,6 +19,7 @@ describe('CBRocketJourney', () => {
     const rocket = container.querySelector('[data-testid="journey-rocket"]') as HTMLElement
     expect(rocket.style.transform).toBe('translateX(100%)')
     expect(container.querySelector('[data-landed="true"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="journey-victory"]')).not.toBeNull()
   })
 
   it('renders three milestones with passed state', () => {

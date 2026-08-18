@@ -34,6 +34,11 @@ function makeStars(layer: string, count: number): Star[] {
 const FAR_STARS = makeStars('far', 14)
 const NEAR_STARS = makeStars('near', 8)
 
+const VICTORY_SPARKLES = Array.from({ length: 8 }, (_, i) => {
+  const h = mixHash(hashStr(`victory-spark-${i}`))
+  return { left: 6 + (h % 88), top: 8 + (Math.floor(h / 88) % 70) }
+})
+
 const MILESTONE_EMOJI = ['🌙', '🪐', '⭐'] as const
 
 function StarLayer({ stars, duration, testId }: { stars: Star[]; duration: string; testId?: string }) {
@@ -107,6 +112,26 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden" data-landed={landed || undefined}>
       <StarLayer stars={FAR_STARS} duration="70s" testId="journey-star" />
       <StarLayer stars={NEAR_STARS} duration="38s" testId="journey-star" />
+
+      {landed && (
+        <div data-testid="journey-victory" className="pointer-events-none absolute inset-0">
+          {VICTORY_SPARKLES.map((s, i) => (
+            <span
+              key={i}
+              className="absolute font-display leading-none text-cb-yellow"
+              style={{
+                left: `${s.left}%`,
+                top: `${s.top}%`,
+                fontSize: 16,
+                textShadow: `1.5px 1.5px 0 ${CB.ink}`,
+                animation: `cb-victory-sparkle 1.6s ease-in-out ${i * 90}ms infinite`,
+              }}
+            >
+              ★
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Wake fill — the pre-reader progress bar. GPU scaleX, origin left. */}
       <div

@@ -1,10 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuestsPage } from './QuestsPage'
 import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { dateForDayInWeek, dowOf } from '../../lib/date'
+import { LANDING_BEAT_MS } from '../../lib/journey'
 import { starGoalForDay } from '../../lib/stars'
 import type { Activity, Child } from '../../types'
 
@@ -40,6 +41,7 @@ function enterParentMode() {
 const crewFilterGroup = () => screen.getByRole('group', { name: /crew filter/i })
 
 beforeEach(() => localStorage.clear())
+afterEach(() => vi.useRealTimers())
 
 describe('QuestsPage', () => {
   it('shows the empty-day state when there are no activities for today', () => {
@@ -123,7 +125,8 @@ describe('QuestsPage', () => {
     expect(screen.queryByRole('group', { name: /who did soccer practice/i })).not.toBeInTheDocument()
   })
 
-  it('shows the full-day celebration once all tasks are complete, and dismisses on tap', async () => {
+  it('shows the full-day celebration after the landing beat, and dismisses on tap', () => {
+    vi.useFakeTimers()
     const today = dowOf()
     const task: Activity = {
       id: 'only',
@@ -136,16 +139,51 @@ describe('QuestsPage', () => {
       assignees: ['kidA'],
     }
     seedFamily([task])
-    const user = userEvent.setup()
     renderPage()
 
     const panelCrew = screen.getByRole('group', { name: /who did only task/i })
-    await user.click(within(panelCrew).getByRole('button', { name: /^ava /i }))
+    fireEvent.click(within(panelCrew).getByRole('button', { name: /^ava /i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
+    act(() => {
+      vi.advanceTimersByTime(LANDING_BEAT_MS)
+    })
     const dialog = screen.getByRole('dialog', { name: /full star day/i })
     expect(dialog).toBeInTheDocument()
-    await user.click(dialog)
+    fireEvent.click(dialog)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('refires the celebration when switching crew filter after dismiss (BAK-142)', () => {
+    vi.useFakeTimers()
+    const today = dowOf()
+    seedFamily([
+      {
+        id: 'only',
+        type: 'TASK',
+        title: 'Only Task',
+        icon: '⭐',
+        timeBlock: 'MORNING',
+        days: [today],
+        stars: 10,
+        assignees: ['kidA'],
+      },
+    ])
+    renderPage()
+
+    fireEvent.click(within(screen.getByRole('group', { name: /who did only task/i })).getByRole('button', { name: /^ava /i }))
+    act(() => {
+      vi.advanceTimersByTime(LANDING_BEAT_MS)
+    })
+    fireEvent.click(screen.getByRole('dialog', { name: /full star day/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    fireEvent.click(within(crewFilterGroup()).getByRole('button', { name: /ava/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(LANDING_BEAT_MS)
+    })
+    expect(screen.getByRole('dialog', { name: /full star day/i })).toBeInTheDocument()
   })
 
   it('the crew filter narrows the board to one child’s assigned activities', async () => {

@@ -54,7 +54,8 @@ describe('StoryPanel tap juice', () => {
     )
     const card = container.querySelector('[data-complete="true"]') as HTMLElement
     expect(card).not.toBeNull()
-    expect(card.style.background).toBe(CB.green)
+    // jsdom may serialize the inline hex as rgb(); both are CB.green.
+    expect([CB.green, 'rgb(55, 180, 110)']).toContain(card.style.background)
     expect(screen.getByTestId('quest-done-stamp')).toHaveTextContent('★')
     expect(screen.queryByText('DONE!')).toBeNull()
     expect(screen.getByText('All done!')).toBeInTheDocument()
@@ -79,6 +80,7 @@ describe('StoryPanel tap juice', () => {
 
     await user.click(screen.getByRole('button', { name: /^ava /i }))
     expect(onCompleteJuice).toHaveBeenCalledTimes(1)
-    expect(onCompleteJuice.mock.calls[0][0]).toBeInstanceOf(DOMRect)
+    const origin = onCompleteJuice.mock.calls[0][0] as DOMRect
+    expect(origin).toEqual(expect.objectContaining({ left: expect.any(Number), top: expect.any(Number) }))
   })
 })

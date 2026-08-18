@@ -90,7 +90,9 @@ describe('CBRocketJourney', () => {
 
   it('pops a milestone only when it is newly crossed', () => {
     const { container, rerender } = render(<CBRocketJourney pct={20} passengers={crew} />)
-    expect(container.querySelector('[data-testid="journey-milestone"]')?.style.animation).toContain('wink')
+    expect((container.querySelector('[data-testid="journey-milestone"]') as HTMLElement).style.animation).toContain(
+      'wink',
+    )
     rerender(<CBRocketJourney pct={30} passengers={crew} />)
     const stones = Array.from(container.querySelectorAll('[data-testid="journey-milestone"]')) as HTMLElement[]
     expect(stones[0].style.animation).toContain('cb-planet-pop')

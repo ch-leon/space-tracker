@@ -73,4 +73,29 @@ describe('CBRocketJourney', () => {
     const { container } = render(<CBRocketJourney pct={0} passengers={crew} />)
     expect((container.firstChild as HTMLElement).getAttribute('aria-hidden')).toBe('true')
   })
+
+  it('grows the wake with scaleX (GPU fill, not width)', () => {
+    const { container } = render(<CBRocketJourney pct={40} passengers={crew} />)
+    const wake = container.querySelector('[data-testid="journey-wake"]') as HTMLElement
+    expect(wake.style.transform).toBe('scaleX(0.4)')
+    expect(wake.style.width).not.toMatch(/%/)
+  })
+
+  it('renders comic rocket art and 32px portholes', () => {
+    const { container } = render(<CBRocketJourney pct={0} passengers={crew} />)
+    expect(container.querySelector('[data-testid="journey-rocket-art"]')).not.toBeNull()
+    const first = container.querySelector('[data-testid="journey-passenger"]') as HTMLElement
+    expect(first.firstElementChild).toHaveStyle({ width: '32px' })
+  })
+
+  it('pops a milestone only when it is newly crossed', () => {
+    const { container, rerender } = render(<CBRocketJourney pct={20} passengers={crew} />)
+    expect((container.querySelector('[data-testid="journey-milestone"]') as HTMLElement).style.animation).toContain(
+      'wink',
+    )
+    rerender(<CBRocketJourney pct={30} passengers={crew} />)
+    const stones = Array.from(container.querySelectorAll('[data-testid="journey-milestone"]')) as HTMLElement[]
+    expect(stones[0].style.animation).toContain('cb-planet-pop')
+    expect(stones[1].style.animation).toContain('wink')
+  })
 })

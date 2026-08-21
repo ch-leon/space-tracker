@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { journeyState } from '../lib/journey'
+import { journeyState, newlyPassedMilestones } from '../lib/journey'
 import { hashStr, mixHash } from '../lib/hash'
 import { CB } from './tokens'
+import { CBDots } from './CBDots'
 import { CBCrewDot, type CrewChild } from './CBCrewDot'
 
 export interface CBRocketJourneyProps {
@@ -63,27 +64,71 @@ function StarLayer({ stars, duration, testId }: { stars: Star[]; duration: strin
   )
 }
 
+function ComicRocket({ size = 56 }: { size?: number }) {
+  const h = size * 0.7
+  return (
+    <svg data-testid="journey-rocket-art" width={size} height={h} viewBox="0 0 80 56" aria-hidden>
+      <path d="M18 28 L4 46 L24 36 Z" fill={CB.yellow} stroke={CB.ink} strokeWidth="3.5" strokeLinejoin="round" />
+      <path d="M18 28 L4 10 L24 20 Z" fill={CB.yellow} stroke={CB.ink} strokeWidth="3.5" strokeLinejoin="round" />
+      <ellipse cx="36" cy="28" rx="24" ry="15" fill={CB.red} stroke={CB.ink} strokeWidth="3.5" />
+      <path d="M56 16 L78 28 L56 40 Z" fill={CB.yellow} stroke={CB.ink} strokeWidth="3.5" strokeLinejoin="round" />
+      <circle cx="32" cy="28" r="8" fill={CB.paperHi} stroke={CB.ink} strokeWidth="3" />
+    </svg>
+  )
+}
+
 /** Decorative rocket-journey scene for progress display. Numbers/labels are the
  * caller's job (this whole scene is aria-hidden). All motion is CSS, so the global
  * reduced-motion override freezes it. */
 export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRocketJourneyProps) {
   const { x, landed, milestones } = journeyState(pct)
 
-  // Exhaust puffs fire on forward motion: key them by a counter so each flight
-  // renders a fresh burst that animates once (forwards fill) and stays invisible.
   const prevX = useRef(x)
   const [flight, setFlight] = useState(0)
+  const [popped, setPopped] = useState<number[]>([])
+  const [revving, setRevving] = useState(false)
+
   useEffect(() => {
-    if (x > prevX.current) setFlight((f) => f + 1)
+    if (x > prevX.current) {
+      setFlight((f) => f + 1)
+      const fresh = newlyPassedMilestones(prevX.current * 100, x * 100)
+      if (fresh.length) setPopped((p) => [...p, ...fresh])
+    }
     prevX.current = x
   }, [x])
+
+  useEffect(() => {
+    if (landed) return
+    const id = setInterval(() => setRevving(true), 8000)
+    return () => clearInterval(id)
+  }, [landed])
 
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden" data-landed={landed || undefined}>
       <StarLayer stars={FAR_STARS} duration="70s" testId="journey-star" />
       <StarLayer stars={NEAR_STARS} duration="38s" testId="journey-star" />
 
-      {/* Flight path */}
+      {/* Wake fill — the pre-reader progress bar. GPU scaleX, origin left. */}
+      <div
+        className="absolute left-3 right-10 overflow-hidden"
+        style={{ top: flightCenter, height: 22, transform: 'translateY(-50%)' }}
+      >
+        <div
+          data-testid="journey-wake"
+          className="absolute inset-y-0 left-0 w-full origin-left"
+          style={{
+            background: CB.yellow,
+            transform: `scaleX(${x})`,
+            transition: 'transform 800ms cubic-bezier(0.34, 1.2, 0.4, 1)',
+            borderTop: `3px solid ${CB.ink}`,
+            borderBottom: `3px solid ${CB.ink}`,
+          }}
+        >
+          <CBDots color={CB.orange} opacity={0.35} size={8} />
+        </div>
+      </div>
+
+      {/* Flight path on top of the wake */}
       <div
         className="absolute left-3 right-3"
         style={{ top: flightCenter, borderTop: `2px dashed ${CB.paperHi}66`, transform: 'translateY(-50%)' }}
@@ -95,13 +140,17 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
           key={m.at}
           data-testid="journey-milestone"
           data-passed={m.passed}
-          className="absolute -translate-x-1/2 -translate-y-1/2 text-base sm:text-lg"
+          className="absolute text-xl sm:text-2xl"
           style={{
             top: flightCenter,
             left: `${m.at * 100}%`,
-            opacity: m.passed ? 1 : 0.35,
-            filter: m.passed ? 'none' : 'grayscale(1)',
-            transition: 'opacity 400ms var(--ease-cb-out), filter 400ms var(--ease-cb-out)',
+            opacity: m.passed ? 1 : 0.45,
+            animation: popped.includes(m.at)
+              ? 'cb-planet-pop 280ms cubic-bezier(.2,1.4,.4,1) both'
+              : m.passed
+                ? undefined
+                : 'cb-planet-wink 2.4s ease-in-out infinite',
+            transform: 'translate(-50%, -50%)',
           }}
         >
           {MILESTONE_EMOJI[i]}
@@ -110,8 +159,13 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
       {/* Inline transform only — a translate-y utility here would compound with it
           (CSS `translate` and `transform` compose) and double the shift. */}
       <span
-        className="absolute right-1 text-xl sm:text-2xl"
-        style={{ top: flightCenter, transform: landed ? 'translateY(-50%) scale(1.25)' : 'translateY(-50%)', transition: 'transform 400ms var(--ease-cb-out)' }}
+        data-testid="journey-earth"
+        className="absolute right-1 text-3xl sm:text-4xl"
+        style={{
+          top: flightCenter,
+          transform: landed ? 'translateY(-50%) scale(1.4)' : 'translateY(-50%)',
+          transition: 'transform 400ms var(--ease-cb-out)',
+        }}
       >
         {landed ? '🌍✨' : '🌍'}
       </span>
@@ -135,41 +189,60 @@ export function CBRocketJourney({ pct, passengers, flightCenter = '50%' }: CBRoc
             className="absolute"
             style={{ top: flightCenter, transform: 'translate(-50%, -50%)' }}
           >
-            <div style={{ animation: 'cb-rocket-bob 2.4s ease-in-out infinite' }}>
-            {/* Exhaust puffs — re-keyed per flight so they animate exactly once. */}
-            {flight > 0 && !landed && (
-              <span key={flight} className="absolute right-full top-1/2 flex" aria-hidden>
-                {[0, 1, 2].map((p) => (
-                  <span
-                    key={p}
-                    className="absolute text-xs"
-                    style={{ animation: `cb-exhaust-puff 700ms ease-out ${p * 90}ms forwards`, opacity: 0 }}
-                  >
-                    ☁️
-                  </span>
-                ))}
-              </span>
-            )}
-            {/* Flame trails the rocket while in flight. */}
-            {!landed && (
-              <span
-                className="absolute right-full top-1/2 -translate-y-1/2 text-sm"
-                style={{ animation: 'cb-flame-flicker 220ms ease-in-out infinite alternate', transformOrigin: 'right center' }}
+            <div
+              data-testid="journey-rocket-motion"
+              onAnimationEnd={(e) => {
+                if (e.animationName === 'cb-rocket-rev') setRevving(false)
+              }}
+              style={{
+                animation: landed
+                  ? 'cb-rocket-bob 2.4s ease-in-out infinite'
+                  : revving
+                    ? 'cb-rocket-rev 500ms ease-out'
+                    : 'cb-rocket-bob 2.4s ease-in-out infinite',
+              }}
+            >
+              <div
+                key={flight}
+                style={{
+                  animation: flight > 0 && !landed ? 'cb-rocket-lunge 800ms cubic-bezier(0.34, 1.2, 0.4, 1)' : undefined,
+                }}
               >
-                🔥
-              </span>
-            )}
-            <span className="block text-2xl sm:text-3xl" style={{ transform: 'rotate(45deg)' }}>
-              🚀
-            </span>
-            {/* Crew pod: overlapping avatar heads riding along. */}
-            <span className="absolute -top-4 left-1/2 flex -translate-x-1/2">
-              {passengers.map((c, i) => (
-                <span key={c.id ?? c.name} data-testid="journey-passenger" style={{ marginLeft: i === 0 ? 0 : -8 }}>
-                  <CBCrewDot child={c} size={22} ring={CB.paperHi} />
+                {flight > 0 && !landed && (
+                  <span key={flight} className="absolute right-full top-1/2 flex" aria-hidden>
+                    {[0, 1, 2].map((p) => (
+                      <span
+                        key={p}
+                        className="absolute text-sm"
+                        style={{ animation: `cb-exhaust-puff 700ms ease-out ${p * 90}ms forwards`, opacity: 0 }}
+                      >
+                        ☁️
+                      </span>
+                    ))}
+                  </span>
+                )}
+                {!landed && (
+                  <span
+                    className="absolute right-full top-1/2 -translate-y-1/2 text-2xl"
+                    style={{
+                      animation: revving
+                        ? 'cb-flame-flare 500ms ease-out'
+                        : 'cb-flame-flicker 220ms ease-in-out infinite alternate',
+                      transformOrigin: 'right center',
+                    }}
+                  >
+                    🔥
+                  </span>
+                )}
+                <ComicRocket size={56} />
+                <span className="absolute left-1/2 top-0 flex -translate-x-1/2 -translate-y-1/2">
+                  {passengers.map((c, i) => (
+                    <span key={c.id ?? c.name} data-testid="journey-passenger" style={{ marginLeft: i === 0 ? 0 : -10 }}>
+                      <CBCrewDot child={c} size={32} ring={CB.paperHi} />
+                    </span>
+                  ))}
                 </span>
-              ))}
-            </span>
+              </div>
             </div>
           </div>
         </div>

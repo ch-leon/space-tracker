@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { dateForDayInWeek } from '../../lib/date'
 import { blockTaskCounts } from '../../lib/stars'
-import { CB, cbPanel } from '../../design-system'
+import { CB, CBFlyStar, cbPanel } from '../../design-system'
 import { DayPicker } from './DayPicker'
 import { CrewFilter } from './CrewFilter'
 import { ChapterStrip } from './ChapterStrip'
@@ -42,6 +42,21 @@ export function QuestsPage() {
   const showCelebration = dayStats.pct >= 100 && celebrationDismissedFor !== date
 
   const filteredChild = filterChild ? crew.find((c) => c.id === filterChild) : undefined
+  const stripRef = useRef<HTMLElement>(null)
+  const flyerSeq = useRef(0)
+  const [flyers, setFlyers] = useState<{ id: number; from: { x: number; y: number }; to: { x: number; y: number } }[]>(
+    [],
+  )
+
+  const onCompleteJuice = (origin: DOMRect) => {
+    const dest = stripRef.current?.getBoundingClientRect()
+    const from = { x: origin.left + origin.width / 2, y: origin.top + origin.height / 2 }
+    const to = dest
+      ? { x: dest.left + dest.width * 0.55, y: dest.top + dest.height * 0.58 }
+      : { x: from.x, y: from.y - 80 }
+    flyerSeq.current += 1
+    setFlyers((f) => [...f, { id: flyerSeq.current, from, to }])
+  }
 
   return (
     <div>
@@ -55,7 +70,13 @@ export function QuestsPage() {
         />
       </div>
 
-      <MissionStrip selectedDay={selectedDay} filteredChild={filteredChild} crew={crew} stats={dayStats} />
+      <MissionStrip
+        ref={stripRef}
+        selectedDay={selectedDay}
+        filteredChild={filteredChild}
+        crew={crew}
+        stats={dayStats}
+      />
 
       {boardActivities.length === 0 ? (
         <div className="mt-6 text-center" style={cbPanel({ padding: 32, background: CB.paperHi })}>
@@ -84,6 +105,7 @@ export function QuestsPage() {
               isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
               onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
               onEditActivity={parentMode ? (a) => setActivityModal({ open: true, editing: a }) : undefined}
+              onCompleteJuice={onCompleteJuice}
             />
           ))}
           {parentMode && (
@@ -97,6 +119,15 @@ export function QuestsPage() {
           )}
         </>
       )}
+
+      {flyers.map((f) => (
+        <CBFlyStar
+          key={f.id}
+          from={f.from}
+          to={f.to}
+          onDone={() => setFlyers((cur) => cur.filter((x) => x.id !== f.id))}
+        />
+      ))}
 
       {showCelebration && <Celebration onDismiss={() => setCelebrationDismissedFor(date)} />}
 

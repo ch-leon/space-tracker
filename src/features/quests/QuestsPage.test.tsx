@@ -73,6 +73,7 @@ describe('QuestsPage', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('All done!')).toBeInTheDocument()
     expect(screen.getByTestId('quest-done-stamp')).toBeInTheDocument()
+    expect(screen.getByTestId('fly-star')).toBeInTheDocument()
   })
 
   it('shows an IN PROGRESS badge when some but not all assignees are done', async () => {

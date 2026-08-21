@@ -1,6 +1,6 @@
 // src/lib/journey.test.ts
 import { describe, expect, it } from 'vitest'
-import { JOURNEY_MILESTONES, journeyState } from './journey'
+import { JOURNEY_MILESTONES, journeyState, newlyPassedMilestones } from './journey'
 
 describe('journeyState', () => {
   it('maps pct to a 0..1 x position', () => {
@@ -29,5 +29,19 @@ describe('journeyState', () => {
 
   it('milestones carry their track position', () => {
     expect(journeyState(0).milestones.map((m) => m.at)).toEqual([0.25, 0.5, 0.75])
+  })
+})
+
+describe('newlyPassedMilestones', () => {
+  it('returns nothing when progress holds or falls', () => {
+    expect(newlyPassedMilestones(40, 40)).toEqual([])
+    expect(newlyPassedMilestones(60, 40)).toEqual([])
+  })
+
+  it('lists only the bodies crossed in this step', () => {
+    expect(newlyPassedMilestones(20, 30)).toEqual([0.25])
+    expect(newlyPassedMilestones(10, 80)).toEqual([0.25, 0.5, 0.75])
+    expect(newlyPassedMilestones(25, 25)).toEqual([])
+    expect(newlyPassedMilestones(24.9, 25)).toEqual([0.25])
   })
 })

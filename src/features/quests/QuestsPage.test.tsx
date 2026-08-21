@@ -71,7 +71,8 @@ describe('QuestsPage', () => {
 
     await user.click(toggle)
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('DONE!')).toBeInTheDocument()
+    expect(screen.getByText('All done!')).toBeInTheDocument()
+    expect(screen.getByTestId('quest-done-stamp')).toBeInTheDocument()
   })
 
   it('shows an IN PROGRESS badge when some but not all assignees are done', async () => {
@@ -95,11 +96,11 @@ describe('QuestsPage', () => {
     await user.click(within(panelCrew).getByRole('button', { name: /^ava /i }))
 
     expect(screen.getByText('IN PROGRESS')).toBeInTheDocument()
-    expect(screen.queryByText('DONE!')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('quest-done-stamp')).not.toBeInTheDocument()
 
     await user.click(within(panelCrew).getByRole('button', { name: /^ben /i }))
     expect(screen.queryByText('IN PROGRESS')).not.toBeInTheDocument()
-    expect(screen.getByText('DONE!')).toBeInTheDocument()
+    expect(screen.getByTestId('quest-done-stamp')).toBeInTheDocument()
   })
 
   it('events show a time chip and no completion control', () => {

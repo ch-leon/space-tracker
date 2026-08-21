@@ -136,6 +136,20 @@ body {
   to { opacity: 0; transform: translate(-28px, -50%) scale(1.6); }
 }
 
+/* Pre-reader tap juice — face slam + star shards. 280ms slap budget. */
+@keyframes cb-face-slam {
+  0% { transform: scale(1.25); }
+  60% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes cb-star-shard {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.35) rotate(0deg); }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.15) rotate(var(--rot));
+  }
+}
+
 /* ─── Overlay / dialog entrances ─────────────────────────────────────────────
    Mounted-on-open surfaces ease in via @starting-style; exits stay instant
    (deliberate asymmetry: the system snaps, the arrival is softened). */

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CB, CBBurst, CBCaption, CBCrewDot, cbPanel } from '../../design-system'
 import { rotationFor } from '../../lib/hash'
+import { CBSound } from '../../lib/audio'
 import type { Activity, Child } from '../../types'
 
 export interface StoryPanelProps {
@@ -10,9 +11,11 @@ export interface StoryPanelProps {
   onToggle: (childId: string) => void
   /** Parent-mode only — omit to hide the edit affordance entirely. */
   onEdit?: () => void
+  /** Fires on a completion tap with the face's viewport rect (star-fly / strip punch). */
+  onCompleteJuice?: (origin: DOMRect) => void
 }
 
-export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit }: StoryPanelProps) {
+export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit, onCompleteJuice }: StoryPanelProps) {
   const assignedCrew = crew.filter((c) => activity.assignees.includes(c.id))
   const isEvent = activity.type === 'EVENT'
   const doneCount = assignedCrew.filter((c) => isComplete(c.id)).length
@@ -20,17 +23,24 @@ export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit }: Sto
   const partiallyDone = !isEvent && doneCount > 0 && !allDone
   const rot = rotationFor(activity.id, 1)
 
-  // Bumping a child's counter fires their avatar's celebrate clip on completion.
+  // Bumping a child's counter fires their avatar celebrate clip + face burst.
   const [cheers, setCheers] = useState<Record<string, number>>({})
-  const toggle = (childId: string) => {
-    if (!isComplete(childId)) setCheers((c) => ({ ...c, [childId]: (c[childId] ?? 0) + 1 }))
+  const toggle = (childId: string, origin?: DOMRect) => {
+    if (!isComplete(childId)) {
+      setCheers((c) => ({ ...c, [childId]: (c[childId] ?? 0) + 1 }))
+      CBSound.play('pop')
+      if (origin) onCompleteJuice?.(origin)
+    } else {
+      CBSound.play('unpop')
+    }
     onToggle(childId)
   }
 
   return (
     <div
       className="cb-interactive cb-lift cb-pop relative"
-      style={cbPanel({ padding: 14, background: CB.paperHi, transform: `rotate(${rot}deg)` })}
+      data-complete={allDone || undefined}
+      style={cbPanel({ padding: 14, background: allDone ? CB.green : CB.paperHi, transform: `rotate(${rot}deg)` })}
     >
       <div className="flex items-start justify-between gap-2">
         <span
@@ -81,7 +91,7 @@ export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit }: Sto
               <button
                 key={c.id}
                 type="button"
-                onClick={() => toggle(c.id)}
+                onClick={(e) => toggle(c.id, e.currentTarget.getBoundingClientRect())}
                 aria-pressed={isComplete(c.id)}
                 aria-label={`${c.name} did ${activity.title}`}
                 className="cb-bump"
@@ -96,8 +106,8 @@ export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit }: Sto
       {allDone && (
         <>
           <span className="sr-only">All done!</span>
-          <div aria-hidden className="absolute -right-3 -top-3">
-            <CBBurst size={60} fill={CB.red} text="DONE!" rot={8} slap />
+          <div aria-hidden data-testid="quest-done-stamp" className="absolute -right-3 -top-3">
+            <CBBurst size={72} fill={CB.yellow} text="★" textColor={CB.ink} fontSize={36} rot={8} slap />
           </div>
         </>
       )}

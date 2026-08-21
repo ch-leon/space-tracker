@@ -16,6 +16,9 @@ export interface JourneyState {
 
 export const JOURNEY_MILESTONES: readonly number[] = [0.25, 0.5, 0.75]
 
+/** Pause on the strip after docking before the full-day overlay. */
+export const LANDING_BEAT_MS = 550
+
 export function journeyState(pct: number): JourneyState {
   const clamped = Math.min(100, Math.max(0, pct))
   const x = clamped / 100

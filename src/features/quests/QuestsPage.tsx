@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { dateForDayInWeek } from '../../lib/date'
+import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
 import { CB, CBFlyStar, cbPanel } from '../../design-system'
 import { DayPicker } from './DayPicker'
@@ -39,9 +40,28 @@ export function QuestsPage() {
   )
 
   const [celebrationDismissedFor, setCelebrationDismissedFor] = useState<string | null>(null)
-  const showCelebration = dayStats.pct >= 100 && celebrationDismissedFor !== date
+  const [landingReady, setLandingReady] = useState(false)
+  const dismissKey = `${date}:${filterChild ?? 'all'}`
+  const showCelebration = landingReady && celebrationDismissedFor !== dismissKey
 
   const filteredChild = filterChild ? crew.find((c) => c.id === filterChild) : undefined
+
+  useEffect(() => {
+    if (dayStats.pct < 100 || celebrationDismissedFor === dismissKey) {
+      setLandingReady(false)
+      return
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      setLandingReady(true)
+      return
+    }
+    const id = window.setTimeout(() => setLandingReady(true), LANDING_BEAT_MS)
+    return () => window.clearTimeout(id)
+  }, [dayStats.pct, dismissKey, celebrationDismissedFor])
   const stripRef = useRef<HTMLElement>(null)
   const flyerSeq = useRef(0)
   const [flyers, setFlyers] = useState<{ id: number; from: { x: number; y: number }; to: { x: number; y: number } }[]>(
@@ -129,7 +149,12 @@ export function QuestsPage() {
         />
       ))}
 
-      {showCelebration && <Celebration onDismiss={() => setCelebrationDismissedFor(date)} />}
+      {showCelebration && (
+        <Celebration
+          crew={filteredChild ? [filteredChild] : crew}
+          onDismiss={() => setCelebrationDismissedFor(dismissKey)}
+        />
+      )}
 
       <ActivityModal
         open={activityModal.open}

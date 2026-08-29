@@ -1,14 +1,15 @@
-import { CBCrewDot } from '../../design-system'
+import { CBCrewDot, type CBSpriteClip } from '../../design-system'
 import type { Child } from '../../types'
 
 export interface CrewFilterProps {
   crew: Child[]
   filterChild: string | null
   onSelect: (id: string | null) => void
-  starsFor: (childId: string) => number
+  /** Companion sprite for each child (replaces face avatars on Quests). */
+  companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
 }
 
-export function CrewFilter({ crew, filterChild, onSelect, starsFor }: CrewFilterProps) {
+export function CrewFilter({ crew, filterChild, onSelect, companionFor }: CrewFilterProps) {
   return (
     <div className="flex items-center gap-3 overflow-x-auto pb-1" role="group" aria-label="Crew filter">
       <button
@@ -28,16 +29,15 @@ export function CrewFilter({ crew, filterChild, onSelect, starsFor }: CrewFilter
           type="button"
           onClick={() => onSelect(c.id)}
           aria-pressed={filterChild === c.id}
-          aria-label={`Filter to ${c.name}, ${starsFor(c.id)} stars`}
+          aria-label={`Filter to ${c.name}`}
           className="cb-bump flex shrink-0 items-center gap-1.5"
         >
           <span
             className="block rounded-full"
             style={filterChild === c.id ? { boxShadow: `0 0 0 3px ${c.color}` } : undefined}
           >
-            <CBCrewDot child={c} size={44} />
+            <CBCrewDot child={c} size={44} companion={companionFor?.(c.id)} />
           </span>
-          <span className="font-body text-xs font-bold">★{starsFor(c.id)}</span>
         </button>
       ))}
     </div>

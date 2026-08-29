@@ -1,4 +1,4 @@
-import type { Activity, Child, Family } from '../types'
+import type { Activity, Child, Creature, Family } from '../types'
 import { AVATAR_OPTIONS } from './avatars'
 import { CB } from '../design-system/tokens'
 
@@ -9,6 +9,13 @@ export const SEED_CHILDREN: Child[] = [
   { id: 'leo', name: 'Leo', avatar: AVATAR_OPTIONS[4].src, color: CB.blue },
   { id: 'mia', name: 'Mia', avatar: AVATAR_OPTIONS[1].src, color: CB.pink },
   { id: 'sam', name: 'Sam', avatar: AVATAR_OPTIONS[3].src, color: CB.green },
+]
+
+/** Demo companions so Quests rail + assignee dots show sprites without the adopt flow. */
+export const SEED_CREATURES: Creature[] = [
+  { id: 'cr_leo', childId: 'leo', speciesKey: 'sabertiger', name: 'Stripe', createdAt: '2026-08-01T00:00:00.000Z' },
+  { id: 'cr_mia', childId: 'mia', speciesKey: 'gearwolf', name: 'Bolt', createdAt: '2026-08-01T00:00:00.000Z' },
+  { id: 'cr_sam', childId: 'sam', speciesKey: 'sabertiger', name: 'Fang', createdAt: '2026-08-01T00:00:00.000Z' },
 ]
 
 const everyDay = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const

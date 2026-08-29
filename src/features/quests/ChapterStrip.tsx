@@ -1,4 +1,4 @@
-import { CB, CBCaption, CB_BLOCKS, cbPanel } from '../../design-system'
+import { CB, CBCaption, CB_BLOCKS, cbPanel, type CBSpriteClip } from '../../design-system'
 import type { Activity, Child, TimeBlock } from '../../types'
 import { StoryPanel } from './StoryPanel'
 
@@ -13,6 +13,7 @@ export interface ChapterStripProps {
   /** Parent-mode only — omit to hide every panel's edit affordance. */
   onEditActivity?: (activity: Activity) => void
   onCompleteJuice?: (origin: DOMRect) => void
+  companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
 }
 
 const BLOCK_COLOR: Record<TimeBlock, string> = {
@@ -31,6 +32,7 @@ export function ChapterStrip({
   onToggle,
   onEditActivity,
   onCompleteJuice,
+  companionFor,
 }: ChapterStripProps) {
   return (
     <section className="mt-6">
@@ -59,6 +61,7 @@ export function ChapterStrip({
               onToggle={(childId) => onToggle(a.id, childId)}
               onEdit={onEditActivity ? () => onEditActivity(a) : undefined}
               onCompleteJuice={onCompleteJuice}
+              companionFor={companionFor}
             />
           ))}
         </div>

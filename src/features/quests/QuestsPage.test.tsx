@@ -6,7 +6,6 @@ import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { dateForDayInWeek, dowOf } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
-import { starGoalForDay } from '../../lib/stars'
 import type { Activity, Child } from '../../types'
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
@@ -75,7 +74,7 @@ describe('QuestsPage', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('All done!')).toBeInTheDocument()
     expect(screen.getByTestId('quest-done-stamp')).toBeInTheDocument()
-    expect(screen.getByTestId('fly-star')).toBeInTheDocument()
+    expect(screen.getByTestId('companion-journey')).toBeInTheDocument()
   })
 
   it('shows an IN PROGRESS badge when some but not all assignees are done', async () => {
@@ -205,16 +204,14 @@ describe('QuestsPage', () => {
 
     expect(screen.getByText('A Only')).toBeInTheDocument()
     expect(screen.queryByText('B Only')).not.toBeInTheDocument()
-    expect(screen.getByText(/ava's jar/i)).toBeInTheDocument()
-    // The tally scopes to Ava's own possible stars (5), not the family total (10) —
-    // her sibling's task doesn't inflate her jar's goal.
-    const expectedGoal = starGoalForDay(5, dateForDayInWeek(today))
-    expect(screen.getByText(new RegExp(`/\\s*${expectedGoal}\\b`))).toBeInTheDocument()
+    expect(screen.getByText(/ava's journey/i)).toBeInTheDocument()
+    // Solo filter shows one traveler on the companion rail.
+    expect(screen.getAllByTestId('journey-traveler')).toHaveLength(1)
 
     await user.click(within(crewFilterGroup()).getByText('EVERYONE'))
     expect(screen.getByText('B Only')).toBeInTheDocument()
-    const expectedFamilyGoal = starGoalForDay(10, dateForDayInWeek(today))
-    expect(screen.getByText(new RegExp(`/\\s*${expectedFamilyGoal}\\b`))).toBeInTheDocument()
+    expect(screen.getByText(/today's journey|journey/i)).toBeInTheDocument()
+    expect(screen.getAllByTestId('journey-traveler').length).toBeGreaterThanOrEqual(2)
   })
 
   it('the day picker switches which day’s board is shown', async () => {

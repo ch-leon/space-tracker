@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CB } from './tokens'
 import { CBAvatar } from './CBAvatar'
+import { CBSprite, type CBSpriteClip } from './CBSprite'
 
 export interface CrewChild {
   name: string
@@ -18,6 +19,11 @@ export interface CBCrewDotProps {
   /** Bump to play the child's celebrate clip once (passed through to CBAvatar)
    * and fire the pre-reader face-burst (slam + star shards). */
   celebrateSignal?: number
+  /**
+   * When set, render the child's companion sprite instead of a human face / avatar sheet.
+   * Prefer this on Quests — assignees are their chosen creature.
+   */
+  companion?: { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
 }
 
 const SHARDS: { dx: number; dy: number; rot: string; color: string }[] = [
@@ -30,15 +36,37 @@ const SHARDS: { dx: number; dy: number; rot: string; color: string }[] = [
 ]
 
 /** Round inked crew portrait with a green tick when done. */
-export function CBCrewDot({ child, done = false, locked = false, size = 40, ring = CB.ink, celebrateSignal }: CBCrewDotProps) {
+export function CBCrewDot({
+  child,
+  done = false,
+  locked = false,
+  size = 40,
+  ring = CB.ink,
+  celebrateSignal,
+  companion,
+}: CBCrewDotProps) {
   const [burstKey, setBurstKey] = useState(0)
   const lastSignal = useRef(celebrateSignal ?? 0)
+  const [compClip, setCompClip] = useState<'idle' | 'celebrate'>('idle')
 
   useEffect(() => {
     const next = celebrateSignal ?? 0
-    if (next > lastSignal.current) setBurstKey((k) => k + 1)
+    if (next > lastSignal.current) {
+      setBurstKey((k) => k + 1)
+      if (companion?.celebrate) {
+        setCompClip('celebrate')
+        const clip = companion.celebrate
+        const id = setTimeout(() => setCompClip('idle'), (clip.frameCount / clip.fps) * 1000)
+        lastSignal.current = next
+        return () => clearTimeout(id)
+      }
+    }
     lastSignal.current = next
-  }, [celebrateSignal])
+  }, [celebrateSignal, companion])
+
+  const inner = size - 6
+  const companionClip =
+    companion && (compClip === 'celebrate' && companion.celebrate ? companion.celebrate : companion.idle)
 
   return (
     <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }} title={child.name}>
@@ -56,13 +84,34 @@ export function CBCrewDot({ child, done = false, locked = false, size = 40, ring
           animation: burstKey > 0 ? 'cb-face-slam 280ms cubic-bezier(.2,1.4,.4,1)' : undefined,
         }}
       >
-        <CBAvatar
-          childId={child.id ?? ''}
-          name={child.name}
-          staticSrc={child.avatar}
-          size={size - 6 /* inside the 3px ring */}
-          celebrateSignal={celebrateSignal}
-        />
+        {companion && companionClip ? (
+          <div
+            data-testid="crew-companion"
+            style={{
+              width: inner,
+              height: inner,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              imageRendering: 'pixelated',
+            }}
+          >
+            <CBSprite
+              clip={companionClip}
+              fallback={companion.emoji}
+              alt={child.name}
+              scale={inner / companionClip.frameWidth}
+            />
+          </div>
+        ) : (
+          <CBAvatar
+            childId={child.id ?? ''}
+            name={child.name}
+            staticSrc={child.avatar}
+            size={inner}
+            celebrateSignal={celebrateSignal}
+          />
+        )}
       </div>
       {burstKey > 0 && (
         <span key={burstKey} data-testid="crew-shards" aria-hidden className="pointer-events-none absolute inset-0">

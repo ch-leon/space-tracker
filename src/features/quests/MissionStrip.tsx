@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useRef, useState } from 'react'
-import { CB, CBCaption, CBDots, CBRocketJourney, cbPanel } from '../../design-system'
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { CBCaption, CBCompanionJourney, cbPanel, type CompanionTraveler } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import { dowOf } from '../../lib/date'
 import { newlyPassedMilestones } from '../../lib/journey'
+import { clipFor, locoClipFor, speciesFor } from '../creature/species'
 import type { Child, DayOfWeek } from '../../types'
 
 const DAY_NAMES: Record<string, string> = {
@@ -15,28 +16,32 @@ const DAY_NAMES: Record<string, string> = {
   Sun: 'SUNDAY',
 }
 
+export interface MissionStripTraveler {
+  child: Child
+  speciesKey: string
+  pct: number
+}
+
 export interface MissionStripProps {
   selectedDay: DayOfWeek
   filteredChild: Child | undefined
-  crew: Child[]
-  stats: { earned: number; goal: number; pct: number; lucky: boolean }
+  /** Per-child companions + their own day progress (family view shows all). */
+  travelers: MissionStripTraveler[]
+  /** Aggregate pct for whoosh / punch / victory (filtered or family). */
+  stats: { pct: number }
 }
 
-/** THE progress surface for the Quests page — one panel replacing the old mission-jar
- * banner, RocketRail and HeroBanner. The only place the ★ readout renders. */
+/** Daily companion journey — creatures walk the path as tasks get done. */
 export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function MissionStrip(
-  { selectedDay, filteredChild, crew, stats },
+  { selectedDay, filteredChild, travelers, stats },
   ref,
 ) {
   const caption = filteredChild
-    ? `${filteredChild.name.toUpperCase()}'S JAR!`
+    ? `${filteredChild.name.toUpperCase()}'S JOURNEY`
     : selectedDay === dowOf()
-      ? "TODAY'S MISSION!"
-      : `${DAY_NAMES[selectedDay]}'S MISSION!`
+      ? "TODAY'S JOURNEY"
+      : `${DAY_NAMES[selectedDay]}'S JOURNEY`
 
-  // Whoosh on forward progress only — and only within one board context. Switching
-  // day or crew filter changes pct without anything being completed; that must not
-  // sound (or puff — the scene remounts on the same key, resetting its flight ref).
   const context = `${selectedDay}:${filteredChild?.id ?? 'all'}`
   const prevContext = useRef(context)
   const prevPct = useRef(stats.pct)
@@ -71,6 +76,23 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
 
   const victory = stats.pct >= 100
 
+  const journeyTravelers: CompanionTraveler[] = useMemo(
+    () =>
+      travelers.map(({ child, speciesKey, pct }) => {
+        const species = speciesFor(speciesKey)
+        return {
+          id: child.id,
+          name: child.name,
+          emoji: species.emoji,
+          idle: clipFor(species, 'idle'),
+          run: species.loco?.run ? locoClipFor(species, 'run') : undefined,
+          celebrate: clipFor(species, 'celebrate'),
+          pct,
+        }
+      }),
+    [travelers],
+  )
+
   return (
     <section
       ref={setRefs}
@@ -78,20 +100,12 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
       data-punch={punch || undefined}
       data-victory={victory || undefined}
       className="relative h-28 overflow-hidden sm:h-36"
-      style={cbPanel({ background: victory ? CB.yellow : CB.blue })}
+      style={cbPanel({
+        background: victory ? '#e8f6ff' : '#f4ecd8',
+        borderRadius: 16,
+      })}
     >
-      <div data-testid="mission-halftone" className="pointer-events-none absolute inset-0">
-        <CBDots color={victory ? CB.ink : CB.paperHi} opacity={victory ? 0.12 : 0.18} size={12} />
-      </div>
-
-      {/* Flight band rides at 58% so the rocket clears the caption chip at low pct.
-          Keyed by board context so day/filter switches remount (no phantom flight). */}
-      <CBRocketJourney
-        key={context}
-        pct={stats.pct}
-        passengers={filteredChild ? [filteredChild] : crew}
-        flightCenter="58%"
-      />
+      <CBCompanionJourney key={context} travelers={journeyTravelers} pathCenter="58%" />
 
       <div className="pointer-events-none absolute left-2 top-2">
         <CBCaption rot={-1.5} style={{ fontSize: 13, padding: '3px 10px' }}>
@@ -99,14 +113,9 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
         </CBCaption>
       </div>
 
-      <div
-        className={`pointer-events-none absolute bottom-1.5 right-2 text-right ${victory ? 'text-cb-ink' : 'text-white'}`}
-      >
+      <div className="pointer-events-none absolute bottom-1.5 right-2 text-right text-cb-ink">
         <span className="font-display text-lg leading-none sm:text-xl">{Math.round(stats.pct)}%</span>
-        <p className="font-body text-xs font-bold">
-          ★ {stats.earned} / {stats.goal}
-          {stats.lucky && <span className="ml-1">{victory ? '✨' : <span className="text-cb-yellow">LUCKY DAY! ✨</span>}</span>}
-        </p>
+        <p className="font-body text-[10px] font-bold text-cb-mute">Companions move as you finish tasks</p>
       </div>
     </section>
   )

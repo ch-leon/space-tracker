@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CB, CBBurst, CBCaption, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBCrewDot, cbPanel, type CBSpriteClip } from '../../design-system'
 import { rotationFor } from '../../lib/hash'
 import { CBSound } from '../../lib/audio'
 import type { Activity, Child } from '../../types'
@@ -11,11 +11,21 @@ export interface StoryPanelProps {
   onToggle: (childId: string) => void
   /** Parent-mode only — omit to hide the edit affordance entirely. */
   onEdit?: () => void
-  /** Fires on a completion tap with the face's viewport rect (star-fly / strip punch). */
+  /** Fires on a completion tap with the face's viewport rect (strip punch). */
   onCompleteJuice?: (origin: DOMRect) => void
+  /** Companion sprite per child — assignees show creatures, not faces. */
+  companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
 }
 
-export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit, onCompleteJuice }: StoryPanelProps) {
+export function StoryPanel({
+  activity,
+  crew,
+  isComplete,
+  onToggle,
+  onEdit,
+  onCompleteJuice,
+  companionFor,
+}: StoryPanelProps) {
   const assignedCrew = crew.filter((c) => activity.assignees.includes(c.id))
   const isEvent = activity.type === 'EVENT'
   const doneCount = assignedCrew.filter((c) => isComplete(c.id)).length
@@ -23,7 +33,6 @@ export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit, onCom
   const partiallyDone = !isEvent && doneCount > 0 && !allDone
   const rot = rotationFor(activity.id, 1)
 
-  // Bumping a child's counter fires their avatar celebrate clip + face burst.
   const [cheers, setCheers] = useState<Record<string, number>>({})
   const toggle = (childId: string, origin?: DOMRect) => {
     if (!isComplete(childId)) {
@@ -51,11 +60,6 @@ export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit, onCom
           {activity.icon}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          {!isEvent && (
-            <span className="border-2 border-cb-ink bg-cb-yellow px-1.5 py-0.5 font-display text-xs">
-              +★{activity.stars}
-            </span>
-          )}
           {onEdit && (
             <button
               type="button"
@@ -96,7 +100,13 @@ export function StoryPanel({ activity, crew, isComplete, onToggle, onEdit, onCom
                 aria-label={`${c.name} did ${activity.title}`}
                 className="cb-bump"
               >
-                <CBCrewDot child={c} done={isComplete(c.id)} size={44} celebrateSignal={cheers[c.id] ?? 0} />
+                <CBCrewDot
+                  child={c}
+                  done={isComplete(c.id)}
+                  size={44}
+                  celebrateSignal={cheers[c.id] ?? 0}
+                  companion={companionFor?.(c.id)}
+                />
               </button>
             ))}
           </div>

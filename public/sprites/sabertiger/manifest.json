@@ -1,0 +1,60 @@
+{
+  "key": "sabertiger",
+  "name": "Sabertiger",
+  "role": "collection",
+  "form": "natural",
+  "bodyPlan": "quad",
+  "emoji": "🐯",
+  "description": "A clockwork saber-tooth. Short ears, cream fangs, Ember crystal. Collection unlock — not a day-one starter.",
+  "virtue": "Power · Hunt",
+  "facing": "side-right",
+  "styleBible": "artifacts/sprite-theme/SPRITE_STYLE_BIBLE.md",
+  "canvas": {
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "format": "png",
+    "layout": "horizontal-strip",
+    "background": "transparent",
+    "filter": "pixelated"
+  },
+  "identity": {
+    "silhouette": "round head, short ears, two saber fangs, heavy cream tail tuft",
+    "pelt": ["#2B2F36", "#E8E0D2", "#C45A28"],
+    "crystal": { "name": "Ember", "mid": "#E25A1A", "hi": "#FFB347" }
+  },
+  "clips": {
+    "idle":      { "file": "idle.png",      "frameCount": 8, "fps": 6,  "loop": true,  "status": "ready", "note": "planted tail-wag. Frame 1 is rest." },
+    "run":       { "file": "run.png",       "frameCount": 8, "fps": 10, "loop": true,  "status": "ready", "note": "contact, stretch, liftoff, gather, push, extend, flight, reach. Task-rail and mini-game locomotion." },
+    "celebrate": { "file": "celebrate.png", "frameCount": 8, "fps": 8,  "loop": true,  "status": "ready", "note": "plant, rear-howl, spark-hop, land, proud, tail-high, settle, rest. Full-day complete." },
+    "jump":      { "file": "jump.png",      "frameCount": 8, "fps": 10, "loop": false, "status": "ready", "note": "plant, crouch, takeoff, stretch, apex, land, absorb, rest." },
+    "sad":       { "file": "sad.png",       "frameCount": 8, "fps": 6,  "loop": true,  "status": "ready", "note": "slump breathe. Core stays Ember; posture drops." },
+    "sleep":     { "file": "sleep.png",     "frameCount": 8, "fps": 4,  "loop": true,  "status": "ready", "note": "curled on side, breathe." },
+    "eat":       { "file": "eat.png",       "frameCount": 8, "fps": 8,  "loop": true,  "status": "ready", "note": "head-down chew." },
+    "clean":     { "file": "clean.png",     "frameCount": 8, "fps": 8,  "loop": true,  "status": "ready", "note": "shake / spray." },
+    "train":     { "file": "train.png",     "frameCount": 8, "fps": 8,  "loop": true,  "status": "ready", "note": "ready-stance lunge." }
+  },
+  "missingClips": [],
+  "fallbackClip": "idle",
+  "install": {
+    "choreAppPublicDir": "chore-app/public/sprites/sabertiger/",
+    "copy": {
+      "idle.png": "idle.png",
+      "run.png": "run.png",
+      "celebrate.png": "celebrate.png",
+      "jump.png": "jump.png",
+      "sad.png": "sad.png",
+      "sleep.png": "sleep.png",
+      "eat.png": "eat.png",
+      "clean.png": "clean.png",
+      "train.png": "train.png"
+    },
+    "speciesTs": {
+      "key": "sabertiger",
+      "catalog": "COLLECTION_SPECIES",
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "frameCount": 8,
+      "defaultFps": 6
+    }
+  }
+}

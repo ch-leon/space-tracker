@@ -1,8 +1,20 @@
 # Mechanical Companions UI — Visual Identity Reset
 
-**Date:** 2026-08-28 · **Status:** Draft — awaiting Leon approval
+**Date:** 2026-08-28 · **Status:** Draft — Leon iterating (Direction D + sprite packs)
 **Replaces:** Comic Book visual language (keeps layout + pre-reader juice behaviors)
 **Inspiration:** Direction D (cozy pixel UI) + Leon's Mechanical Companions pixel art (WIP)
+
+### Leon decisions (2026-08-29)
+
+- Assignees / crew filter show **chosen companion sprites**, not child faces.
+- **Hide star chips** on Quests for now (economy still earns behind the scenes).
+- Progress surface moves to the **bottom**: daily companion journey rail — each child's
+  creature moves as that child marks tasks done.
+- Right-side companion panel: liked in the mock, **parked / TBD**.
+- Art packs in repo: `docs/artifacts/sprite-theme/`, `docs/artifacts/sprite-pack/`,
+  runtime sheets in `public/sprites/{gearwolf,sabertiger}/`.
+- **Sabertiger** (collection) is the first full 9-clip + run pack — used on the rail demo.
+- **Gearwolf** (starter) has key pose + idle; needs `run` before it can gallop the rail.
 
 ## Problem
 
@@ -14,14 +26,14 @@ the companions carry the pixel-art personality.
 
 ## What stays (non-negotiable)
 
-- **Quests layout:** day picker → progress strip → time-block sections → task cards with
-  crew face taps.
+- **Quests layout:** day picker → time-block sections → task cards with **companion**
+  taps → **bottom** daily progress rail.
 - **Pre-reader juice behaviors** from the merged pre-reader work (tap pop/unpop, face
   burst + star shards, card completion wash, landing beat, picture-first celebration).
   These are reskinned, not removed.
-- **Star economy:** derived balances, same earn/spend semantics.
+- **Star economy:** derived balances, same earn/spend semantics (UI may hide ★ chips).
 - **Creature pipeline:** `CBSprite` horizontal strips, `species.ts` registry,
-  `public/sprites/<key>/<clip>.png` drop-in path.
+  `public/sprites/<key>/<clip>.png` drop-in path. Production packs are **128×128 × 8**.
 - **Architecture:** isolated design-system primitives; no ad-hoc styling in features.
 
 ## What goes

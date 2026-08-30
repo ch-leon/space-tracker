@@ -74,6 +74,12 @@ Ground line: feet / contact on **y = 120** of the 128 canvas.
 
 Production order: idle (real tail-wag) → run → celebrate → jump → sad → sleep → eat → clean → train.
 
+**Run status:** `run.png` is present as a **provisional** 8×128 strip (AI-assisted from the
+locked key pose). Identity: pointed ears, Loyalty blue core, quadruped side-right. Hand-pixel
+polish welcome — replace the file in place; metadata already points at it.
+
+Celebrate / jump / care clips remain missing.
+
 For each clip:
 
 1. Edit `key-pose-hero-hd.png` (or `key-pose-128.png`) into 8 poses. Same silhouette, same palette, side-right, quadruped.

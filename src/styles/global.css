@@ -17,6 +17,16 @@
   --color-cb-purple: #8a5cff;
   --color-cb-orange: #ff8c2e;
 
+  /* Mechanical Companions / cozy pixel (Quests soft chrome) */
+  --color-mc-ink: #1a2332;
+  --color-mc-paper: #f4ecd8;
+  --color-mc-paper-hi: #faf6ee;
+  --color-mc-mute: #6b7280;
+  --color-mc-gold: #c9a227;
+  --color-mc-core: #3ecff0;
+  --color-mc-night: #2d3a5c;
+  --color-mc-warm: #e8dcc4;
+
   --font-display: 'Bangers', system-ui, sans-serif;
   --font-body: 'Comic Neue', 'Comic Sans MS', cursive;
 

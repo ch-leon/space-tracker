@@ -57,7 +57,7 @@ describe('Shell', () => {
   it('renders the desktop sidebar at wide viewports and no bottom bar', () => {
     setWidth(1200)
     renderShell()
-    expect(screen.getByText('SPACE TRACKER')).toBeInTheDocument()
+    expect(screen.getAllByText(/THE CREW/i).length).toBeGreaterThanOrEqual(2)
     // Only one nav landmark (sidebar) — no duplicate bottom-bar nav.
     expect(screen.getAllByRole('navigation', { name: /main/i })).toHaveLength(1)
   })
@@ -65,7 +65,8 @@ describe('Shell', () => {
   it('renders the bottom tab bar (not the sidebar) at phone widths', () => {
     setWidth(375)
     renderShell()
-    expect(screen.queryByText('SPACE TRACKER')).not.toBeInTheDocument()
+    // Header brand still shows; sidebar brand ("THE CREW" in aside) does not.
+    expect(screen.getAllByText(/THE CREW/i).length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByRole('navigation', { name: /main/i })).toHaveLength(1)
   })
 

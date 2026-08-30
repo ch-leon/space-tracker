@@ -58,7 +58,7 @@ function SpeciesSection({
   )
   const srcs = useMemo(() => [...careSrcs, ...locoSrcs], [careSrcs, locoSrcs])
   const loadedCount = useLoadedCount(srcs)
-  const total = CLIP_NAMES.length + (species.loco ? LOCO_CLIP_NAMES.length : 0)
+  const total = CLIP_NAMES.length + (species.loco ? Object.keys(species.loco).length : 0)
   return (
     <section className="mb-8 p-5" style={cbPanel()}>
       <div className="absolute inset-0 overflow-hidden">
@@ -89,7 +89,7 @@ function SpeciesSection({
           )
         })}
         {species.loco &&
-          LOCO_CLIP_NAMES.map((clipName) => {
+          (Object.keys(species.loco) as Array<keyof NonNullable<typeof species.loco>>).map((clipName) => {
             const clip = locoClipFor(species, clipName)
             return (
               <div key={clipName} className="flex flex-col items-center gap-1">

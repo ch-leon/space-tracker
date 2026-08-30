@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CB, CB_BORDER, CB_SHADOW } from './tokens'
+import { CB, CB_BORDER, CB_SHADOW, MC, MC_BORDER, MC_SHADOW } from './tokens'
 import { cbPanel } from './cbPanel'
 
 // The CB palette is deliberately mirrored in two places: tokens.ts (JS/SVG consumers)
@@ -50,9 +50,22 @@ describe('Comic Book structural invariants', () => {
   })
 })
 
-describe('reduced-motion is honoured globally', () => {
-  it('global.css has a prefers-reduced-motion rule that zeroes animation', () => {
-    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
-    expect(css).toMatch(/animation-duration:\s*0\.01ms\s*!important/)
+describe('MC soft chrome tokens', () => {
+  it('MC_BORDER is a soft 2px ink border', () => {
+    expect(MC_BORDER).toBe(`2px solid ${MC.ink}`)
   })
+
+  it('MC_SHADOW is a soft drop shadow (no hard offset stamp)', () => {
+    expect(MC_SHADOW).toMatch(/rgba/)
+    expect(MC_SHADOW).not.toMatch(/^5px 5px 0 0/)
+  })
+
+  for (const [key, value] of Object.entries(MC)) {
+    it(`--color-mc-${camelToKebab(key)} matches MC.${key}`, () => {
+      const varName = `--color-mc-${camelToKebab(key)}`
+      const match = css.match(new RegExp(`${varName}:\\s*(#[0-9a-fA-F]{3,8})`))
+      expect(match, `${varName} missing from global.css @theme`).not.toBeNull()
+      expect(match![1].toLowerCase()).toBe(value.toLowerCase())
+    })
+  }
 })

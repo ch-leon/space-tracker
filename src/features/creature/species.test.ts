@@ -39,10 +39,12 @@ describe('starter species registry', () => {
     expect(locoClipFor(saber, 'run').src).toContain('/run.png')
   })
 
-  it('gearwolf falls back to idle for missing loco clips', () => {
+  it('gearwolf has a provisional run loco clip and falls back to idle for jump', () => {
     const wolf = speciesFor('gearwolf')
-    expect(wolf.loco?.run).toBeUndefined()
-    expect(locoClipFor(wolf, 'run')).toBe(wolf.clips.idle)
+    expect(wolf.loco?.run?.src).toContain('/run.png')
+    expect(locoClipFor(wolf, 'run').src).toContain('/run.png')
+    expect(wolf.loco?.jump).toBeUndefined()
+    expect(locoClipFor(wolf, 'jump')).toBe(wolf.clips.idle)
   })
 
   it('speciesFor finds by key and falls back to the first starter for unknown keys', () => {

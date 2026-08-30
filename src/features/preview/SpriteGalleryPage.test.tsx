@@ -48,10 +48,15 @@ describe('SpriteGalleryPage', () => {
 
   it('shows per-species loaded-sheet counters (0/N before any art exists)', () => {
     renderGallery()
-    expect(screen.getAllByText(`0/${CLIP_NAMES.length} sheets loaded`)).toHaveLength(STARTER_SPECIES.length)
-    expect(screen.getAllByText(`0/${CLIP_NAMES.length + LOCO_CLIP_NAMES.length} sheets loaded`)).toHaveLength(
-      COLLECTION_SPECIES.length,
-    )
+    const expected = new Map<number, number>()
+    for (const species of [...STARTER_SPECIES, ...COLLECTION_SPECIES]) {
+      const locoCount = species.loco ? Object.keys(species.loco).length : 0
+      const total = CLIP_NAMES.length + locoCount
+      expected.set(total, (expected.get(total) ?? 0) + 1)
+    }
+    for (const [total, count] of expected) {
+      expect(screen.getAllByText(`0/${total} sheets loaded`)).toHaveLength(count)
+    }
   })
 
   it('scale toggle changes rendered sprite dimensions', () => {

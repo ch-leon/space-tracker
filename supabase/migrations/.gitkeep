@@ -1,0 +1,2 @@
+-- Placeholder: foundation schema + RLS lands in BAK-338.
+-- Do not invent tables here until the foundation migration ships.

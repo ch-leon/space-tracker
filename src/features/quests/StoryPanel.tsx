@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CB, CBBurst, CBCaption, CBCrewDot, cbPanel, type CBSpriteClip } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBCrewDot, MC, mcPanel, type CBSpriteClip } from '../../design-system'
 import { rotationFor } from '../../lib/hash'
 import { CBSound } from '../../lib/audio'
 import type { Activity, Child } from '../../types'
@@ -31,7 +31,7 @@ export function StoryPanel({
   const doneCount = assignedCrew.filter((c) => isComplete(c.id)).length
   const allDone = !isEvent && assignedCrew.length > 0 && doneCount === assignedCrew.length
   const partiallyDone = !isEvent && doneCount > 0 && !allDone
-  const rot = rotationFor(activity.id, 1)
+  const rot = rotationFor(activity.id, 1.5)
 
   const [cheers, setCheers] = useState<Record<string, number>>({})
   const toggle = (childId: string, origin?: DOMRect) => {
@@ -49,13 +49,17 @@ export function StoryPanel({
     <div
       className="cb-interactive cb-lift cb-pop relative"
       data-complete={allDone || undefined}
-      style={cbPanel({ padding: 14, background: allDone ? CB.green : CB.paperHi, transform: `rotate(${rot}deg)` })}
+      style={mcPanel({
+        padding: 14,
+        background: allDone ? '#d8f0e0' : MC.paperHi,
+        transform: `rotate(${rot}deg)`,
+      })}
     >
       <div className="flex items-start justify-between gap-2">
         <span
           aria-hidden
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
-          style={{ background: CB.paper, border: `2.5px solid ${CB.ink}` }}
+          style={{ background: MC.warm, border: `2px solid ${MC.ink}` }}
         >
           {activity.icon}
         </span>
@@ -65,7 +69,8 @@ export function StoryPanel({
               type="button"
               onClick={onEdit}
               title={`Edit ${activity.title}`}
-              className="border-2 border-cb-ink bg-cb-paper-hi px-1 py-0.5 text-xs"
+              className="rounded-lg px-1.5 py-0.5 text-xs"
+              style={{ border: `1px solid ${MC.ink}`, background: MC.paperHi }}
             >
               ✎
             </button>
@@ -73,8 +78,14 @@ export function StoryPanel({
         </div>
       </div>
 
-      <h3 className="mt-2 font-display text-base leading-tight">{activity.title}</h3>
-      {activity.description && <p className="mt-0.5 font-body text-xs text-cb-mute">{activity.description}</p>}
+      <h3 className="mt-2 font-display text-base leading-tight" style={{ color: MC.ink }}>
+        {activity.title}
+      </h3>
+      {activity.description && (
+        <p className="mt-0.5 font-body text-xs" style={{ color: MC.mute }}>
+          {activity.description}
+        </p>
+      )}
 
       {partiallyDone && (
         <div className="mt-1 inline-block">
@@ -106,6 +117,7 @@ export function StoryPanel({
                   size={44}
                   celebrateSignal={cheers[c.id] ?? 0}
                   companion={companionFor?.(c.id)}
+                  ring={MC.ink}
                 />
               </button>
             ))}
@@ -117,7 +129,7 @@ export function StoryPanel({
         <>
           <span className="sr-only">All done!</span>
           <div aria-hidden data-testid="quest-done-stamp" className="absolute -right-3 -top-3">
-            <CBBurst size={72} fill={CB.yellow} text="★" textColor={CB.ink} fontSize={36} rot={8} slap />
+            <CBBurst size={72} fill={MC.gold} text="★" textColor={MC.ink} fontSize={36} rot={8} slap />
           </div>
         </>
       )}

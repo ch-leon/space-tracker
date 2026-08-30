@@ -1,0 +1,27 @@
+# Space Tracker — local Supabase CLI stub (BAK-337).
+# Project + secrets are Leon-gated (BAK-336). Migrations land in BAK-338.
+
+project_id = "space-tracker"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+# Site URL / redirects filled when hosting exists (BAK-342).
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false

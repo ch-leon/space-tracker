@@ -1,57 +1,30 @@
-import { CB, CB_CARDS, CB_BLOCKS, CB_BORDER, CB_SHADOW } from './tokens'
-import type { CBColor } from './tokens'
-import { CBDots } from './CBDots'
-import type { CBDotsProps } from './CBDots'
-import { CBBurst } from './CBBurst'
-import type { CBBurstProps } from './CBBurst'
-import { CBCaption } from './CBCaption'
-import type { CBCaptionProps } from './CBCaption'
-import { CBBubble } from './CBBubble'
-import type { CBBubbleProps } from './CBBubble'
-import { CBCrewDot } from './CBCrewDot'
-import type { CBCrewDotProps, CrewChild } from './CBCrewDot'
-import { cbPanel } from './cbPanel'
-import { CBDialog } from './CBDialog'
-import type { CBDialogProps } from './CBDialog'
-import { CBConfetti } from './CBConfetti'
-import type { CBConfettiProps } from './CBConfetti'
-import { CBSprite } from './CBSprite'
-import type { CBSpriteProps, CBSpriteClip } from './CBSprite'
-import { CBAvatar, avatarClip } from './CBAvatar'
-import type { CBAvatarProps, CBAvatarClipName } from './CBAvatar'
-import { CBRocketJourney } from './CBRocketJourney'
-import type { CBRocketJourneyProps } from './CBRocketJourney'
-import { CBCompanionJourney } from './CBCompanionJourney'
-import type { CBCompanionJourneyProps, CompanionTraveler } from './CBCompanionJourney'
-import { CBFlyStar } from './CBFlyStar'
-import type { CBFlyStarProps } from './CBFlyStar'
-
-// Comic Book design system — isolated primitives + tokens. Consume these everywhere;
+// Design system — isolated primitives + tokens. Consume these everywhere;
 // never re-inline these styles in feature code.
-export { CB, CB_CARDS, CB_BLOCKS, CB_BORDER, CB_SHADOW }
-export type { CBColor }
-export { CBDots }
-export type { CBDotsProps }
-export { CBBurst }
-export type { CBBurstProps }
-export { CBCaption }
-export type { CBCaptionProps }
-export { CBBubble }
-export type { CBBubbleProps }
-export { CBCrewDot }
-export type { CBCrewDotProps, CrewChild }
-export { cbPanel }
-export { CBDialog }
-export type { CBDialogProps }
-export { CBConfetti }
-export type { CBConfettiProps }
-export { CBSprite }
-export type { CBSpriteProps, CBSpriteClip }
-export { CBAvatar, avatarClip }
-export type { CBAvatarProps, CBAvatarClipName }
-export { CBRocketJourney }
-export type { CBRocketJourneyProps }
-export { CBCompanionJourney }
-export type { CBCompanionJourneyProps, CompanionTraveler }
-export { CBFlyStar }
-export type { CBFlyStarProps }
+export { CB, CB_CARDS, CB_BLOCKS, CB_BORDER, CB_SHADOW, MC, MC_BLOCKS, MC_BORDER, MC_SHADOW } from './tokens'
+export type { CBColor, MCColor } from './tokens'
+export { CBDots } from './CBDots'
+export type { CBDotsProps } from './CBDots'
+export { CBBurst } from './CBBurst'
+export type { CBBurstProps } from './CBBurst'
+export { CBCaption } from './CBCaption'
+export type { CBCaptionProps } from './CBCaption'
+export { CBBubble } from './CBBubble'
+export type { CBBubbleProps } from './CBBubble'
+export { CBCrewDot } from './CBCrewDot'
+export type { CBCrewDotProps, CrewChild } from './CBCrewDot'
+export { cbPanel } from './cbPanel'
+export { mcPanel } from './mcPanel'
+export { CBDialog } from './CBDialog'
+export type { CBDialogProps } from './CBDialog'
+export { CBConfetti } from './CBConfetti'
+export type { CBConfettiProps } from './CBConfetti'
+export { CBSprite } from './CBSprite'
+export type { CBSpriteProps, CBSpriteClip } from './CBSprite'
+export { CBAvatar, avatarClip } from './CBAvatar'
+export type { CBAvatarProps, CBAvatarClipName } from './CBAvatar'
+export { CBRocketJourney } from './CBRocketJourney'
+export type { CBRocketJourneyProps } from './CBRocketJourney'
+export { CBCompanionJourney } from './CBCompanionJourney'
+export type { CBCompanionJourneyProps, CompanionTraveler } from './CBCompanionJourney'
+export { CBFlyStar } from './CBFlyStar'
+export type { CBFlyStarProps } from './CBFlyStar'

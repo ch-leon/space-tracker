@@ -4,17 +4,19 @@
 **Replaces:** Comic Book visual language (keeps layout + pre-reader juice behaviors)
 **Inspiration:** Direction D (cozy pixel UI) + Leon's Mechanical Companions pixel art (WIP)
 
-### Leon decisions (2026-08-29)
+### Leon decisions (2026-08-29 → 2026-08-30)
 
 - Assignees / crew filter show **chosen companion sprites**, not child faces.
 - **Hide star chips** on Quests for now (economy still earns behind the scenes).
 - Progress surface moves to the **bottom**: daily companion journey rail — each child's
   creature moves as that child marks tasks done.
-- Right-side companion panel: liked in the mock, **parked / TBD**.
+- Right-side companion panel: liked in the mock, **parked / TBD** (no emotes for now).
 - Art packs in repo: `docs/artifacts/sprite-theme/`, `docs/artifacts/sprite-pack/`,
   runtime sheets in `public/sprites/{gearwolf,sabertiger}/`.
 - **Sabertiger** (collection) is the first full 9-clip + run pack — used on the rail demo.
-- **Gearwolf** (starter) has key pose + idle; needs `run` before it can gallop the rail.
+- **Gearwolf** (starter): key pose + idle + **provisional `run`** (hand-pixel polish welcome).
+- Quests + shell soft-reskinned to MC tokens (parchment / night / gold / core).
+- Supabase client seam (BAK-337) scaffolded; **BAK-336** (create project) remains Leon-gated.
 
 ## Problem
 

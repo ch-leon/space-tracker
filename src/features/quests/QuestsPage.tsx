@@ -6,7 +6,7 @@ import { useCreature } from '../../hooks/useCreature'
 import { dateForDayInWeek } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
-import { CB, cbPanel } from '../../design-system'
+import { MC, mcPanel } from '../../design-system'
 import { SEED_CREATURES } from '../../data/seed'
 import { clipFor, speciesFor } from '../creature/species'
 import { DayPicker } from './DayPicker'
@@ -106,14 +106,19 @@ export function QuestsPage() {
       </div>
 
       {boardActivities.length === 0 ? (
-        <div className="mt-6 text-center" style={cbPanel({ padding: 32, background: CB.paperHi })}>
-          <p className="font-display text-2xl">A BLANK PAGE!</p>
-          <p className="mt-1 font-body text-sm text-cb-mute">No quests for this day yet.</p>
+        <div className="mt-6 text-center" style={mcPanel({ padding: 32 })}>
+          <p className="font-display text-2xl" style={{ color: MC.ink }}>
+            A BLANK PAGE!
+          </p>
+          <p className="mt-1 font-body text-sm" style={{ color: MC.mute }}>
+            No quests for this day yet.
+          </p>
           {parentMode && (
             <button
               type="button"
               onClick={() => setActivityModal({ open: true, editing: undefined })}
-              className="mt-3 border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display"
+              className="mt-3 rounded-xl px-4 py-2 font-display"
+              style={{ border: `2px solid ${MC.ink}`, background: MC.gold, color: MC.ink }}
             >
               + WRITE PANEL ONE!
             </button>
@@ -139,7 +144,8 @@ export function QuestsPage() {
             <button
               type="button"
               onClick={() => setActivityModal({ open: true, editing: undefined })}
-              className="mt-6 w-full border-[3px] border-dashed border-cb-ink py-3 font-display text-cb-mute"
+              className="mt-6 w-full rounded-xl py-3 font-display"
+              style={{ border: `2px dashed ${MC.ink}`, color: MC.mute }}
             >
               TO BE CONTINUED… ADD A PANEL!
             </button>

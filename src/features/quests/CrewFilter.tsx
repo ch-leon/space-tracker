@@ -1,4 +1,4 @@
-import { CBCrewDot, type CBSpriteClip } from '../../design-system'
+import { CBCrewDot, MC, type CBSpriteClip } from '../../design-system'
 import type { Child } from '../../types'
 
 export interface CrewFilterProps {
@@ -16,10 +16,12 @@ export function CrewFilter({ crew, filterChild, onSelect, companionFor }: CrewFi
         type="button"
         onClick={() => onSelect(null)}
         aria-pressed={filterChild === null}
-        className={[
-          'shrink-0 border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm',
-          filterChild === null ? 'bg-cb-yellow' : 'bg-cb-paper-hi cb-raise',
-        ].join(' ')}
+        className="shrink-0 rounded-xl px-3 py-1.5 font-display text-sm"
+        style={{
+          border: `2px solid ${MC.ink}`,
+          background: filterChild === null ? MC.gold : MC.paperHi,
+          color: MC.ink,
+        }}
       >
         EVERYONE
       </button>
@@ -34,9 +36,9 @@ export function CrewFilter({ crew, filterChild, onSelect, companionFor }: CrewFi
         >
           <span
             className="block rounded-full"
-            style={filterChild === c.id ? { boxShadow: `0 0 0 3px ${c.color}` } : undefined}
+            style={filterChild === c.id ? { boxShadow: `0 0 0 3px ${MC.core}` } : undefined}
           >
-            <CBCrewDot child={c} size={44} companion={companionFor?.(c.id)} />
+            <CBCrewDot child={c} size={44} companion={companionFor?.(c.id)} ring={MC.ink} />
           </span>
         </button>
       ))}

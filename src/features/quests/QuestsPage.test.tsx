@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuestsPage } from './QuestsPage'
 import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
-import { dateForDayInWeek, dowOf } from '../../lib/date'
+import { dowOf } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import type { Activity, Child } from '../../types'
 

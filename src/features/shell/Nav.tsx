@@ -1,12 +1,11 @@
 import { NavLink } from 'react-router-dom'
+import { MC } from '../../design-system'
 import type { NavItem } from './navItems'
 
 export interface NavProps {
   items: NavItem[]
   orientation: 'vertical' | 'horizontal'
 }
-
-const HARD_SHADOW = 'shadow-[3px_3px_0_0_var(--color-cb-ink)]'
 
 /** Shared nav rendering — used by both the desktop sidebar and the phone bottom bar. */
 export function Nav({ items, orientation }: NavProps) {
@@ -19,14 +18,23 @@ export function Nav({ items, orientation }: NavProps) {
         <NavLink
           key={item.id}
           to={item.path}
-          className={({ isActive }) =>
+          className={() =>
             [
-              'flex items-center gap-2 font-display tracking-wide',
+              'flex items-center gap-2 rounded-xl font-display tracking-wide transition-colors',
               orientation === 'vertical' ? 'px-3 py-2 text-base' : 'flex-1 flex-col justify-center py-1.5 text-xs',
-              isActive
-                ? `bg-cb-yellow text-cb-ink border-[3.5px] border-cb-ink -translate-y-0.5 ${HARD_SHADOW}`
-                : 'text-cb-paper-hi/85 border-[3.5px] border-transparent cb-lift hover:border-cb-paper-hi/40 hover:text-cb-paper-hi',
             ].join(' ')
+          }
+          style={({ isActive }) =>
+            isActive
+              ? {
+                  background: MC.warm,
+                  color: MC.ink,
+                  border: `2px solid ${MC.gold}`,
+                }
+              : {
+                  color: `${MC.paperHi}d9`,
+                  border: '2px solid transparent',
+                }
           }
         >
           <span aria-hidden className={orientation === 'vertical' ? 'text-xl' : 'text-lg'}>

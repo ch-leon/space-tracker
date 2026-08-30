@@ -1,4 +1,4 @@
-import { CB, CBCaption, CB_BLOCKS, cbPanel, type CBSpriteClip } from '../../design-system'
+import { CBCaption, MC, MC_BLOCKS, mcPanel, type CBSpriteClip } from '../../design-system'
 import type { Activity, Child, TimeBlock } from '../../types'
 import { StoryPanel } from './StoryPanel'
 
@@ -10,16 +10,15 @@ export interface ChapterStripProps {
   counts: { done: number; total: number }
   isComplete: (activityId: string, childId: string) => boolean
   onToggle: (activityId: string, childId: string) => void
-  /** Parent-mode only — omit to hide every panel's edit affordance. */
   onEditActivity?: (activity: Activity) => void
   onCompleteJuice?: (origin: DOMRect) => void
   companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
 }
 
 const BLOCK_COLOR: Record<TimeBlock, string> = {
-  MORNING: CB_BLOCKS.morning,
-  AFTERNOON: CB_BLOCKS.afternoon,
-  BEDTIME: CB_BLOCKS.bedtime,
+  MORNING: MC_BLOCKS.morning,
+  AFTERNOON: MC_BLOCKS.afternoon,
+  BEDTIME: MC_BLOCKS.bedtime,
 }
 
 export function ChapterStrip({
@@ -41,13 +40,13 @@ export function ChapterStrip({
           {label}
         </CBCaption>
         {counts.total > 0 && (
-          <span className="font-display text-sm text-cb-mute">
+          <span className="font-display text-sm" style={{ color: MC.mute }}>
             {counts.done}/{counts.total} CLEARED
           </span>
         )}
       </div>
       {activities.length === 0 ? (
-        <div className="font-body text-sm text-cb-mute" style={cbPanel({ padding: 16, background: CB.paperHi })}>
+        <div className="font-body text-sm" style={mcPanel({ padding: 16, color: MC.mute })}>
           Nothing here yet.
         </div>
       ) : (

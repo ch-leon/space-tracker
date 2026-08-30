@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StoryPanel } from './StoryPanel'
-import { CB } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import type { Activity, Child } from '../../types'
 
@@ -48,14 +47,13 @@ describe('StoryPanel tap juice', () => {
     expect(CBSound.play).toHaveBeenCalledWith('unpop')
   })
 
-  it('washes the card green and stamps a star (not the word DONE) when all assignees are done', () => {
+  it('washes the card soft green and stamps a star (not the word DONE) when all assignees are done', () => {
     const { container } = render(
       <StoryPanel activity={task} crew={crew} isComplete={() => true} onToggle={() => {}} />,
     )
     const card = container.querySelector('[data-complete="true"]') as HTMLElement
     expect(card).not.toBeNull()
-    // jsdom may serialize the inline hex as rgb(); both are CB.green.
-    expect([CB.green, 'rgb(55, 180, 110)']).toContain(card.style.background)
+    expect(card.style.background.toLowerCase()).toMatch(/d8f0e0|rgb\(216,\s*240,\s*224\)/i)
     expect(screen.getByTestId('quest-done-stamp')).toHaveTextContent('★')
     expect(screen.queryByText('DONE!')).toBeNull()
     expect(screen.getByText('All done!')).toBeInTheDocument()

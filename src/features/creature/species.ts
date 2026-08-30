@@ -74,7 +74,7 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     emoji: '🐺',
     color: '#1E7AD4',
     clips: careClips('gearwolf', MC),
-    // run / celebrate etc. still WIP — rail falls back to idle until strips land
+    loco: locoClips('gearwolf', MC, ['run']),
   },
   {
     key: 'ember',

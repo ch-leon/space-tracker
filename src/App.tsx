@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AppProviders } from './contexts/AppProviders'
+import { isSupabaseConfigured } from './lib/supabase'
 import { Shell } from './features/shell/Shell'
 import { QuestsPage } from './features/quests/QuestsPage'
 import { FocusPage } from './features/focus/FocusPage'
@@ -35,6 +36,10 @@ const router = createBrowserRouter(
 )
 
 export default function App() {
+  // BAK-337: client seam is importable; feature contexts swap in BAK-338+.
+  if (import.meta.env.DEV && isSupabaseConfigured()) {
+    console.info('[supabase] configured')
+  }
   return (
     <AppProviders>
       <RouterProvider router={router} future={{ v7_startTransition: true }} />

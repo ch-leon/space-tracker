@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
-import { CBCaption, CBCompanionJourney, cbPanel, type CompanionTraveler } from '../../design-system'
+import { CBCaption, CBCompanionJourney, MC, mcPanel, type CompanionTraveler } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import { dowOf } from '../../lib/date'
 import { newlyPassedMilestones } from '../../lib/journey'
@@ -100,9 +100,8 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
       data-punch={punch || undefined}
       data-victory={victory || undefined}
       className="relative h-28 overflow-hidden sm:h-36"
-      style={cbPanel({
-        background: victory ? '#e8f6ff' : '#f4ecd8',
-        borderRadius: 16,
+      style={mcPanel({
+        background: victory ? '#e8f6ff' : MC.paper,
       })}
     >
       <CBCompanionJourney key={context} travelers={journeyTravelers} pathCenter="58%" />
@@ -113,9 +112,11 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
         </CBCaption>
       </div>
 
-      <div className="pointer-events-none absolute bottom-1.5 right-2 text-right text-cb-ink">
+      <div className="pointer-events-none absolute bottom-1.5 right-2 text-right" style={{ color: MC.ink }}>
         <span className="font-display text-lg leading-none sm:text-xl">{Math.round(stats.pct)}%</span>
-        <p className="font-body text-[10px] font-bold text-cb-mute">Companions move as you finish tasks</p>
+        <p className="font-body text-[10px] font-bold" style={{ color: MC.mute }}>
+          Companions move as you finish tasks
+        </p>
       </div>
     </section>
   )

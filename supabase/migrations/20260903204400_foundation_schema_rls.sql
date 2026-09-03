@@ -25,22 +25,24 @@ create table public.family (
   created_at timestamptz not null default now()
 );
 
--- Resolves the signed-in user's family. STABLE + SECURITY DEFINER so policies
--- can call it without recursive RLS on `family` during joins.
+-- Resolves the signed-in user's family. SECURITY INVOKER so the caller's
+-- family RLS applies (no definer privilege escalation via RPC).
 create or replace function public.current_family_id()
 returns uuid
 language sql
 stable
-security definer
+security invoker
 set search_path = public
 as $$
   select id from public.family where auth_user_id = auth.uid()
 $$;
 
 revoke all on function public.current_family_id() from public;
+revoke all on function public.current_family_id() from anon;
 grant execute on function public.current_family_id() to authenticated;
 
 -- Stamp family_id on join / child rows from the parent activity when omitted.
+-- Trigger-only — revoke EXECUTE from API roles below after create.
 create or replace function public.set_family_id_from_activity()
 returns trigger
 language plpgsql
@@ -56,6 +58,10 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.set_family_id_from_activity() from public;
+revoke all on function public.set_family_id_from_activity() from anon;
+revoke all on function public.set_family_id_from_activity() from authenticated;
 
 create table public.child (
   id uuid primary key default gen_random_uuid(),

@@ -34,6 +34,12 @@ export default defineConfig({
     // so collecting them either loads a second React — every hook call then throws — or
     // silently inflates the pass count with a stale copy of the suite. Both are fatal to
     // `npm test` as the gate .agent-loop/checks.yml treats it as.
-    exclude: [...configDefaults.exclude, '**/.worktrees/**', '**/worktrees/**'],
+    // RLS suite needs a live project + service_role — run via `npm run test:rls`.
+    exclude: [
+      ...configDefaults.exclude,
+      '**/.worktrees/**',
+      '**/worktrees/**',
+      '**/supabase/tests/**',
+    ],
   },
 })

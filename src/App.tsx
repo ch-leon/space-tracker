@@ -1,6 +1,8 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
 import { AppProviders } from './contexts/AppProviders'
 import { Shell } from './features/shell/Shell'
+import { RequireAuth } from './features/auth/RequireAuth'
+import { LoginPage } from './features/auth/LoginPage'
 import { QuestsPage } from './features/quests/QuestsPage'
 import { FocusPage } from './features/focus/FocusPage'
 import { DaysPage } from './features/days/DaysPage'
@@ -13,21 +15,27 @@ import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
 
 const router = createBrowserRouter(
   [
+    { path: 'login', element: <LoginPage /> },
     {
-      element: <Shell />,
+      element: <RequireAuth />,
       children: [
-        { index: true, element: <Navigate to="/quests" replace /> },
-        { path: 'quests', element: <QuestsPage /> },
-        { path: 'focus', element: <FocusPage /> },
-        { path: 'days', element: <DaysPage /> },
-        { path: 'creature', element: <CreaturePage /> },
-        { path: 'goals', element: <GoalsPage /> },
-        { path: 'shop', element: <ShopPage /> },
-        { path: 'family', element: <FamilyHqPage /> },
-        // Design-system preview gallery — dev/QA tool, stays out of the nav.
-        { path: 'preview', element: <PreviewGallery /> },
-        // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
-        { path: 'sprites', element: <SpriteGalleryPage /> },
+        {
+          element: <Shell />,
+          children: [
+            { index: true, element: <Navigate to="/quests" replace /> },
+            { path: 'quests', element: <QuestsPage /> },
+            { path: 'focus', element: <FocusPage /> },
+            { path: 'days', element: <DaysPage /> },
+            { path: 'creature', element: <CreaturePage /> },
+            { path: 'goals', element: <GoalsPage /> },
+            { path: 'shop', element: <ShopPage /> },
+            { path: 'family', element: <FamilyHqPage /> },
+            // Design-system preview gallery — dev/QA tool, stays out of the nav.
+            { path: 'preview', element: <PreviewGallery /> },
+            // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
+            { path: 'sprites', element: <SpriteGalleryPage /> },
+          ],
+        },
       ],
     },
   ],

@@ -29,6 +29,11 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
+    // Unit tests always run in local/CI auth mode. Live secrets are for `test:rls` / manual QA.
+    env: {
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
+    },
     // Only this checkout's own tests. Git worktrees for in-flight branches live in BOTH
     // `.worktrees/` and `.claude/worktrees/` (git-ignored). Each has its own node_modules,
     // so collecting them either loads a second React — every hook call then throws — or

@@ -1,5 +1,5 @@
-# Space Tracker — local Supabase CLI stub (BAK-337).
-# Project + secrets are Leon-gated (BAK-336). Migrations land in BAK-338.
+# Space Tracker — local Supabase CLI (BAK-338).
+# Cloud project: aptmsbimtuccduodzmsj (Space tracker). Secrets stay in .env / Cursor Secrets.
 
 project_id = "space-tracker"
 
@@ -9,7 +9,7 @@ port = 54321
 
 [db]
 port = 54322
-major_version = 15
+major_version = 17
 
 [studio]
 enabled = true

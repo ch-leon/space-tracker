@@ -30,6 +30,8 @@ export interface AuthValue {
 
 const AuthContext = createContext<AuthValue | null>(null)
 
+export { AuthContext }
+
 const LOCAL_VALUE: AuthValue = {
   mode: 'local',
   status: 'ready',

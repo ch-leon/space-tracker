@@ -213,7 +213,7 @@ function LocalStarLedgerProvider({ children }: { children: ReactNode }) {
         deleteGoal,
         redeemGoal,
       }),
-    [spends, goals, redeemedGoalIds, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal],
+    [spends, goals, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal],
   )
 
   return <StarLedgerContext.Provider value={value}>{children}</StarLedgerContext.Provider>
@@ -394,7 +394,7 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
         deleteGoal,
         redeemGoal,
       }),
-    [spends, goals, redeemedGoalIds, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal],
+    [spends, goals, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal],
   )
 
   return <StarLedgerContext.Provider value={value}>{children}</StarLedgerContext.Provider>

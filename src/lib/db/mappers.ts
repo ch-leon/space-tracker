@@ -13,7 +13,7 @@ import type {
   SpendKind,
   StarSpend,
   TimeBlock,
-} from '../types'
+} from '../../types'
 
 export type ChildRow = {
   id: string

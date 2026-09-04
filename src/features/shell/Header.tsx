@@ -1,4 +1,5 @@
 import { useAppSettings } from '../../contexts/AppSettingsContext'
+import { useAuth } from '../../contexts/AuthContext'
 import { CB } from '../../design-system'
 import { ParentModeControl } from './ParentModeControl'
 
@@ -6,6 +7,7 @@ import { ParentModeControl } from './ParentModeControl'
  * The "+ NEW PANEL" quick-add button lands with the activity modal (BAK-123). */
 export function Header() {
   const { soundEnabled, setSoundEnabled } = useAppSettings()
+  const { mode, signOut } = useAuth()
 
   return (
     <header
@@ -29,6 +31,17 @@ export function Header() {
         >
           {soundEnabled ? '🔊' : '🔇'}
         </button>
+        {mode === 'supabase' && (
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            aria-label="Sign out"
+            title="Sign out"
+            className="border-[3px] border-cb-ink bg-cb-paper-hi px-2 py-1 font-display text-xs tracking-wide cb-raise"
+          >
+            SIGN OUT
+          </button>
+        )}
         <ParentModeControl />
       </div>
     </header>

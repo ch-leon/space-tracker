@@ -1,14 +1,20 @@
 import { CB, type CBSpriteClip } from '../../design-system'
 
 /**
- * Static starter-species catalog — the seam the future creature-collection generalises.
- * Deliberately code, not data (same choice as the Star Shop's rewards.ts).
- * Sheet PNGs are authored art dropped into public/sprites/<key>/; until they exist,
+ * Static species catalog — starters (first-run picker) + collection unlocks.
+ * Sheet PNGs live at public/sprites/<key>/<clip>.png; until they exist,
  * CBSprite renders the species emoji fallback.
+ *
+ * Production packs (Mechanical Companions bible) are 128×128 × 8-frame strips.
+ * Legacy elemental starters remain 32×32 × 4 for old saves / emoji placeholders.
  */
 
 export const CLIP_NAMES = ['idle', 'eat', 'clean', 'train', 'sleep', 'celebrate', 'sad'] as const
 export type ClipName = (typeof CLIP_NAMES)[number]
+
+/** Locomotion clips — used on the Quests progress rail + mini-games, not care. */
+export const LOCO_CLIP_NAMES = ['run', 'jump'] as const
+export type LocoClipName = (typeof LOCO_CLIP_NAMES)[number]
 
 export interface CreatureSpecies {
   key: string
@@ -20,30 +26,121 @@ export interface CreatureSpecies {
   /** Card accent — one of the CB palette colors. */
   color: string
   clips: Record<ClipName, CBSpriteClip>
+  /** Optional locomotion strips (run / jump). Missing → locoClipFor falls back to idle. */
+  loco?: Partial<Record<LocoClipName, CBSpriteClip>>
 }
 
-/** Shared default frame metadata; per-clip values are tuned when real art lands. */
-function clip(speciesKey: string, name: ClipName): CBSpriteClip {
-  return { src: `/sprites/${speciesKey}/${name}.png`, frameWidth: 32, frameHeight: 32, frameCount: 4, fps: 6 }
+type FrameMeta = { frameWidth: number; frameHeight: number; frameCount: number }
+
+const MC: FrameMeta = { frameWidth: 128, frameHeight: 128, frameCount: 8 }
+const LEGACY: FrameMeta = { frameWidth: 32, frameHeight: 32, frameCount: 4 }
+
+function clip(speciesKey: string, name: string, meta: FrameMeta, fps: number): CBSpriteClip {
+  return { src: `/sprites/${speciesKey}/${name}.png`, ...meta, fps }
 }
 
-function clips(speciesKey: string): Record<ClipName, CBSpriteClip> {
-  return Object.fromEntries(CLIP_NAMES.map((n) => [n, clip(speciesKey, n)])) as Record<ClipName, CBSpriteClip>
+function careClips(speciesKey: string, meta: FrameMeta, fps: Partial<Record<ClipName, number>> = {}): Record<ClipName, CBSpriteClip> {
+  const defaults: Record<ClipName, number> = {
+    idle: 6,
+    eat: 8,
+    clean: 8,
+    train: 8,
+    sleep: 4,
+    celebrate: 8,
+    sad: 6,
+  }
+  return Object.fromEntries(
+    CLIP_NAMES.map((n) => [n, clip(speciesKey, n, meta, fps[n] ?? defaults[n])]),
+  ) as Record<ClipName, CBSpriteClip>
 }
 
+function locoClips(
+  speciesKey: string,
+  meta: FrameMeta,
+  which: readonly LocoClipName[],
+): Partial<Record<LocoClipName, CBSpriteClip>> {
+  const fps: Record<LocoClipName, number> = { run: 10, jump: 10 }
+  return Object.fromEntries(which.map((n) => [n, clip(speciesKey, n, meta, fps[n])])) as Partial<
+    Record<LocoClipName, CBSpriteClip>
+  >
+}
+
+/** Day-one picker. Gearwolf first; legacy elementals kept for old localStorage saves. */
 export const STARTER_SPECIES: readonly CreatureSpecies[] = [
-  { key: 'ember', name: 'Ember', description: 'A fiery little hothead with a big heart.', emoji: '🔥', color: CB.red, clips: clips('ember') },
-  { key: 'splash', name: 'Splash', description: 'A bubbly water sprite who loves bath time.', emoji: '💧', color: CB.blue, clips: clips('splash') },
-  { key: 'sprout', name: 'Sprout', description: 'A leafy pal who grows on you.', emoji: '🌱', color: CB.green, clips: clips('sprout') },
-  { key: 'zappy', name: 'Zappy', description: 'A crackling spark that never sits still.', emoji: '⚡', color: CB.yellow, clips: clips('zappy') },
+  {
+    key: 'gearwolf',
+    name: 'Gearwolf',
+    description: 'Loyal, brave, and full of energy. Loyalty crystal.',
+    emoji: '🐺',
+    color: '#1E7AD4',
+    clips: careClips('gearwolf', MC),
+    loco: locoClips('gearwolf', MC, ['run']),
+  },
+  {
+    key: 'ember',
+    name: 'Ember',
+    description: 'A fiery little hothead with a big heart.',
+    emoji: '🔥',
+    color: CB.red,
+    clips: careClips('ember', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
+  },
+  {
+    key: 'splash',
+    name: 'Splash',
+    description: 'A bubbly water sprite who loves bath time.',
+    emoji: '💧',
+    color: CB.blue,
+    clips: careClips('splash', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
+  },
+  {
+    key: 'sprout',
+    name: 'Sprout',
+    description: 'A leafy pal who grows on you.',
+    emoji: '🌱',
+    color: CB.green,
+    clips: careClips('sprout', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
+  },
+  {
+    key: 'zappy',
+    name: 'Zappy',
+    description: 'A crackling spark that never sits still.',
+    emoji: '⚡',
+    color: CB.yellow,
+    clips: careClips('zappy', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
+  },
 ]
 
-/** Lookup by key; unknown keys fall back to the first starter (defensive for old saves). */
+/** Adventure / unlock roster — not shown on the first-run starter picker. */
+export const COLLECTION_SPECIES: readonly CreatureSpecies[] = [
+  {
+    key: 'sabertiger',
+    name: 'Sabertiger',
+    description: 'A clockwork saber-tooth. Loyal hunter with an Ember core.',
+    emoji: '🐯',
+    color: '#E25A1A',
+    clips: careClips('sabertiger', MC),
+    loco: locoClips('sabertiger', MC, LOCO_CLIP_NAMES),
+  },
+]
+
+const ALL_SPECIES: readonly CreatureSpecies[] = [...STARTER_SPECIES, ...COLLECTION_SPECIES]
+
+/** Lookup by key across starters + collection; unknown keys fall back to first starter. */
 export function speciesFor(key: string): CreatureSpecies {
-  return STARTER_SPECIES.find((s) => s.key === key) ?? STARTER_SPECIES[0]
+  return ALL_SPECIES.find((s) => s.key === key) ?? STARTER_SPECIES[0]
+}
+
+/** Every registered species (gallery + rail fallbacks). */
+export function allSpecies(): readonly CreatureSpecies[] {
+  return ALL_SPECIES
 }
 
 /** Clip lookup with idle fallback so features never crash on not-yet-authored art. */
 export function clipFor(species: CreatureSpecies, name: ClipName): CBSpriteClip {
   return species.clips[name] ?? species.clips.idle
+}
+
+/** Locomotion clip; falls back to idle when run/jump is not authored yet. */
+export function locoClipFor(species: CreatureSpecies, name: LocoClipName): CBSpriteClip {
+  return species.loco?.[name] ?? species.clips.idle
 }

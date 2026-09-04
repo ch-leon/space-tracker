@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
+import { useCreature } from '../../hooks/useCreature'
 import { dateForDayInWeek } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
-import { CB, CBFlyStar, cbPanel } from '../../design-system'
+import { MC, mcPanel } from '../../design-system'
+import { SEED_CREATURES } from '../../data/seed'
+import { clipFor, speciesFor } from '../creature/species'
 import { DayPicker } from './DayPicker'
 import { CrewFilter } from './CrewFilter'
 import { ChapterStrip } from './ChapterStrip'
@@ -20,18 +23,20 @@ const BLOCKS: { block: TimeBlock; label: string }[] = [
   { block: 'BEDTIME', label: 'BEDTIME' },
 ]
 
+/** Demo species for seed kids until they adopt — keeps the rail lively without writing st_creatures. */
+const DEMO_SPECIES: Record<string, string> = Object.fromEntries(SEED_CREATURES.map((c) => [c.childId, c.speciesKey]))
+
 export function QuestsPage() {
   const { activities, children: crew, completions, isComplete, saveActivity, deleteActivity } = useFamily()
   const { selectedDay, setSelectedDay, filterChild, setFilterChild, parentMode } = useAppSettings()
   const stars = useStars()
+  const { creatureFor } = useCreature()
 
   const [activityModal, setActivityModal] = useState<{ open: boolean; editing?: Activity }>({ open: false })
 
   const date = useMemo(() => dateForDayInWeek(selectedDay), [selectedDay])
 
-  // When a crew filter is active, the whole scoreboard (jar tally + rocket) scopes to
-  // that child's own tasks + bonus stars — not the family aggregate — matching the
-  // "<Name>'s jar" label. `statsFor`'s optional childId does this scoping for us.
+  // When a crew filter is active, progress scopes to that child's own tasks.
   const dayStats = stars.statsFor(selectedDay, date, filterChild ?? undefined)
 
   const boardActivities = useMemo(
@@ -45,6 +50,29 @@ export function QuestsPage() {
   const showCelebration = landingReady && celebrationDismissedFor !== dismissKey
 
   const filteredChild = filterChild ? crew.find((c) => c.id === filterChild) : undefined
+
+  const speciesKeyFor = (childId: string) =>
+    creatureFor(childId)?.speciesKey ?? DEMO_SPECIES[childId] ?? 'gearwolf'
+
+  const companionFor = (childId: string) => {
+    const species = speciesFor(speciesKeyFor(childId))
+    return {
+      idle: clipFor(species, 'idle'),
+      celebrate: clipFor(species, 'celebrate'),
+      emoji: species.emoji,
+    }
+  }
+
+  const railTravelers = useMemo(() => {
+    const kids = filteredChild ? [filteredChild] : crew
+    return kids.map((child) => ({
+      child,
+      speciesKey: speciesKeyFor(child.id),
+      pct: stars.statsFor(selectedDay, date, child.id).pct,
+    }))
+    // speciesKeyFor closes over creatureFor; list identity is enough for memo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredChild, crew, creatureFor, stars, selectedDay, date])
 
   useEffect(() => {
     if (dayStats.pct < 100 || celebrationDismissedFor === dismissKey) {
@@ -62,21 +90,8 @@ export function QuestsPage() {
     const id = window.setTimeout(() => setLandingReady(true), LANDING_BEAT_MS)
     return () => window.clearTimeout(id)
   }, [dayStats.pct, dismissKey, celebrationDismissedFor])
-  const stripRef = useRef<HTMLElement>(null)
-  const flyerSeq = useRef(0)
-  const [flyers, setFlyers] = useState<{ id: number; from: { x: number; y: number }; to: { x: number; y: number } }[]>(
-    [],
-  )
 
-  const onCompleteJuice = (origin: DOMRect) => {
-    const dest = stripRef.current?.getBoundingClientRect()
-    const from = { x: origin.left + origin.width / 2, y: origin.top + origin.height / 2 }
-    const to = dest
-      ? { x: dest.left + dest.width * 0.55, y: dest.top + dest.height * 0.58 }
-      : { x: from.x, y: from.y - 80 }
-    flyerSeq.current += 1
-    setFlyers((f) => [...f, { id: flyerSeq.current, from, to }])
-  }
+  const stripRef = useRef<HTMLElement>(null)
 
   return (
     <div>
@@ -86,27 +101,24 @@ export function QuestsPage() {
           crew={crew}
           filterChild={filterChild}
           onSelect={setFilterChild}
-          starsFor={(childId) => stars.statsFor(selectedDay, date, childId).earned}
+          companionFor={companionFor}
         />
       </div>
 
-      <MissionStrip
-        ref={stripRef}
-        selectedDay={selectedDay}
-        filteredChild={filteredChild}
-        crew={crew}
-        stats={dayStats}
-      />
-
       {boardActivities.length === 0 ? (
-        <div className="mt-6 text-center" style={cbPanel({ padding: 32, background: CB.paperHi })}>
-          <p className="font-display text-2xl">A BLANK PAGE!</p>
-          <p className="mt-1 font-body text-sm text-cb-mute">No quests for this day yet.</p>
+        <div className="mt-6 text-center" style={mcPanel({ padding: 32 })}>
+          <p className="font-display text-2xl" style={{ color: MC.ink }}>
+            A BLANK PAGE!
+          </p>
+          <p className="mt-1 font-body text-sm" style={{ color: MC.mute }}>
+            No quests for this day yet.
+          </p>
           {parentMode && (
             <button
               type="button"
               onClick={() => setActivityModal({ open: true, editing: undefined })}
-              className="mt-3 border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display"
+              className="mt-3 rounded-xl px-4 py-2 font-display"
+              style={{ border: `2px solid ${MC.ink}`, background: MC.gold, color: MC.ink }}
             >
               + WRITE PANEL ONE!
             </button>
@@ -125,14 +137,15 @@ export function QuestsPage() {
               isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
               onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
               onEditActivity={parentMode ? (a) => setActivityModal({ open: true, editing: a }) : undefined}
-              onCompleteJuice={onCompleteJuice}
+              companionFor={companionFor}
             />
           ))}
           {parentMode && (
             <button
               type="button"
               onClick={() => setActivityModal({ open: true, editing: undefined })}
-              className="mt-6 w-full border-[3px] border-dashed border-cb-ink py-3 font-display text-cb-mute"
+              className="mt-6 w-full rounded-xl py-3 font-display"
+              style={{ border: `2px dashed ${MC.ink}`, color: MC.mute }}
             >
               TO BE CONTINUED… ADD A PANEL!
             </button>
@@ -140,14 +153,15 @@ export function QuestsPage() {
         </>
       )}
 
-      {flyers.map((f) => (
-        <CBFlyStar
-          key={f.id}
-          from={f.from}
-          to={f.to}
-          onDone={() => setFlyers((cur) => cur.filter((x) => x.id !== f.id))}
+      <div className="mt-6">
+        <MissionStrip
+          ref={stripRef}
+          selectedDay={selectedDay}
+          filteredChild={filteredChild}
+          travelers={railTravelers}
+          stats={{ pct: dayStats.pct }}
         />
-      ))}
+      </div>
 
       {showCelebration && (
         <Celebration

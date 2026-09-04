@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { CLIP_NAMES, STARTER_SPECIES, clipFor, speciesFor } from './species'
+import {
+  CLIP_NAMES,
+  COLLECTION_SPECIES,
+  STARTER_SPECIES,
+  clipFor,
+  locoClipFor,
+  speciesFor,
+} from './species'
 
 describe('starter species registry', () => {
   it('offers at least 3 starters with unique keys', () => {
@@ -8,8 +15,12 @@ describe('starter species registry', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
+  it('lists gearwolf as the first starter', () => {
+    expect(STARTER_SPECIES[0].key).toBe('gearwolf')
+  })
+
   it('every species declares every clip with sane metadata', () => {
-    for (const species of STARTER_SPECIES) {
+    for (const species of [...STARTER_SPECIES, ...COLLECTION_SPECIES]) {
       for (const name of CLIP_NAMES) {
         const clip = species.clips[name]
         expect(clip.src).toContain(`/sprites/${species.key}/`)
@@ -19,14 +30,31 @@ describe('starter species registry', () => {
     }
   })
 
+  it('sabertiger collection pack is 128×8 with run + jump', () => {
+    const saber = speciesFor('sabertiger')
+    expect(COLLECTION_SPECIES.some((s) => s.key === 'sabertiger')).toBe(true)
+    expect(saber.clips.idle.frameWidth).toBe(128)
+    expect(saber.clips.idle.frameCount).toBe(8)
+    expect(saber.loco?.run?.frameCount).toBe(8)
+    expect(locoClipFor(saber, 'run').src).toContain('/run.png')
+  })
+
+  it('gearwolf has a provisional run loco clip and falls back to idle for jump', () => {
+    const wolf = speciesFor('gearwolf')
+    expect(wolf.loco?.run?.src).toContain('/run.png')
+    expect(locoClipFor(wolf, 'run').src).toContain('/run.png')
+    expect(wolf.loco?.jump).toBeUndefined()
+    expect(locoClipFor(wolf, 'jump')).toBe(wolf.clips.idle)
+  })
+
   it('speciesFor finds by key and falls back to the first starter for unknown keys', () => {
     expect(speciesFor('ember').key).toBe('ember')
+    expect(speciesFor('sabertiger').key).toBe('sabertiger')
     expect(speciesFor('nonsense').key).toBe(STARTER_SPECIES[0].key)
   })
 
   it('clipFor falls back to idle for a clip name the species lacks', () => {
     const species = STARTER_SPECIES[0]
-    // simulate art-not-ready by asking for a clip we removed
     const stripped = { ...species, clips: { ...species.clips } }
     // @ts-expect-error — deliberately deleting to simulate missing art
     delete stripped.clips.celebrate

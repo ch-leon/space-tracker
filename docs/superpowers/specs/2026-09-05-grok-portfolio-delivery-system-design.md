@@ -4,6 +4,8 @@
 
 **Operating amendment — 2026-09-06:** Leon's accepted-risk decision and user confirmation amend the pilot conditions below; they are not new account observations. The capability/Plan 1 verdict is **CONDITIONAL**. Plan 2 remains held until one safe documentation-only handoff proves the exact Notion source, repository/branch routing, and native Grok-to-Cursor delegation. This amendment does not authorize product-code edits, merging, deployment, secrets changes, or other irreversible actions; the complete delivery path below remains a future gated design.
 
+**Bot-topology amendment — 2026-09-07:** Leon approved a two-Bot Space Tracker pilot. `Space Tracker Product Manager` owns product context, backlog preparation, and Draft ticket quality. The existing `Space Tracker Delivery` Bot becomes `Space Tracker Delivery Manager` and owns validation, locking, Cursor delegation, verification orchestration, bounded retries, and delivery receipts. Neither Bot may mark a Work Item `Ready`, implement product code, approve its own technical evidence, merge, or deploy. Fresh Cursor agents remain the implementer and independent verifier. This is role and context separation, not a security boundary; both Bots share Leon's Grok computer.
+
 ### 2026-09-06 operating decision and evidence classes
 
 - **USER DECISION:** The repository is `ch-leon/space-tracker`. `leon/bak-family-goals-purchase-history` is an old feature branch and documentation import source only, never the repository identity or automation baseline. The clean setup branch is `leon/pp-delivery-system`, based on `origin/main` at `b29fc370a86dab84148e56677a56bbeb9e3510ab`. Future personal-project ticket branches use `leon/pp-<ticket-id>-<slug>` unless the ticketing integration requires an exact generated name.
@@ -88,7 +90,13 @@ For new or materially revised product documents, Notion is canonical. Existing p
 ```text
 Leon
   |
-  | changes a valid ticket to Ready
+  | shares an idea, objective, or decision
+  v
+Space Tracker Product Manager
+  |-- maintains product context and backlog hygiene
+  |-- turns ideas into Draft work packets
+  `-- proposes measurable acceptance criteria
+  |
   v
 Notion control plane
   |-- Personal Projects
@@ -96,8 +104,10 @@ Notion control plane
   |-- Work Items
   `-- Delivery Runs
   |
+Leon reviews and changes a valid ticket to Ready
+  |
   v
-Grok Personal Projects Coordinator
+Space Tracker Delivery Manager
   |-- validates readiness and staleness
   |-- snapshots the delivery contract
   |-- creates a dispatch lock and Delivery Run
@@ -124,21 +134,34 @@ Grok Personal Projects Coordinator
 
 Notion holds product intent and delivery status. It is not an execution filesystem and does not contain canonical copies of technical plans or code.
 
-#### Grok Personal Projects Coordinator
+#### Space Tracker Product Manager
 
-One coordinator is sufficient for the pilot. Its job is operational:
+The Product Manager owns the quality of intent before authorization:
 
-- maintain portfolio and ticket hygiene;
-- propose specifications, decisions, and work items;
-- validate `Ready` items;
-- route approved work;
-- monitor delivery;
-- reconcile evidence;
+- maintain current product context, objectives, decisions, and backlog hygiene;
+- turn Leon's rough ideas and conversations into `Inbox` or `Draft` items;
+- propose specifications, dependencies, measurable acceptance criteria, non-goals, risks, and verification methods;
+- surface conflicts and decisions that require Leon;
+- prepare concise portfolio and project updates linked to authoritative sources.
+
+The Product Manager may create or refine `Inbox`, `Draft`, and `Needs input` items. It must not mark an item `Ready`, create a Delivery Run, dispatch an executor, edit product code, merge, or deploy.
+
+#### Space Tracker Delivery Manager
+
+The Delivery Manager owns the operational path after Leon authorizes a ticket:
+
+- inspect only `Ready`, unblocked Space Tracker work;
+- validate authorization, ticket version, source freshness, risk, environment, rollback policy, and budget;
+- atomically claim the approved packet and prevent duplicate active dispatches;
+- snapshot the immutable work packet and create the append-only Delivery Run;
+- delegate implementation and independent verification to separate Cursor agents;
+- enforce attempt, time, and cost limits;
+- reconcile evidence and write the non-technical receipt;
 - report completion, failure, or a required decision.
 
-Grok may create or refine `Inbox`, `Draft`, and `Needs input` items. It must never move an item to `Ready`.
+The Delivery Manager must not change product scope, weaken acceptance criteria, mark an item `Ready`, implement product code, accept its own unsupported claim as evidence, merge, or deploy.
 
-Grok Bots for one user share a persistent computer, files, browser sessions, and logins. Leon accepts this constraint for the personal-project pilot as of 2026-09-06; Bot names are not a security boundary. Define the coordinator's identity/remit, exact Space Tracker Notion and Git starting locations, and explicit source/action allowlists. The Bot must not access or reuse unrelated projects, including Code Heroes. Shared-environment visibility alone is not a blocker.
+The two Bots have distinct roles, conversations, and enabled adapters, but Grok Bots for one user share a persistent computer, files, browser sessions, and logins. Bot names are not a security boundary. Each description must contain the exact Space Tracker Notion and Git starting locations, explicit source/action allowlists, and the instruction never to access or reuse unrelated projects, including Code Heroes. Notion and Git remain the handoff record; Bot memory and chat are not canonical project state.
 
 #### Cursor executor
 
@@ -322,7 +345,7 @@ Before dispatch, all of these must be true:
 - No active dispatch exists for the Work Item.
 - No other Space Tracker delivery is active during the pilot.
 
-If an approved ticket changes after authorization, the calculated ticket version changes. Grok must clear the previous readiness validation and return the item to `Draft`; Leon re-authorizes the new version.
+If an approved ticket changes after authorization, the calculated ticket version changes. The Delivery Manager must clear the previous readiness validation and return the item to `Draft`; Leon re-authorizes the new version.
 
 ## 7. Portable delivery contract
 
@@ -334,14 +357,20 @@ Proposed repository shape:
 AGENTS.md
 .agents/
   skills/
-    deliver-ready-ticket/
+    packet-authoring/
       SKILL.md
       references/
         work-packet.md
         evidence-contract.md
-    verify-delivery/
+    claim-and-dispatch/
       SKILL.md
-    publish-delivery-receipt/
+    isolated-execution/
+      SKILL.md
+    verify-and-review/
+      SKILL.md
+    bounded-retry-and-debug/
+      SKILL.md
+    delivery-run/
       SKILL.md
 scripts/
   delivery/
@@ -355,9 +384,21 @@ scripts/
 
 Project skills contain the reusable delivery procedures. Deterministic helpers validate inputs and receipts so a different model cannot relax a gate by interpretation.
 
+The minimum portable catalogue is:
+
+1. **`packet-authoring`** — produce a complete, versionable work packet with stable acceptance-criterion and non-goal identifiers, verification methods, risk, scope, dependencies, and required evidence.
+2. **`claim-and-dispatch`** — enforce Leon's `Ready` gate, the kill switch, source freshness, budget, and an atomic `packet ID + packet hash` claim before creating a unique run ID.
+3. **`isolated-execution`** — define the platform-neutral base-SHA, branch/workspace, scoped-change, test, commit, and PR contract.
+4. **`verify-and-review`** — require a fresh verifier, the exact reviewed commit SHA, objective evidence for every acceptance criterion, required checks, and a strict PASS or FAIL.
+5. **`bounded-retry-and-debug`** — reproduce and diagnose failures, preserve previous attempts, cap time/cost/retries, and escalate ambiguity or repeated failure to Leon.
+6. **`delivery-run`** — append one immutable record per attempt with packet version, executor, branch, commits, PR, checks, evidence, cost, retry count, and terminal result.
+
+The catalogue adapts control-flow ideas from Finn-loop, Superpowers, Compound Engineering, and Matt Pocock's skills. Project-owned text and code will be written for this workflow rather than copied wholesale. Any later direct reuse must be recorded with its source and licence notice.
+
 ### Platform adapters
 
-- **Grok adapter:** a saved Grok skill that reads the current contract from the checked-out repository, validates its version, creates the Delivery Run, and delegates to Cursor. The saved skill is not a second canonical workflow.
+- **Product Manager adapter:** a thin saved Grok skill that opens the registered Space Tracker Notion and Git sources and applies `packet-authoring`. It may prepare Draft work but cannot authorize or dispatch it.
+- **Delivery Manager adapter:** a thin saved Grok skill that reads the current repository contract, applies `claim-and-dispatch`, creates Delivery Runs, delegates to Cursor, enforces `bounded-retry-and-debug`, and publishes via `delivery-run`. It is not a second canonical workflow.
 - **Cursor adapter:** Cursor discovers the versioned `.agents/skills/` package and `AGENTS.md` in the repository.
 - **Claude adapter (later):** preserves `CLAUDE.md`, adds only the minimum skill/command wrapper necessary to consume the same work packet and evidence schema.
 - **GPT adapter (later):** uses the relevant Codex, ChatGPT Work, CLI, or API execution surface only after a separate capability and credential review.
@@ -366,17 +407,17 @@ Project skills contain the reusable delivery procedures. Deterministic helpers v
 
 1. **Authorize:** Leon changes a validated Work Item to `Ready`.
 2. **Detect:** during the pilot, Leon may ask Grok to deliver the item immediately. A low-frequency, silent Ready-item routine is enabled only after the manual path is reliable.
-3. **Validate:** Grok applies every Ready invariant and source-staleness check.
-4. **Lock:** Grok creates an idempotent dispatch ID, writes a queued Delivery Run, and changes the item to `In progress`.
-5. **Snapshot:** Grok records the ticket version, base commit, linked product-document versions, workflow-contract version, risk, environment, and rollback policy.
-6. **Dispatch:** Grok starts one Cursor Cloud Agent with the immutable work packet.
+3. **Validate:** the Delivery Manager applies every Ready invariant and source-staleness check without changing scope or acceptance criteria.
+4. **Lock:** the Delivery Manager atomically claims the approved packet version, creates an idempotent dispatch ID, writes a queued Delivery Run, and changes the item to `In progress`.
+5. **Snapshot:** the Delivery Manager records the ticket version, base commit, linked product-document versions, workflow-contract version, risk, environment, and rollback policy.
+6. **Dispatch:** the Delivery Manager starts one Cursor Cloud Agent with the immutable work packet.
 7. **Implement:** Cursor creates an isolated branch, proves tests red before the behavioral change when applicable, implements the smallest scoped change, runs required checks, and opens a PR.
 8. **Verify:** a fresh Cursor agent checks the diff, reruns the ticket's verification plan, and writes a PASS/FAIL report mapped to every AC.
-9. **Remediate:** on FAIL, Grok returns the report to the implementer and creates a new Delivery Run attempt. The original report remains immutable.
+9. **Remediate:** on FAIL, the Delivery Manager returns the report to the implementer and creates a new Delivery Run attempt within the approved limits. The original report remains immutable.
 10. **Merge:** after required CI and independent verification pass, GitHub auto-merges the PR.
 11. **Deploy:** CI/CD deploys the merged commit to the declared environment.
 12. **Smoke test:** a fresh live check verifies the changed outcome against the deployed URL and confirms the reported version/commit.
-13. **Close:** on PASS, Grok completes the Delivery Run and Work Item, and writes the non-technical receipt.
+13. **Close:** on PASS, the Delivery Manager completes the Delivery Run and Work Item, and writes the non-technical receipt.
 14. **Roll back:** on live failure, automation rolls back where supported, verifies the restored version, records both versions, and marks the ticket `Blocked`.
 
 ## 9. Evidence and the non-developer receipt
@@ -484,15 +525,16 @@ These Git observations were made from the local checkout on 2026-09-05 without r
 ### Phase 2 — Install the portable core
 
 - Add complementary `AGENTS.md` guidance.
-- Add project-level portable skills and deterministic validators.
+- Add the six project-level portable skills and deterministic validators.
 - Map `.agent-loop/` risk, checks, review, done criteria, and receipts into the common contract.
 - Add deployment, smoke, rollback, and receipt validation only after the hosting target is selected.
 
 ### Phase 3 — Prove Grok to Cursor
 
 - Verify eligible Grok/Cursor plans, current privacy settings, GitHub access, Notion access, Cloud Agent delegation, and approval behavior.
-- Create one Personal Projects Coordinator with narrow access.
-- Install its thin coordinator skill.
+- Reconfigure the existing `Space Tracker Delivery` Bot as `Space Tracker Delivery Manager` with the narrow Delivery Manager adapter.
+- Create `Space Tracker Product Manager` with the narrow Product Manager adapter.
+- Enable only the skills each Bot needs for its role.
 - Generate a work packet from a non-Ready ticket without writing code.
 - Compare the packet with the authoritative Notion and Git sources.
 

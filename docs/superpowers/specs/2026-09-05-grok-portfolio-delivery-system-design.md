@@ -87,6 +87,8 @@ For new or materially revised product documents, Notion is canonical. Existing p
 
 ## 4. System architecture
 
+Visual companion: [Space Tracker AI delivery system](../../operations/grok-portfolio/space-tracker-delivery-system.png) ([editable Excalidraw source](../../operations/grok-portfolio/space-tracker-delivery-system.excalidraw)).
+
 ```text
 Leon
   |

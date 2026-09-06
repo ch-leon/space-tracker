@@ -10,7 +10,7 @@
 - **Immutable base SHA:** fa0db6a07da7d64a4257000e14398933b9c8569f
 - **Cursor run ID or URL:** bc-4b7756b2-167a-4470-8b92-b079ce084e35 (https://cursor.com/agents/bc-4b7756b2-167a-4470-8b92-b079ce084e35)
 - **Working branch:** cursor/grok-cursor-handoff-4e35
-- **Commit SHA:** pending-after-commit
+- **Commit SHA:** b21fce64cbe8511c3377969b41dd0381cad76ca0
 - **Exact changed-file list:**
   - docs/operations/grok-portfolio/grok-cursor-handoff-proof.md
 - **Verification result:** `git diff --check` passed (exit 0, no whitespace errors). Only this one new file differs from immutable base `fa0db6a07da7d64a4257000e14398933b9c8569f`.

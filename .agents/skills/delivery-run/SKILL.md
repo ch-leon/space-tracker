@@ -100,8 +100,13 @@ The v1 merge provenance is squash-only, matching `.agent-loop/project.yml`:
 the PR base ref and base SHA equal the packet's intended target and approved
 `baseCommit`, the PR head SHA equals the verifier-only `verifierHead`, and
 GitHub `merge_commit_sha` equals `receipt.git.mergeCommit`.
-Reconcile from a clean detached checkout of the exact remote target-base SHA;
-the remote base ref must resolve to `receipt.git.mergeCommit` after merge.
+Immediately before invoking squash merge, the GitHub/merge adapter must
+atomically or conditionally re-read the protected target-base ref and prove it
+still equals the packet's approved `baseCommit`; otherwise do not merge and
+fail closed for reconciliation. After merge, reconcile from a clean detached
+checkout of the exact remote merge SHA. The current protected base ref may
+equal `receipt.git.mergeCommit` or contain it as an ancestor; it may advance
+after this merge and must not be required to remain equal to it.
 Require `receipt.git.headCommit == verifierHead`, and require the squash merge
 commit to have exactly one parent equal to the approved packet
 `baseCommit`. Do not require verifier-head ancestry: in a squash merge it is
@@ -156,13 +161,16 @@ replace an event, receipt, artifact, or prior attempt.
 ### Leon-only cancellation before merge
 
 Before merge, Leon may cancel an active attempt. The adapter must atomically
-CAS the active Run to `Cancelled` and the Work Item to `Cancelled`, using the
-current revisions and fencing token. It must interrupt the active Cursor agent,
-prevent merge, and preserve the PR, commits, and all evidence. Append terminal
-cancellation evidence containing the reason, Leon's canonical authorization,
-attempt/run identity, and the current PR/commit state. It must never fabricate
-PASS evidence. A `Cancelled` run cannot be retried; new work requires a new
-Draft and a new Leon `Ready` authorization.
+CAS the active Run to `Cancelled` and the active Work Item to `Blocked`, using
+the current revisions and fencing token. The Work Item transition must include
+Leon's cancellation reason and evidence. It must interrupt the active Cursor
+agent, prevent merge, and preserve the PR, commits, and all evidence. Append
+terminal cancellation evidence containing the reason, Leon's canonical
+authorization, attempt/run identity, and the current PR/commit state. It must
+never fabricate PASS evidence. A `Cancelled` run cannot be retried; new work
+requires a new Draft and a new Leon `Ready` authorization. A Draft or Ready
+Work Item without an active run may be moved to Work Item `Cancelled` by Leon
+outside this path.
 
 Cancellation is forbidden after merge; use the normal `Failed` or `Rolled
 back` path. The current v1 receipt schema does not include `Cancelled`, so do
@@ -209,12 +217,16 @@ and the Work Item `Blocked`.
 An active duplicate invocation with the same `(dispatchId, attempt)` returns
 or resumes the existing run. It creates no new run, agent, PR, claim, or status
 rewrite. A different packet/hash, run identity, owner, or other conflicting
-claim terminalizes the new operation `Failed` (or leaves the existing run
-active under its recovery policy), CASes the Work Item `Blocked`, and preserves
-the original run. Same-terminal invocation is idempotent: return the existing
-receipt only when its bytes, digest, terminal state, and identity anchors match.
-Any mismatch, concurrent writer, lost fencing token, or ambiguous external
-result is a blocker, not permission to rewrite a conflicting receipt.
+claim must trigger reread-and-reconcile. A stale or conflicting invocation
+must not terminalize the run or CAS the Work Item `Blocked`, because it may no
+longer own the current revision/fence; it stops without mutating another
+writer's records. Only if the reread proves this invocation still holds the
+current expected ownership, revision, and fence may it append `Failed` and
+atomically CAS the Work Item `Blocked`. Same-terminal invocation is idempotent:
+return the existing receipt only when its bytes, digest, terminal state, and
+identity anchors match. Any mismatch, concurrent writer, lost fencing token,
+or ambiguous external result is a blocker, not permission to rewrite a
+conflicting receipt.
 
 ## Ticket transitions and terminal rules
 

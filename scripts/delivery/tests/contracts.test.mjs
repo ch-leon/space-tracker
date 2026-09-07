@@ -689,6 +689,49 @@ test("Failed and Blocked receipts require a classified actionable failure", () =
   }
 });
 
+test("Failed and Blocked receipts reject malformed supplied deployment, smoke, and rollback results", () => {
+  for (const status of ["Failed", "Blocked"]) {
+    const receipt = validReceipt();
+    receipt.status = status;
+    receipt.failure = { class: "verification", summary: "Inspect the failed delivery evidence." };
+    receipt.deployment = {
+      environment: "Local",
+      status: "FAIL",
+      url: 42,
+      commit: {},
+    };
+    receipt.smoke = {
+      environment: "Local",
+      status: "FAIL",
+      url: {},
+      evidence: 42,
+      commit: [],
+    };
+    receipt.rollback = {
+      status: "anything",
+      failedVersion: {},
+      restoredVersion: 42,
+      undoPath: " ",
+      evidence: [],
+    };
+    const errors = validateReceipt(receipt, packetWithIdentity());
+    for (const [path, code] of [
+      ["deployment.url", "invalid_type"],
+      ["deployment.commit", "invalid_type"],
+      ["smoke.url", "invalid_type"],
+      ["smoke.evidence", "invalid_type"],
+      ["smoke.commit", "invalid_type"],
+      ["rollback.status", "invalid_status"],
+      ["rollback.failedVersion", "invalid_type"],
+      ["rollback.restoredVersion", "invalid_type"],
+      ["rollback.undoPath", "blank"],
+      ["rollback.evidence", "invalid_type"],
+    ]) {
+      assert.ok(errors.some((error) => error.path === path && error.code === code), `${status}: ${path}`);
+    }
+  }
+});
+
 test("receipt identity must match its approved work packet", () => {
   const changes = [
     ["ticket version", (receipt) => { receipt.ticket.version = "0".repeat(64); }, "ticket.version"],

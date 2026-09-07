@@ -712,6 +712,43 @@ function requiredNull(errors, object, key, path) {
   return true;
 }
 
+function optionalNullableString(errors, object, key, path, format = null) {
+  if (!hasOwn(object, key) || object[key] === undefined || object[key] === null) return false;
+  if (typeof object[key] !== "string") {
+    error(errors, path, "invalid_type", "Expected null or a string.");
+    return false;
+  }
+  if (!isNonBlankString(object[key])) {
+    error(errors, path, format === "url" ? "invalid_url" : "blank", format === "url"
+      ? "Expected an absolute HTTP(S) URL."
+      : "Value must not be blank.");
+    return false;
+  }
+  if (format === "url") {
+    try {
+      const protocol = new URL(object[key]).protocol;
+      if (protocol !== "http:" && protocol !== "https:") throw new Error("unsupported protocol");
+    } catch {
+      error(errors, path, "invalid_url", "Expected an absolute HTTP(S) URL.");
+      return false;
+    }
+  }
+  if (format === "commit" && !COMMIT_PATTERN.test(object[key])) {
+    error(errors, path, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+    return false;
+  }
+  return true;
+}
+
+function validateNestedStatus(errors, object, key, path, label) {
+  if (!requiredString(errors, object, key, path)) return null;
+  if (object[key] !== "PASS" && object[key] !== "FAIL" && object[key] !== "not-required") {
+    error(errors, path, "invalid_status", `${label} status must be PASS, FAIL, or not-required.`);
+    return null;
+  }
+  return object[key];
+}
+
 function validateReceiptTimestamp(errors, receipt, key) {
   const path = key;
   if (!requiredString(errors, receipt, key, path)) return null;
@@ -853,11 +890,15 @@ function validateDeployment(errors, deployment, packet) {
   if (environmentValid && deployment.environment !== packet.delivery.environment) {
     error(errors, "deployment.environment", "packet_mismatch", "Environment must match the approved work packet.");
   }
-  const statusValid = requiredString(errors, deployment, "status", "deployment.status");
-  if (statusValid && deployment.status !== "PASS" && deployment.status !== "not-required" && deployment.status !== "FAIL") {
-    error(errors, "deployment.status", "invalid_status", "Deployment status must be PASS, FAIL, or not-required.");
+  const status = validateNestedStatus(errors, deployment, "status", "deployment.status", "Deployment");
+  if (status === "PASS") {
+    requireHttpUrl(errors, deployment, "url", "deployment.url");
+    requirePattern(errors, deployment, "commit", "deployment.commit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+  } else {
+    optionalNullableString(errors, deployment, "url", "deployment.url", "url");
+    optionalNullableString(errors, deployment, "commit", "deployment.commit", "commit");
   }
-  return environmentValid && statusValid;
+  return environmentValid && status !== null;
 }
 
 function validateSmoke(errors, smoke, packet) {
@@ -866,26 +907,53 @@ function validateSmoke(errors, smoke, packet) {
   if (environmentValid && smoke.environment !== packet.delivery.environment) {
     error(errors, "smoke.environment", "packet_mismatch", "Environment must match the approved work packet.");
   }
-  const statusValid = requiredString(errors, smoke, "status", "smoke.status");
-  if (statusValid && smoke.status !== "PASS" && smoke.status !== "not-required" && smoke.status !== "FAIL") {
-    error(errors, "smoke.status", "invalid_status", "Smoke status must be PASS, FAIL, or not-required.");
+  const status = validateNestedStatus(errors, smoke, "status", "smoke.status", "Smoke");
+  if (status === "PASS") {
+    requireHttpUrl(errors, smoke, "url", "smoke.url");
+    requiredString(errors, smoke, "evidence", "smoke.evidence");
+    requirePattern(errors, smoke, "commit", "smoke.commit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+  } else {
+    optionalNullableString(errors, smoke, "url", "smoke.url", "url");
+    optionalNullableString(errors, smoke, "evidence", "smoke.evidence");
+    optionalNullableString(errors, smoke, "commit", "smoke.commit", "commit");
   }
-  return environmentValid && statusValid;
+  return environmentValid && status !== null;
+}
+
+function validateRollbackEntry(errors, rollback) {
+  if (!objectAt(errors, rollback, "rollback", SHAPES.rollback)) return null;
+  const status = validateNestedStatus(errors, rollback, "status", "rollback.status", "Rollback");
+  if (status === "PASS") {
+    requirePattern(errors, rollback, "failedVersion", "rollback.failedVersion", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+    requirePattern(errors, rollback, "restoredVersion", "rollback.restoredVersion", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+    requiredString(errors, rollback, "undoPath", "rollback.undoPath");
+    requiredString(errors, rollback, "evidence", "rollback.evidence");
+  } else {
+    optionalNullableString(errors, rollback, "failedVersion", "rollback.failedVersion", "commit");
+    optionalNullableString(errors, rollback, "restoredVersion", "rollback.restoredVersion", "commit");
+    optionalNullableString(errors, rollback, "undoPath", "rollback.undoPath");
+    optionalNullableString(errors, rollback, "evidence", "rollback.evidence");
+  }
+  return status;
 }
 
 function validateLocalPassed(errors, receipt) {
-  if (receipt.deployment.status !== "not-required") {
-    error(errors, "deployment.status", "must_be_not_required", "Local Passed receipts must not claim a deployment.");
+  if (isPlainDataObject(receipt.deployment)) {
+    if (receipt.deployment.status !== "not-required") {
+      error(errors, "deployment.status", "must_be_not_required", "Local Passed receipts must not claim a deployment.");
+    }
+    requiredNull(errors, receipt.deployment, "url", "deployment.url");
+    requiredNull(errors, receipt.deployment, "commit", "deployment.commit");
   }
-  requiredNull(errors, receipt.deployment, "url", "deployment.url");
-  requiredNull(errors, receipt.deployment, "commit", "deployment.commit");
-  if (receipt.smoke.status !== "not-required") {
-    error(errors, "smoke.status", "must_be_not_required", "Local Passed receipts must not claim a smoke check.");
-  }
-  requiredNull(errors, receipt.smoke, "url", "smoke.url");
-  requiredNull(errors, receipt.smoke, "evidence", "smoke.evidence");
-  if (hasOwn(receipt.smoke, "commit") && receipt.smoke.commit !== null) {
-    error(errors, "smoke.commit", "must_be_null", "Local smoke commit must be null when supplied.");
+  if (isPlainDataObject(receipt.smoke)) {
+    if (receipt.smoke.status !== "not-required") {
+      error(errors, "smoke.status", "must_be_not_required", "Local Passed receipts must not claim a smoke check.");
+    }
+    requiredNull(errors, receipt.smoke, "url", "smoke.url");
+    requiredNull(errors, receipt.smoke, "evidence", "smoke.evidence");
+    if (hasOwn(receipt.smoke, "commit") && receipt.smoke.commit !== null) {
+      error(errors, "smoke.commit", "must_be_null", "Local smoke commit must be null when supplied.");
+    }
   }
 }
 
@@ -895,39 +963,40 @@ function validatePassedEnvironment(errors, receipt, packet) {
     validateLocalPassed(errors, receipt);
     return;
   }
+  if (!isPlainDataObject(receipt.deployment) || !isPlainDataObject(receipt.git)) return;
   if (receipt.deployment.status !== "PASS") {
     error(errors, "deployment.status", "must_pass", "Preview and Production Passed receipts require a deployment PASS.");
   }
-  requireHttpUrl(errors, receipt.deployment, "url", "deployment.url");
-  if (requirePattern(errors, receipt.deployment, "commit", "deployment.commit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.")
+  if (typeof receipt.deployment.commit === "string" && COMMIT_PATTERN.test(receipt.deployment.commit)
       && receipt.deployment.commit !== receipt.git.mergeCommit) {
     error(errors, "deployment.commit", "merge_commit_mismatch", "Deployment commit must equal the receipt merge commit.");
   }
   if (environment !== "Production") return;
+  if (!isPlainDataObject(receipt.smoke)) return;
   if (receipt.smoke.status !== "PASS") {
     error(errors, "smoke.status", "must_pass", "Production Passed receipts require a smoke PASS.");
   }
-  requireHttpUrl(errors, receipt.smoke, "url", "smoke.url");
-  requiredString(errors, receipt.smoke, "evidence", "smoke.evidence");
-  if (requirePattern(errors, receipt.smoke, "commit", "smoke.commit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.")
+  if (typeof receipt.smoke.commit === "string" && COMMIT_PATTERN.test(receipt.smoke.commit)
       && receipt.smoke.commit !== receipt.deployment.commit) {
     error(errors, "smoke.commit", "deployment_commit_mismatch", "Smoke commit must equal the deployed commit.");
   }
 }
 
-function validateRollback(errors, receipt) {
-  if (!objectAt(errors, receipt.rollback, "rollback", SHAPES.rollback)) return;
+function validateRolledBackOutcome(errors, receipt) {
+  if (!isPlainDataObject(receipt.rollback)
+      || !isPlainDataObject(receipt.deployment)
+      || !isPlainDataObject(receipt.smoke)) return;
   if (receipt.rollback.status !== "PASS") {
     error(errors, "rollback.status", "must_pass", "Rolled back receipts require rollback PASS.");
   }
-  const failedValid = requirePattern(errors, receipt.rollback, "failedVersion", "rollback.failedVersion", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
-  const restoredValid = requirePattern(errors, receipt.rollback, "restoredVersion", "rollback.restoredVersion", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+  const failedValid = typeof receipt.rollback.failedVersion === "string"
+    && COMMIT_PATTERN.test(receipt.rollback.failedVersion);
+  const restoredValid = typeof receipt.rollback.restoredVersion === "string"
+    && COMMIT_PATTERN.test(receipt.rollback.restoredVersion);
   if (failedValid && restoredValid && receipt.rollback.failedVersion === receipt.rollback.restoredVersion) {
     error(errors, "rollback.restoredVersion", "must_differ", "Restored version must differ from failed version.");
   }
-  requiredString(errors, receipt.rollback, "undoPath", "rollback.undoPath");
-  requiredString(errors, receipt.rollback, "evidence", "rollback.evidence");
-  if (requirePattern(errors, receipt.deployment, "commit", "deployment.commit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.")
+  if (typeof receipt.deployment.commit === "string" && COMMIT_PATTERN.test(receipt.deployment.commit)
       && failedValid && receipt.deployment.commit !== receipt.rollback.failedVersion) {
     error(errors, "deployment.commit", "failed_version_mismatch", "Deployment commit must identify the failed version.");
   }
@@ -937,9 +1006,7 @@ function validateRollback(errors, receipt) {
   if (receipt.smoke.status !== "PASS") {
     error(errors, "smoke.status", "must_pass", "Rolled back receipts require restoration smoke PASS.");
   }
-  requireHttpUrl(errors, receipt.smoke, "url", "smoke.url");
-  requiredString(errors, receipt.smoke, "evidence", "smoke.evidence");
-  if (requirePattern(errors, receipt.smoke, "commit", "smoke.commit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.")
+  if (typeof receipt.smoke.commit === "string" && COMMIT_PATTERN.test(receipt.smoke.commit)
       && restoredValid && receipt.smoke.commit !== receipt.rollback.restoredVersion) {
     error(errors, "smoke.commit", "restored_version_mismatch", "Smoke commit must identify the restored version.");
   }
@@ -1008,13 +1075,14 @@ function validateReceiptValue(receipt, packet) {
   validateReceiptAcceptanceCriteria(errors, receipt.acceptanceCriteria, packet, isPassed);
   validateDeployment(errors, receipt.deployment, packet);
   validateSmoke(errors, receipt.smoke, packet);
+  validateRollbackEntry(errors, receipt.rollback);
   if (!statusValid) return sortedErrors(errors);
   if (receipt.status === "Passed") {
     validateFailure(errors, receipt, false);
     validatePassedEnvironment(errors, receipt, packet);
   } else if (receipt.status === "Rolled back") {
     validateFailure(errors, receipt, false);
-    validateRollback(errors, receipt);
+    validateRolledBackOutcome(errors, receipt);
   } else {
     validateFailure(errors, receipt, true);
   }

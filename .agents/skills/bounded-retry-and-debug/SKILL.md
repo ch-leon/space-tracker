@@ -36,11 +36,31 @@ implementer/verifier identities. Use the verification CLI and immutable Git
 and PR evidence; a mutable checkout copy, chat assertion, or old receipt is not
 proof.
 
+The authorization provenance is a trusted append-only terminal ledger record
+for `N - 1`, not the artifact alone. It must contain `attempt`,
+`verifierCommit`, `verificationBlobSha256`, `failureFingerprint`, `prUrl`,
+`prHead`, `terminalRunId`, `terminalStatus`, `ledgerRevision`, and the original
+Leon authorization and ticket version (`authorizedBy`, `authorizedAt`, and
+`ticketVersion`). Re-extract `verification.json` from `verifierCommit`, compute
+its SHA-256, and match every ledger identity, including packet/dispatch,
+attempt, PR/head, verifier commit, terminal run ID/status, and original
+authorization/version. Missing, untrusted, mutable, or mismatched ledger
+anchors block the retry.
+
+`currentAttempt` is mechanically the prior packet's
+`delivery.attempt`; compute `N = currentAttempt + 1`. The new packet's attempt,
+attempt-aware directory, claim key, and retry authorization must bind exactly
+to `N`. Read-only immutable history from `N - 2` and earlier may be consulted
+only to classify repeated failure fingerprints. It is never authorization
+provenance, and its findings must never be merged into the new packet's scope,
+ACs, or diagnosis as if they were the N-1 failure.
+
 Never edit, replace, re-sign, delete, or overwrite that packet, run, PR, or
-FAIL artifact. Do not combine multiple prior failures into one retry. If the
-artifact is missing, rewritten, uncommitted, unverifiable, not the immediate
-prior attempt, or does not match the current packet, stop `Blocked` and surface
-the smallest decision.
+FAIL artifact. Do not use multiple prior failures as authorization or merge
+their findings into one retry; older history is read-only classification input
+only. If the artifact is missing, rewritten, uncommitted, unverifiable, not
+the immediate prior attempt, or does not match the current packet, stop
+`Blocked` and surface the smallest decision.
 
 ## Classify before retrying
 
@@ -70,7 +90,9 @@ For a retryable technical failure, preserve the exact failure first, then:
    command, input, journey, or changed path. Keep the original observation and
    provenance; do not repair the FAIL artifact.
 2. Write ranked, falsifiable hypotheses. Each hypothesis must predict an
-   observable result that would support or disprove it.
+   observable result that would support or disprove it. Findings and hypotheses
+   contain only redacted safe IDs and approved links: never secrets, tokens,
+   raw family data, signed/expiring URLs, or raw logs.
 3. Test one variable at a time and record the command, input, result, and
    changed conclusion. Do not shotgun changes or retry until green.
 4. Fix the root cause in the new implementation attempt. Add a focused
@@ -88,29 +110,37 @@ of retries after attempt one. Compute `nextAttempt = currentAttempt + 1` and
 require `nextAttempt <= packet.delivery.retryLimit`; otherwise stop with the
 retry-limit reason. Never raise the limit, reset the attempt, or reuse a number.
 
-Maintain append-only spend records for every prior run and attempt. Compute
-`spentToDate` from recorded actual/charged or reserved amounts and
-`estimatedNextCost` before dispatch; for a numeric `costLimit`, reject the
-retry when their sum would exceed the limit. Never edit old spend records or
-count an unpriced attempt as zero. `costLimit: null` means there is no
-applicable metered ceiling; it does **not** mean unknown spend is permitted.
-If an applicable meter, new cost, or required budget cannot be bounded, stop
-and obtain the required explicit budget/approval.
+Maintain append-only spend records for every prior run and attempt. The atomic
+claim transaction must reserve `estimatedNextCost` against a numeric
+`costLimit` using settled spend plus all outstanding reservations; fail closed
+on unknown, unpriced, or over-limit arithmetic. Never edit old spend records or
+count an unpriced attempt as zero. Reconcile actual/charged spend in a new
+append-only record. Release a reservation only after authoritative proof that
+the cost was not incurred; an overrun blocks further attempts and escalates to
+Leon or the budget owner. `costLimit: null` means there is no applicable
+metered ceiling; it does **not** mean unknown spend is permitted. If an
+applicable meter, new cost, or required budget cannot be bounded, stop and
+obtain the required explicit budget/approval.
 
-If a separate adapter policy supplies a runtime or deadline, validate its
-version/configuration and enforce it for the new attempt. Contract v1 has no
-time field: never invent one in the packet or artifact. If automatic retry
-requires a bounded runtime policy and the adapter lacks one, block automatic
-retry and escalate.
+Every automatic attempt requires a separately versioned and configured runtime
+and deadline policy, independently enforced for that attempt and recorded in
+the retry authorization. Contract v1 has no time field: never invent one in
+the packet or artifact. If the adapter cannot prove, bind, and enforce that
+per-attempt policy, block automatic retry and escalate.
 
-Repeated failure means either the same root-cause/finding signature appears in
-two consecutive committed `FAIL` verification artifacts, or the same failure
-persists after the targeted root-cause fix and its regression test. A finding
-signature is the stable, redacted classification plus the affected AC/check
-and relevant failure location; do not make it unique merely by changing prose
-or a run ID. Repeated failure stops automatic retries even when numeric attempt
-and cost budgets remain. Preserve both FAIL artifacts and escalate to Leon with
-the smallest decision and the evidence needed to make it.
+Repeated failure means either the same deterministic failure fingerprint appears
+in two consecutive committed `FAIL` verification artifacts, or the same
+fingerprint persists after the targeted root-cause fix and its regression test.
+Compute the fingerprint as SHA-256 of canonical JSON whose only structured
+finding identities are the future verification schema's redacted `code`,
+`category`, and `acId` values, sorted deterministically before canonicalization;
+exclude summaries, prose, URLs, timestamps, run IDs, and other volatile data.
+Compare `N - 2` and older fingerprints read-only with `N - 1`; they inform this
+repeat check but cannot authorize the retry or alter its scope. Do not make a
+fingerprint unique merely by changing prose or a run ID. Repeated failure stops
+automatic retries even when numeric attempt and cost budgets remain. Preserve
+both FAIL artifacts and escalate to Leon with the smallest decision and the
+evidence needed to make it.
 
 Exhaustion of the attempt limit, numeric cost limit, runtime policy, or deadline
 also stops the sequence and must be escalated to Leon or the named owner; it is
@@ -119,11 +149,26 @@ automatically start another attempt.
 
 ## Fresh attempt topology
 
-For the permitted next attempt, apply `claim-and-dispatch`, then
-`isolated-execution`, then `verify-and-review` in that order. Create the exact
-fresh path `delivery/runs/<ticket.version>-attempt-<N>/`, a new run ID, a new
-claim key `(dispatchId, N)`, a new Cursor idempotency key, and fresh Cursor
-implementer and verifier runs. The verifier must not be the implementer.
+For the permitted next attempt, the current Work Item may be `Blocked` after
+the terminal FAIL. Do not mark it `Ready`. Create an append-only Delivery
+Manager `retryAuthorization` tied to the original Leon Ready snapshot,
+unchanged ticket version/hash, the trusted N-1 terminal ledger record, exact
+next attempt `N`, and the budget/runtime reservations. Then call the explicit
+retry route of `claim-and-dispatch`; its atomic CAS may transition `Blocked` to
+`In progress` while the immutable packet still carries the original Ready
+authorization. Apply `isolated-execution`, then `verify-and-review` in that
+order. Create the exact fresh path
+`delivery/runs/<ticket.version>-attempt-<N>/`, a new run ID, a new claim key
+`(dispatchId, N)`, a new Cursor idempotency key, and fresh Cursor implementer
+and verifier runs. The verifier must not be the implementer.
+
+The remote sequence is strict: (1) atomically commit the ledger claim and
+budget/runtime reservations; (2) create the new server-side ref with a
+create-only compare-and-set; (3) query and reconcile any ambiguous ref result
+by the stable key; and only then (4) create/query a PR bound to that exact ref
+and head. Force updates, ref/PR reuse, deletion, and blind resubmission are
+forbidden; any collision or unknown result is `Blocked`. Do not close or alter
+the failed prior PR.
 
 Attempt `N > 1` uses a safely slugged branch named
 `leon/pp-<ticket-id>-<slug>-attempt-<N>` and a new workspace whose `HEAD` is
@@ -150,8 +195,7 @@ This skill applies only to a validated portable packet. Legacy or
 integration-generated Linear branches are out of scope and must not be renamed
 or translated into a `pp` branch. If the adapter cannot create the required
 portable attempt branch, stop `Blocked`; do not fall back to the legacy name.
-Require the later `AGENTS.md` coherence update to keep this rule aligned with
-the repository contract.
+Keep this rule consistent with the repository contract in `AGENTS.md`.
 
 Before atomic claim/creation, prove that the exact retry branch/ref, workspace,
 and PR are absent both locally and remotely. Check the local ref and worktree,

@@ -1193,8 +1193,10 @@ test("receipt CLI returns stable contract errors with exit 1", () => {
 });
 
 test("receipt CLI reports malformed and unreadable inputs as compact exit-2 errors", () => {
+  const malformedSentinel = "RECEIPT_MALFORMED_JSON_SECRET_4c71e8";
+  const malformedInput = `{\"secret\":\"${malformedSentinel}`;
   const files = temporaryJsonFiles({
-    "receipt.json": "not json",
+    "receipt.json": malformedInput,
     "packet.json": packetFixture,
   });
   try {
@@ -1207,7 +1209,7 @@ test("receipt CLI reports malformed and unreadable inputs as compact exit-2 erro
     const malformedOutput = parseSingleJsonLine(malformedResult.stdout);
     assert.equal(malformedOutput.valid, false);
     assert.equal(malformedOutput.errors[0].code, "invalid_json");
-    assert.doesNotMatch(malformedResult.stdout, /SyntaxError|at /);
+    assertNoLeakage(malformedResult, malformedInput, [malformedSentinel]);
 
     const missingResult = runNode(receiptCli, [
       "--receipt", join(files.directory, "missing-receipt.json"),

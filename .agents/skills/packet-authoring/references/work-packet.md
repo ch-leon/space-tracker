@@ -18,6 +18,55 @@ Non-goal identifiers are authoring metadata carried inside the `intent.outOfScop
 
 `dispatchId` must equal `<ticket.id>:<ticket.version>`. A changed hashed field invalidates the old version and requires a new Draft and fresh Leon authorization. Never hand-edit a hash.
 
+## Work Item lifecycle
+
+The canonical sequence is:
+
+```text
+Inbox -> Draft -> Needs input -> Ready -> In progress -> Verifying -> Deploying -> Done
+                    ^                      |             |            |
+                    |                      `-------------+------------+-> Blocked
+                    |
+                 resolved
+```
+
+| State | Meaning and legal movement |
+|---|---|
+| `Inbox` | Captured but not shaped; move to `Draft` for authoring. |
+| `Draft` | Intent is being refined; move to `Needs input` for a missing decision/prerequisite, or to `Ready` only after Leon authorizes a complete validated snapshot. |
+| `Needs input` | A named decision or prerequisite is missing; when resolved, return to `Draft`, then revalidate and obtain Leon’s authorization. |
+| `Ready` | Leon-authorized immutable snapshot awaiting one atomic claim; move to `In progress`, or back to `Draft` if revalidation finds a stale hash/source or changed scope. |
+| `In progress` | A dispatch claim and active Delivery Run exist; move to `Verifying` when implementation produces its PR, or `Blocked` on a specific failure. |
+| `Verifying` | A fresh verifier is checking the exact implementation; move to `Deploying` only after required checks and review pass, otherwise `Blocked`. |
+| `Deploying` | The approved merged commit is being released; move to `Done` only after required smoke and receipt evidence pass, otherwise `Blocked`. |
+| `Blocked` | Progress stopped with an actionable cause; resolve it and return to `Draft` or `Needs input`, then reauthorize. Preserve prior runs and evidence. |
+| `Done` | Terminal successful outcome with a complete receipt. |
+| `Cancelled` | Terminal Leon decision not to deliver; `Draft` or `Ready` may be cancelled, while active work is blocked first. |
+
+Only Leon may move a Work Item to `Ready`. A Product Manager or Delivery Manager may prepare, validate, or report a proposed state but may not create the human authorization. A changed hashed field, source conflict, or stale base/source check clears prior authorization and dispatch identity and returns the item to `Draft`; it never silently updates the approved packet.
+
+### Ready invariants
+
+Before Leon authorizes `Ready`, all of these must be true:
+
+- the Space Tracker project is active and its kill switch is off;
+- outcome, scope, non-scope, dependencies, and product decisions are explicit and consistent;
+- every AC has an observable result, supported method, verification, and expected evidence;
+- dependencies are complete and no related decision is unresolved or contradicted;
+- risk, environment, retry/cost limits, rollback policy, repository, base branch/commit, workflow commit, and source versions are declared;
+- there is no active dispatch for the Work Item and no other active Space Tracker delivery in the pilot.
+
+The JSON validator enforces the packet shape, hashes, URL/enum/number/array/AC rules below, `killSwitch: false`, and dispatch identity. It does **not** query Notion/Git, prove that dependencies or decisions are resolved, identify `authorizedBy` as Leon unless `authorizedUserId` is supplied as an option, or detect active runs. The Delivery Manager must perform those additional readiness checks.
+
+## Validator-enforced v1 semantics
+
+- The contract version is exactly numeric `1`; unknown top-level or nested fields are rejected. Required object fields must be own, enumerable, plain data values; malformed proxies, accessors, symbols, cyclic values, and non-ordinary/sparse arrays fail closed.
+- Required strings are nonblank. `ticket.notionUrl`, `project.notionUrl`, every product-document `url`, and `sources.technicalPlan` must be absolute `https:` URLs. `project.repository` must exactly equal `https://github.com/ch-leon/space-tracker`.
+- `project.baseCommit` and `sources.workflowCommit` are exactly 40 lowercase hexadecimal characters. `ticket.version` is exactly 64 lowercase hexadecimal characters and must equal the recomputed SHA-256. `dispatchId` must equal `<ticket.id>:<ticket.version>`.
+- The dispatch snapshot requires `ticket.status: "Ready"`; `authorizedBy` and a strict UTC timestamp in `YYYY-MM-DDTHH:mm:ss.sssZ` are required. The optional validator `authorizedUserId` must match `ticket.authorizedBy` when supplied; Leon identity is a workflow gate, not inferred by the validator.
+- `project.killSwitch` must be boolean `false`. `delivery.executor` is `Cursor`; `environment` is `Local`, `Preview`, or `Production`; `risk` is `Low`, `Medium`, or `High`. `attempt` and `retryLimit` are safe integers at least `1`, with attempt no greater than retry limit. `costLimit` is `null` or a finite non-negative number.
+- `inScope` and `outOfScope` are non-empty arrays of nonblank strings. `sources.productDocuments` is a non-empty array of records, each requiring an HTTPS `url` and nonblank `version`. ACs are non-empty, each has exactly the five documented fields, and IDs are unique and sequential `AC-1` through `AC-n`; methods are only `Automated`, `Visual`, or `Live`.
+
 ## Validation exit codes
 
 Run:

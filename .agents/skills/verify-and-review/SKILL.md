@@ -113,6 +113,7 @@ authorization step. Do not make unsupported claims about a platform or agent.
    The declared v1 check schema is exactly
    `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactSha256}]`;
    every required check must include a nonblank stable safe HTTPS `evidenceUrl`.
+   Each required-check `exit` must be a JavaScript safe integer.
    `status` is exactly `PASS` when and only when `exit === 0`; it is exactly
    `FAIL` when and only when `exit !== 0`. Do not use a separately narrated
    result to contradict this v1 equivalence.

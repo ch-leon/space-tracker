@@ -4,9 +4,11 @@ Verified: 2026-09-06 (Australia/Brisbane)
 
 ## Verdict
 
-**PASS — control plane created with dispatch disabled.**
+**PASS — bounded Plan 2 schema/control-plane verification with dispatch disabled.**
 
 The personal-project portfolio model is operational for Space Tracker. It is safe for planning and ticket preparation. It is deliberately not authorized to dispatch new work: Space Tracker's kill switch is on, the only Work Item is Draft, there are zero Ready items, and there are zero Delivery Runs.
+
+The `Coordinator` value recorded below as `Space Tracker Delivery` is historical/pre-rename. The canonical future Bot name is `Space Tracker Delivery Manager`; it remains a Plan 5 configuration target, and this verification does not claim that Bot configuration or a rename has happened.
 
 ## Scope and identity
 

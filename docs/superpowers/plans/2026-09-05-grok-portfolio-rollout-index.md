@@ -12,6 +12,28 @@
 
 **2026-09-06 operating amendment — USER DECISION / USER-CONFIRMED, not new account observations:** Follow the [dated operating decision](../specs/2026-09-05-grok-portfolio-delivery-system-design.md#2026-09-06-operating-decision-and-evidence-classes). Repository: `ch-leon/space-tracker`; clean setup branch: `leon/pp-delivery-system` from `origin/main` at `b29fc370a86dab84148e56677a56bbeb9e3510ab`. Future ticket branches use `leon/pp-<ticket-id>-<slug>` unless the integration requires an exact generated name. The old feature branch is only an import source. Shared Grok computing is an accepted operational constraint, not a security/isolation boundary. Use explicit Bot identity/remit, exact Space Tracker Notion/repo starting locations, and allowlists; never access or reuse unrelated projects. Leon confirms Grok Notion/Git access, but exact scoped routing and native Grok-to-Cursor delegation remain **UNKNOWN**. Plan 1 is **CONDITIONAL**; Plan 2 remains held until one safe documentation-only handoff proves those capabilities. This amendment authorizes no product-code edits, merge, deployment, secrets changes, or other irreversible actions; later plan steps remain gated.
 
+> **2026-09-08 reconciliation/status amendment — current canonical status:** Plan 1 baseline audit work is complete and its original verdict remains **CONDITIONAL** as a historical audit conclusion. The bounded pre-Plan-2 documentation-only handoff is **operational PASS only for narrow routing facts**, based on proof commits `b21fce64cbe8511c3377969b41dd0381cad76ca0` and `55bcc926419ca65a87b2d95a1866ae02935b07eb` plus draft PR [#26](https://github.com/ch-leon/space-tracker/pull/26). The proof identifies the historical Bot name `Space Tracker Delivery`, exact Space Tracker Notion source page `3a70870d-4c44-81ad-818d-f915d7c0f4ac`, repository `ch-leon/space-tracker`, base `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f`, Cursor run `bc-4b7756b2-167a-4470-8b92-b079ce084e35`, and one documentation-only changed file. Provider grants, account isolation, unrelated-project exclusion, retained Bot remit, and explicit allowlist retention remain unproven beyond the recorded operational evidence, so **Checkpoint A remains incomplete**.
+>
+> Plan 2 Notion schema/control-plane implementation and verification are **PASS with dispatch disabled**: the kill switch is on, `PP-1` is Draft, there are zero Ready items, and there are zero Delivery Runs. This narrow artifact result does not complete **Checkpoint B** or the program exit: the Ready/version-invalidation rehearsal and the normal Delivery Run path are not proven, and the retrospective record is not a normal dispatch.
+>
+> Plan 3 repository-core verification is **structural/offline PASS only**; autonomy remains **OFF**. This narrow result does not complete **Checkpoint C** or the program exit: live adapters/discovery and the other unchecked repository-contract items remain to be proven, alongside authenticated provenance, atomic merge/cancellation, hosting/deploy/smoke/rollback, routines, and three real deliveries.
+>
+> Plan 4 is the **next planned stage, not active or authorized**. Live hosting work cannot begin until the remaining preceding program gates are satisfied and Leon explicitly approves the provider, visibility, cost, repository permissions, and secrets. Plan 5 remains gated by Plan 4 and live enforcement. The canonical future Bot name is `Space Tracker Delivery Manager`; `Space Tracker Delivery` is historical/pre-rename until Plan 5 configuration. This publication branch is not yet pushed, PR #26 remains draft/open and unmerged, and remote publication is a separate gate.
+
+### Current plan status
+
+The rows below report bounded artifact results; a narrow PASS does not mark the corresponding program checkpoint complete.
+
+| Current item | Status | Gate or boundary |
+|---|---|---|
+| Plan 1 — baseline audit and bounded pre-Plan-2 handoff | **Narrow PASS — audit deliverable and routing facts**; original audit verdict **CONDITIONAL** remains historical | **Checkpoint A incomplete:** retained Bot remit, explicit allowlist, and unresolved account/product decisions remain open; the handoff does not prove provider grants or account isolation. |
+| Plan 2 — Notion schema/control plane | **Narrow PASS — implementation/verification with dispatch disabled** | **Checkpoint B/program exit incomplete:** kill switch on; `PP-1` Draft; zero Ready items; zero Delivery Runs; Ready/version-invalidation rehearsal and normal Delivery Run path are not proven. |
+| Plan 3 — portable delivery core | **Narrow PASS — structural/offline verification only** | **Checkpoint C/program exit incomplete:** live adapters/discovery and other unchecked C items remain; autonomy **OFF** and authenticated operational authority is not proven. |
+| Plan 4 — hosting and release engineering | **NEXT PLANNED STAGE — NOT ACTIVE/AUTHORIZED** | Cannot begin live hosting until remaining preceding program gates pass and Leon explicitly approves provider, visibility, cost, repository permissions, and secrets. |
+| Plan 5 — Grok/Cursor automation | **GATED** | Requires Plan 4 and live enforcement; canonical future Bot name is `Space Tracker Delivery Manager`. |
+| Plan 6 — executor adapter research | **GATED / later** | Research-only until separately approved; no production routing. |
+| Remote publication | **PENDING / GATED** | This reconciliation branch is not yet pushed; draft PR #26 is separate and remains open/unmerged. |
+
 ---
 
 ## Scope boundary
@@ -39,11 +61,12 @@ The 2026-09-06 pre-Plan 2 handoff is a bounded documentation-only scope/delegati
 
 ### Checkpoint A — baseline known
 
-- [ ] Plan 1 reports the actual remote default branch and commit graph.
-- [ ] Plan 1 confirms GitHub permissions, runner health, and current required-check behavior.
-- [ ] Plan 1 confirms Grok and Cursor capabilities available to Leon's accounts.
-- [ ] Plan 1 records the exact Space Tracker Notion/repo starting locations, Bot identity/remit and allowlists; one safe documentation-only handoff proves native Grok-to-Cursor delegation and correct repo/branch routing with no Code Heroes access or reuse. Plan 2 stays held until this proof succeeds.
-- [ ] Leon accepts or corrects any product/account decision recorded as unresolved.
+- [x] Plan 1 baseline audit work is complete and records the actual remote default branch and commit graph.
+- [x] Plan 1 records GitHub permissions, runner health, and current required-check behavior, including the historical enforcement and runner gaps; this is audit completion, not a claim that those controls now pass.
+- [x] Plan 1 records the Grok and Cursor capabilities observed for Leon's accounts.
+- [x] The bounded documentation-only handoff proves the exact Space Tracker Notion source page `3a70870d-4c44-81ad-818d-f915d7c0f4ac`, repository `ch-leon/space-tracker`, base `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f`, Cursor run `bc-4b7756b2-167a-4470-8b92-b079ce084e35`, and one allowed documentation-only changed file. It is **PASS for bounded operational routing evidence**, without claiming provider grants, account isolation, or unrelated-project exclusion.
+- [ ] Retained Bot remit and explicit allowlist evidence remain pending for Plan 5 configuration or a supplemental proof; the historical Bot name alone does not satisfy this control.
+- [ ] Product/account decisions remain unresolved where applicable, including live enforcement, runner health, hosting, dependency handling, and Notion scope/retention; the bounded handoff does not close these later gates.
 
 ### Checkpoint B — control plane trustworthy
 

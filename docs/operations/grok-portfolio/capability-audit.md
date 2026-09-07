@@ -1,5 +1,9 @@
 # Grok and Cursor Capability Audit
 
+## 2026-09-08 post-audit reconciliation
+
+The Plan 1 capability/baseline audit work is complete; its original verdict was **CONDITIONAL** and its dated findings below remain unchanged. The bounded pre-Plan-2 documentation-only handoff is now **operational PASS**, based on proof commits `b21fce64cbe8511c3377969b41dd0381cad76ca0` and `55bcc926419ca65a87b2d95a1866ae02935b07eb` plus draft PR [#26](https://github.com/ch-leon/space-tracker/pull/26). The proof identifies historical Bot name `Space Tracker Delivery`, exact Space Tracker Notion source page `3a70870d-4c44-81ad-818d-f915d7c0f4ac`, repository `ch-leon/space-tracker`, base `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f`, Cursor run `bc-4b7756b2-167a-4470-8b92-b079ce084e35`, and one documentation-only changed file. This is bounded routing evidence only; provider grants, account isolation, unrelated-project exclusion, retained Bot remit, and explicit allowlist retention remain unproven beyond the recorded operational evidence.
+
 ## Audit metadata
 
 - Overall verdict: **CONDITIONAL — amended 2026-09-06 by Leon's operating decision**. Core Cursor execution capabilities were observed; Leon accepts the shared user-scoped Grok computer as an operational constraint and confirms Grok has Notion and Git access. Exact source/repo/branch routing and native Grok-to-Cursor delegation remain **UNKNOWN** until one safe documentation-only handoff is observed. Plan 2 remains held until that proof succeeds.

@@ -48,9 +48,11 @@ This registry is the exact start map for the Space Tracker delivery pilot. It is
 - Repository default branch: `main`
 - Audited pilot setup branch: `leon/pp-delivery-system`
 - Immutable pilot base: `fa0db6a07da7d64a4257000e14398933b9c8569f`
-- Dedicated Grok Bot: `Space Tracker Delivery`
+- Recorded coordinator/Bot value (historical/pre-rename): `Space Tracker Delivery`
 - Grok Bot ID: `4bf00d2c-79e1-4bbf-9df2-9866e6b254e7`
 - Proven Grok-to-Cursor draft PR: <https://github.com/ch-leon/space-tracker/pull/26>
+
+The canonical future Bot name is `Space Tracker Delivery Manager`. The recorded `Space Tracker Delivery` value is historical/pre-rename until Plan 5 configuration; this registry does not claim that Plan 5 Bot configuration or a rename has happened.
 
 ## Hard boundaries
 

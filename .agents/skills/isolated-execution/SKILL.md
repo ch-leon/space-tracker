@@ -31,7 +31,9 @@ write a final receipt.
    derive `<safe-dispatch-id>` from the validated `(dispatchId, delivery.attempt)`
    as `${ticket.version}-attempt-${delivery.attempt}`, where `ticket.version` is
    64 lowercase hex and `attempt` is a safe integer. Never derive it from raw
-   ticket or path text.
+   ticket or path text. Name the read-only input `sourcePacketPath` and the
+   exact destination `committedPacketPath =
+   delivery/runs/<safe-dispatch-id>/work-packet.json`.
 3. **Create and prove isolation.** Inspect source `git status --short` without
    modifying it. Confirm the allowlisted `ch-leon/space-tracker`, exact packet
    base branch/commit, and commit existence. Create a distinct destination
@@ -47,9 +49,8 @@ write a final receipt.
    existing mismatched branch, unresolved base, or unavailable isolation. Never
    touch, stage, or carry `Archive.zip` or unrelated dirty paths. Only after the
    clean exact-base destination is proven, copy the approved source packet bytes
-   unchanged to
-   `delivery/runs/<safe-dispatch-id>/work-packet.json`; byte-compare and SHA-256
-   compare source and destination. The destination parent and every artifact
+   unchanged to `committedPacketPath`; byte-compare and SHA-256 compare
+   `sourcePacketPath` and `committedPacketPath`. The destination parent and every artifact
    must resolve inside the clean worktree; reject traversal or symlink escapes.
    Quote arguments, use `--` where supported, and never interpolate untrusted
    packet text into a shell command. Portable adapters must provide equivalent
@@ -84,9 +85,13 @@ write a final receipt.
    `git status --short` and `git diff-tree --no-commit-id --name-only -r
    <implementationCommit>`, and capture `implementationCommit`. Require
    `implementationCommit^ == packet.project.baseCommit`. Extract the packet blob
-   from `git show <implementationCommit>:<packet-path>` into a safe temp/stream,
-   byte/SHA-compare and validate that blob (not the working tree); require exit
-   `0`. Derive sorted `changedPaths` from the exact
+   from `git show <implementationCommit>:<committedPacketPath>` into a safe
+   temp/stream, byte/SHA-compare it with `sourcePacketPath`, and validate that
+   committed blob (not the working tree), then run
+   `node scripts/delivery/validate-work-packet.mjs -- <safe-temp>` (or the
+   adapter's equivalent byte-preserving validator) against that extracted blob;
+   require exit `0`. Derive sorted
+   `changedPaths` from the exact
    `packet.project.baseCommit..implementationCommit` diff and use that exact list
    in the evidence. Only then write canonical JSON at
    `delivery/runs/<safe-dispatch-id>/implementation.json`, and add
@@ -98,7 +103,7 @@ write a final receipt.
    {
      "evidenceVersion": 1,
      "dispatchId": "...",
-     "attempt": 1,
+     "attempt": "<validated packet.delivery.attempt>",
      "ticket": {"id": "...", "version": "..."},
      "packet": {"path": "...", "fileSha256": "..."},
      "implementer": {"provider": "Cursor", "runId": "...", "runUrl": "..."},
@@ -122,10 +127,7 @@ write a final receipt.
    `runUrl` and `artifactUrl` may contain only approved public, non-sensitive URLs;
    otherwise set them to `null` and retain an opaque run/artifact ID. Link the
    artifact from the legacy `.agent-loop/runs/<run-id>/` summary.
-8. **Fence, evidence commit, PR, and stop.** Immediately before the first push or
-   PR, repeat the fencing recheck. A failed or unprovable fence leaves local
-   evidence unpushed and permits no further commit, push, or PR; append `Blocked`
-   via the Manager as appropriate. Stage exactly
+8. **Evidence commit, final fence, PR, and stop.** Stage exactly
    `implementation.json`, `implementation.json.sha256`, and any explicitly
    declared legacy run-summary path; before committing, run
    `git diff --cached --name-only` and `git diff --cached --check`, rejecting
@@ -133,13 +135,18 @@ write a final receipt.
    `implementationCommit`, then verify `git status --short` plus
    `git diff-tree --no-commit-id --name-only -r <evidenceCommit>`; require the
    evidence commit's sole parent to be `implementationCommit` and verify its
-   `implementation.json` blob against the sidecar digest. Before pushing, resolve
-   the remote base ref again and require it still equals `packet.project.baseCommit`;
-   otherwise stop for Draft/re-authorization. Require a non-force first push and
-   no branch deletion or force update. Query and verify repository, base ref/SHA,
-   head ref/evidence commit, ancestry, and changed paths after push/PR creation;
-   on mismatch stop and escalate without editing or force-pushing. The PR head may
-   be the evidence commit. A fresh verifier alone reviews the exact
+   `implementation.json` blob against the sidecar digest. Only after the evidence
+   commit is created and verified, immediately before the first non-force push or
+   PR, repeat the full fencing recheck from step 7. If state changed during the
+   evidence commit, or the fence is unavailable, leave local evidence unpushed,
+   append `Blocked` via the Manager as appropriate, and make no further commit,
+   push, or PR. Before pushing, resolve the remote base ref again and require it
+   still equals `packet.project.baseCommit`; otherwise stop for Draft/
+   re-authorization. Require a non-force first push and no branch deletion or
+   force update. Query and verify repository, base ref/SHA, head ref/evidence
+   commit, ancestry, and changed paths after push/PR creation; on mismatch stop
+   and escalate without editing or force-pushing. The PR head may be the evidence
+   commit. A fresh verifier alone reviews the exact
    `implementationCommit` plus relevant evidence commit and writes
    `delivery/runs/<safe-dispatch-id>/verification.json`. Initial PR verification
    may remain pending or failing until then. Stop before verifier review, merge,

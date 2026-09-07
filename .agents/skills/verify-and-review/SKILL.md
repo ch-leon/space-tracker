@@ -53,9 +53,13 @@ authorization step. Do not make unsupported claims about a platform or agent.
    PR head. For every attempt, require
    `implementationCommit^ == packet.project.baseCommit`, not merely ancestry.
    A retry must create a fresh direct-base implementation commit in the new
-   workspace required by `bounded-retry-and-debug`; until that skill exists and
-   has produced immutable FAIL authorization, any attempt greater than `1` is
-   blocked. Require the evidence commit's sole parent to be
+   workspace required by `bounded-retry-and-debug`. Attempt greater than `1`
+   is executable only when a prior-attempt `verification.json` is committed,
+   byte/digest-verified, immutable, and has verdict `FAIL`; the Delivery
+   Manager has explicitly authorized the new attempt; and the new attempt has
+   its own safe directory, branch, and workspace. Every prior run and artifact
+   must be preserved without replacement or overwrite. A missing, rewritten,
+   or overwritten prior FAIL artifact blocks the retry. Require the evidence commit's sole parent to be
    `implementationCommit` and the current pre-verifier PR head to be that exact
    evidence commit. Require the head ref/commit to match the verified evidence
    stage and the exact expected path/parent set from `isolated-execution`; do
@@ -109,6 +113,9 @@ authorization step. Do not make unsupported claims about a platform or agent.
    The declared v1 check schema is exactly
    `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactSha256}]`;
    every required check must include a nonblank stable safe HTTPS `evidenceUrl`.
+   `status` is exactly `PASS` when and only when `exit === 0`; it is exactly
+   `FAIL` when and only when `exit !== 0`. Do not use a separately narrated
+   result to contradict this v1 equivalence.
    The canonical base set is exactly these five name/command pairs, each once:
    `delivery:check` / `npm run delivery:check`, `typecheck` / `npm run typecheck`,
    `lint` / `npm run lint`, `test` / `npm test`, and `build` / `npm run build`.

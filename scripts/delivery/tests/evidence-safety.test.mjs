@@ -24,3 +24,15 @@ for (const secret of ["AWS_SECRET_ACCESS_KEY=synthetic", "AWS_SESSION_TOKEN=synt
     assert.equal(safeText(value), false); assert.equal(safeUrl(`https://example.test/${value}`), false);
   }
 });
+
+for (const encoded of ["%2F", "%3F", "%23", "%20", "%252F", "%253F", "%2523"]) test(`URI userinfo rejects encoded delimiter ${encoded}`, () => {
+  for (const scheme of ["postgresql", "redis", "mongodb+srv", "ftp", "custom+scheme"]) {
+    for (const userinfo of [`user${encoded}name:password`, `user:pass${encoded}word`]) {
+      const value = `DATABASE_URL=${scheme}://${userinfo}@host/db`;
+      for (const variant of [value, value.toUpperCase()]) {
+        assert.equal(safeText(variant), false);
+        assert.equal(safeUrl(`https://example.test/${variant}`), false);
+      }
+    }
+  }
+});

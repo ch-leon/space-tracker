@@ -29,7 +29,7 @@ export function exact(errors, value, keys, path) {
   if (Object.keys(value).some((key) => !keys.includes(key))) issue(errors, path, "unexpected_field");
   return true;
 }
-const SENSITIVE = /(?:bearer\s|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:FwoGZXIvYXdzE|IQoJb3JpZ2luX2Vj)[A-Z0-9/+=]{16,}|eyJ[A-Z0-9_-]+\.eyJ[A-Z0-9_-]+\.[A-Z0-9_-]+|sk-(?:proj-|live-|test-)?[a-z0-9]{8}|-----BEGIN|(?:password|secret(?:[_-][a-z0-9]+)*|token|api[_-]?key|authorization)\s*[:=]|[a-z][a-z0-9+.-]*:\/\/[^/\s?#]*@|raw[ -]?logs?|full[ -]?notion[ -]?bod|private[ -]?data)/i;
+const SENSITIVE = /(?:bearer\s|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:FwoGZXIvYXdzE|IQoJb3JpZ2luX2Vj)[A-Z0-9/+=]{16,}|eyJ[A-Z0-9_-]+\.eyJ[A-Z0-9_-]+\.[A-Z0-9_-]+|sk-(?:proj-|live-|test-)?[a-z0-9]{8}|-----BEGIN|(?:password|secret(?:[_-][a-z0-9]+)*|token|api[_-]?key|authorization)\s*[:=]|[a-z][a-z0-9+.-]*:\/\/[^\s]*@|raw[ -]?logs?|full[ -]?notion[ -]?bod|private[ -]?data)/i;
 function decodeEvidence(value) {
   const decoded = decodeURIComponent(value);
   if (decoded.includes("%") || /[\u0000-\u001f\u007f]/u.test(decoded)) throw new Error("Unsafe encoding");
@@ -42,14 +42,14 @@ export function safeUrl(value) {
     const decoded = decodeEvidence(value);
     const decodedPath = decodeEvidence(url.pathname);
     return url.protocol === "https:" && !!url.hostname && !url.username && !url.password
-      && !url.search && !url.hash && !SENSITIVE.test(decoded)
+      && !url.search && !url.hash && !SENSITIVE.test(value) && !SENSITIVE.test(decoded)
       && !/[\u0000-\u001f\u007f]/u.test(decoded) && !decodedPath.includes("%")
       && !/(?:^|\/)(?:logs?|private|secrets?|tokens?|credentials)(?:\/|$)/i.test(decodedPath);
   } catch { return false; }
 }
 export function safeText(value, maximum = 2048) {
   if (typeof value !== "string" || !value.trim().length || value.length > maximum) return false;
-  try { return !SENSITIVE.test(decodeEvidence(value)) && [...value.matchAll(/https?:\/\/\S+/gi)].every(([url]) => safeUrl(url)); }
+  try { return !SENSITIVE.test(value) && !SENSITIVE.test(decodeEvidence(value)) && [...value.matchAll(/https?:\/\/\S+/gi)].every(([url]) => safeUrl(url)); }
   catch { return false; }
 }
 export function textAt(errors, value, path) { if (!safeText(value)) issue(errors, path, value === undefined ? "required" : "unsafe_text"); }

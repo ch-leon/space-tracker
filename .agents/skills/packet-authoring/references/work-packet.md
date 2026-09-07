@@ -4,7 +4,7 @@ The immutable executable snapshot is a JSON object with exactly these top-level 
 
 `contractVersion`, `dispatchId`, `ticket`, `project`, `delivery`, `intent`, and `sources`.
 
-`ticket` contains `id`, `notionUrl`, `title`, `status`, `authorizedBy`, `authorizedAt`, and `version`. Authoring must leave `status` as `Draft` until Leon authorizes the separately validated snapshot; the v1 dispatch validator accepts only `Ready`.
+`ticket` contains `id`, `notionUrl`, `title`, `status`, `authorizedBy`, `authorizedAt`, and `version`. The authoring record keeps `status` as `Draft`, leaves `authorizedBy` and `authorizedAt` pending, and does not invent the final `version` or `dispatchId`; it is not input to the executable validator. After Leon sets `Ready` on the exact current snapshot, the Delivery Manager materializes the v1 fields, recomputes identity, and runs the dispatch validator, which accepts only `Ready`.
 
 `project` contains `name`, `notionUrl`, `repository`, `baseBranch`, `baseCommit`, and `killSwitch`. For this pilot the repository is `https://github.com/ch-leon/space-tracker`, executor is `Cursor`, and supported environments are `Local`, `Preview`, and `Production`.
 
@@ -23,18 +23,17 @@ Non-goal identifiers are authoring metadata carried inside the `intent.outOfScop
 The canonical sequence is:
 
 ```text
-Inbox -> Draft -> Needs input -> Ready -> In progress -> Verifying -> Deploying -> Done
-                    ^                      |             |            |
-                    |                      `-------------+------------+-> Blocked
-                    |
-                 resolved
+Inbox -> Draft -----------------------> Ready -> In progress -> Verifying -> Deploying -> Done
+             |                            |           |             |            |
+             v                            |           +-------------+------------+--> Blocked
+         Needs input -- resolved --------+
 ```
 
 | State | Meaning and legal movement |
 |---|---|
 | `Inbox` | Captured but not shaped; move to `Draft` for authoring. |
 | `Draft` | Intent is being refined; move to `Needs input` for a missing decision/prerequisite, or to `Ready` only after Leon authorizes a complete validated snapshot. |
-| `Needs input` | A named decision or prerequisite is missing; when resolved, return to `Draft`, then revalidate and obtain Leon’s authorization. |
+| `Needs input` | A named decision or prerequisite is missing; when resolved, return to `Draft`, complete the authoring checklist, and obtain Leon’s authorization. |
 | `Ready` | Leon-authorized immutable snapshot awaiting one atomic claim; move to `In progress`, or back to `Draft` if revalidation finds stale inputs or changed scope. An authoritative-source conflict stops dispatch and moves to `Blocked` or `Needs input` as appropriate. |
 | `In progress` | A dispatch claim and active Delivery Run exist; move to `Verifying` when implementation produces its PR, or `Blocked` on a specific failure. |
 | `Verifying` | A fresh verifier is checking the exact implementation; move to `Deploying` only after required checks and review pass, otherwise `Blocked`. |
@@ -45,7 +44,7 @@ Inbox -> Draft -> Needs input -> Ready -> In progress -> Verifying -> Deploying 
 
 Only Leon may move a Work Item to `Ready`. A Product Manager or Delivery Manager may prepare, validate, or report a proposed state but may not create the human authorization.
 
-**Stale-input rule:** a changed ticket hash, base commit, source version, or scope clears prior authorization and dispatch identity and returns the item to `Draft`; it never silently updates the approved packet. Leon must authorize the newly validated snapshot.
+**Stale-input rule:** a changed ticket hash, base commit, source version, or scope clears prior authorization and dispatch identity and returns the item to `Draft`; it never silently updates the approved packet. The Delivery Manager must materialize and validate the new snapshot after Leon authorizes it.
 
 **Conflict rule:** an actual disagreement between authoritative sources (for example, Notion product intent versus a Git technical plan) stops dispatch. Move to `Needs input` when a specific product decision is required, or `Blocked` when the conflict prevents safe progress for another reason. Link both conflicting sources, preserve the evidence, and ask Leon for the smallest decision needed; never choose a source by convenience.
 
@@ -79,4 +78,4 @@ Run:
 node scripts/delivery/validate-work-packet.mjs PATH/TO/work-packet.json
 ```
 
-Exit `0` means valid; exit `1` means readable JSON that violates the v1 contract; exit `2` means usage, unreadable/non-regular/oversized input, or invalid JSON. Output is one machine-readable JSON line. The input gate caps files at 1 MiB and returns fixed diagnostics without echoing file contents. A valid authoring draft is intentionally not dispatchable until Leon has set `Ready` and the dispatch gate has independently revalidated it.
+Exit `0` means the Leon-authorized executable snapshot is valid; exit `1` means readable JSON that violates the v1 contract; exit `2` means usage, unreadable/non-regular/oversized input, or invalid JSON. Output is one machine-readable JSON line. The input gate caps files at 1 MiB and returns fixed diagnostics without echoing file contents. This is a dispatch validator, not an authoring checklist: v1 intentionally rejects `Draft` and every other non-`Ready` packet. The Delivery Manager materializes and recomputes the final snapshot only after Leon sets `Ready` on the exact current content, then uses exit `0` as the executable gate; never mark `Ready` merely to satisfy the validator.

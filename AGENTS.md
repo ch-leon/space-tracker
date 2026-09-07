@@ -67,15 +67,18 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 
 ## Independent verification
 
-- A fresh verifier reviews the exact produced commit, reruns the packet's verification plan and required checks, and maps objective evidence to every acceptance criterion.
-- The verifier returns only `PASS` or `FAIL` with actionable evidence and does not fix its own findings or approve its own implementation.
+- A fresh pre-merge verifier reviews the exact produced commit, reruns the packet's verification plan and required checks, and maps every acceptance criterion to objective evidence or an explicitly permitted deferral.
+- A `Live` acceptance criterion targeting Preview or Production may be marked `DEFERRED` only for the post-merge receipt gate. `Automated`, `Visual`, and `Local` `Live` criteria must have evidence before merge and may not be deferred.
+- The verifier's overall verdict remains strictly `PASS` or `FAIL`; `DEFERRED` is an eligible per-criterion state, never a third overall verdict. Verifier `PASS` means merge-ready, not `Done`.
+- The verifier does not fix its own findings or approve its own implementation.
 - A failed verification remains recorded and must be remediated in a bounded, new attempt; it must not be silently rewritten.
 
 ## Merge, deployment, smoke, and rollback
 
 - Merge only after packet validation, required checks, risk review, and independent verification pass.
 - Deploy only through the declared delivery path and only after the applicable outward-action confirmation. A `Ready` packet does not bypass deployment, smoke, or rollback requirements.
-- A fresh smoke check verifies the declared live journey or request against the deployed commit or version.
+- After merge, deployment and smoke checks must convert every eligible deferred Preview or Production `Live` criterion to actual `PASS` in the validated append-only receipt before the work can become `Done`.
+- Missing deferred-criterion evidence blocks `Done` and requires the packet's block or rollback path. A fresh smoke check verifies the declared live journey or request against the deployed commit or version.
 - On live failure, stop or roll back according to the packet policy, verify the restored version, and record the failed and restored versions. Do not conceal a failed deployment by rewriting evidence.
 
 ## Evidence and receipts

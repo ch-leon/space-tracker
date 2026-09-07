@@ -95,16 +95,23 @@ Before writing a terminal record, independently read back and reconcile:
   live smoke URL/evidence and commit, plus rollback failed/restored versions
   and restore smoke where applicable.
 
-The PR base must equal the packet base. The PR head must equal the exact
-verifier-only `verifierHead` reviewed by the fresh verifier. After merge,
-`receipt.git.headCommit` must equal `verifierHead`, the post-merge checkout
-`HEAD` must equal `receipt.git.mergeCommit`, and `verifierHead` must be a strict
-ancestor of (not equal to) that merge commit. Reconcile the exact PR base,
-head, and merge identity; do not accept a different head, an implementation
-commit mislabeled as verifier head, or a mutable branch tip. Preview and
-Production deployment and smoke commits must equal the merged commit. A URL,
-green local command, PR title, or bot assertion is not proof of any of these
-facts.
+The v1 merge provenance is squash-only, matching `.agent-loop/project.yml`:
+`gh pr merge --squash --delete-branch`. Reconcile exact GitHub PR metadata:
+the PR base ref and base SHA equal the packet's intended target and approved
+`baseCommit`, the PR head SHA equals the verifier-only `verifierHead`, and
+GitHub `merge_commit_sha` equals `receipt.git.mergeCommit`.
+Reconcile from a clean detached checkout of the exact remote target-base SHA;
+the remote base ref must resolve to `receipt.git.mergeCommit` after merge.
+Require `receipt.git.headCommit == verifierHead`, and require the squash merge
+commit to have exactly one parent equal to the approved packet
+`baseCommit`. Do not require verifier-head ancestry: in a squash merge it is
+normally not an ancestor. Instead, prove exact tree/patch equivalence between
+`baseCommit..verifierHead` and `baseCommit..mergeCommit`, including the approved
+path set and every path's content (or a rigorously equivalent exact patch
+identity). Any mismatch fails closed. Rebase and merge-commit strategies are
+unsupported in v1. Preview and Production deployment and smoke commits must
+equal the merged commit. A URL, green local command, PR title, or bot
+assertion is not proof of any of these facts.
 
 For each packet AC, the receipt acceptance-criteria array must have exactly
 `{id,status,method,expectedEvidence,evidenceUrl,evidence}`. Copy `id`,
@@ -146,6 +153,23 @@ UTC timestamp, actor/provider, fencing token, run/dispatch IDs, attempt, packet
 hash, and evidence or failure reference. Never delete, rewrite, truncate, or
 replace an event, receipt, artifact, or prior attempt.
 
+### Leon-only cancellation before merge
+
+Before merge, Leon may cancel an active attempt. The adapter must atomically
+CAS the active Run to `Cancelled` and the Work Item to `Cancelled`, using the
+current revisions and fencing token. It must interrupt the active Cursor agent,
+prevent merge, and preserve the PR, commits, and all evidence. Append terminal
+cancellation evidence containing the reason, Leon's canonical authorization,
+attempt/run identity, and the current PR/commit state. It must never fabricate
+PASS evidence. A `Cancelled` run cannot be retried; new work requires a new
+Draft and a new Leon `Ready` authorization.
+
+Cancellation is forbidden after merge; use the normal `Failed` or `Rolled
+back` path. The current v1 receipt schema does not include `Cancelled`, so do
+not pretend `validate-receipt.mjs` accepts this terminal record. Task 8 must
+add and validate a cancellation artifact; until then this path remains
+fail-closed and cannot publish a terminal receipt or `Done`.
+
 The terminal ledger record is the retry anchor. Bind it to the attempt,
 `verifierCommit`, verification blob SHA, controlled `failureFingerprint` (when
 failed), PR URL/head, run ID, terminal revision/status, dispatch ID, and the
@@ -162,6 +186,26 @@ change returns the item to `Draft` and requires fresh Leon authorization.
 Retry only through `bounded-retry-and-debug`; create a new attempt/run,
 workspace, branch, artifacts, and PR while preserving the old terminal bytes.
 
+### Transaction and ownership rules
+
+`claim-and-dispatch` already atomically creates the `Queued` Delivery Run and
+CASes the Work Item to `In progress`. This skill only observes, verifies, and
+resumes that claim-owned state; it never recreates the queued run, claim,
+agent, or status transition. Every Run plus Work Item multi-record transition
+is one atomic/CAS transaction with the expected Work Item revision, Run
+revision, current state, dispatch/attempt identity, and fencing token. If the
+adapter cannot make that transaction atomic, fail closed.
+
+On a lost fence or CAS, reread both records. If the same run has consistently
+advanced under another owner/revision, return or resume it idempotently without
+writing. If the records conflict, stop for reconciliation: do not terminalize
+the run or mutate another writer's Work Item. Append a `Failed` event and CAS
+the Work Item to `Blocked` only while this owner still holds the expected
+revision and fence. Apply this rule explicitly to failures observed from
+`Queued`, `Implementing`, `Verifying`, and `Deploying`; leave only an explicitly
+recoverable active state, otherwise atomically terminalize the Run `Failed`
+and the Work Item `Blocked`.
+
 An active duplicate invocation with the same `(dispatchId, attempt)` returns
 or resumes the existing run. It creates no new run, agent, PR, claim, or status
 rewrite. A different packet/hash, run identity, owner, or other conflicting
@@ -174,10 +218,12 @@ result is a blocker, not permission to rewrite a conflicting receipt.
 
 ## Ticket transitions and terminal rules
 
-Create the queued run before external dispatch and relate it to the Work Item;
-then CAS the item to `In progress`. Move it to `Verifying` only after the PR
-and implementation evidence exist, and to `Deploying` only after required CI
-and independent verifier PASS. Read the item back after every CAS.
+Observe the `Queued` run and `In progress` Work Item that
+`claim-and-dispatch` created atomically before external dispatch; do not create
+them again. Move the Run/Work Item to `Verifying` only after the PR and
+implementation evidence exist, and to `Deploying` only after required CI and
+independent verifier PASS, using the transaction and ownership rules above.
+Read both records back after every CAS.
 
 Only the full post-merge receipt-validator exit `0` and terminal run `Passed`
 may CAS the Work Item to `Done`; read it back and verify the final revision,

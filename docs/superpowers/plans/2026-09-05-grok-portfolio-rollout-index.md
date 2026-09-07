@@ -18,7 +18,7 @@
 >
 > Plan 3 repository-core verification is **structural/offline PASS only**; autonomy remains **OFF**. This narrow result does not complete **Checkpoint C** or the program exit: live adapters/discovery and the other unchecked repository-contract items remain to be proven, alongside authenticated provenance, atomic merge/cancellation, hosting/deploy/smoke/rollback, routines, and three real deliveries.
 >
-> Plan 4 is the **next planned stage, not active or authorized**. Live hosting work cannot begin until the remaining preceding program gates are satisfied and Leon explicitly approves the provider, visibility, cost, repository permissions, and secrets. Plan 5 remains gated by Plan 4 and live enforcement. The canonical future Bot name is `Space Tracker Delivery Manager`; `Space Tracker Delivery` is historical/pre-rename until Plan 5 configuration. This publication branch is not yet pushed, PR #26 remains draft/open and unmerged, and remote publication is a separate gate.
+> Plan 4 is the **next planned stage, not active or authorized**. Live hosting work cannot begin until the remaining preceding program gates are satisfied and Leon explicitly approves the provider, visibility, cost, repository permissions, and secrets. Plan 5 remains gated by Plan 4 and live enforcement. The canonical future Bot name is `Space Tracker Delivery Manager`; `Space Tracker Delivery` is historical/pre-rename until Plan 5 configuration. Remote publication is **IN REVIEW** via **OPEN draft PR [#29](https://github.com/ch-leon/space-tracker/pull/29)**, based on `main` from head branch `leon/publish-portable-core`; it is not merged, remote `main` remains `b29fc370`, and autonomy remains **OFF**. PR #28 was closed as superseded after the same-SHA replacement required by the reserved `leon/pp-*` ticket prefix; it is not evidence of delivery failure. PR #26 remains separate draft/open handoff evidence. This status commit changes the PR head, so no final PR head SHA is claimed here.
 
 ### Current plan status
 
@@ -32,7 +32,7 @@ The rows below report bounded artifact results; a narrow PASS does not mark the 
 | Plan 4 — hosting and release engineering | **NEXT PLANNED STAGE — NOT ACTIVE/AUTHORIZED** | Cannot begin live hosting until remaining preceding program gates pass and Leon explicitly approves provider, visibility, cost, repository permissions, and secrets. |
 | Plan 5 — Grok/Cursor automation | **GATED** | Requires Plan 4 and live enforcement; canonical future Bot name is `Space Tracker Delivery Manager`. |
 | Plan 6 — executor adapter research | **GATED / later** | Research-only until separately approved; no production routing. |
-| Remote publication | **PENDING / GATED** | This reconciliation branch is not yet pushed; draft PR #26 is separate and remains open/unmerged. |
+| Remote publication | **IN REVIEW — OPEN draft PR #29** | Base `main`; head branch `leon/publish-portable-core`; not merged; remote `main` remains `b29fc370`; autonomy **OFF**. PR #28 is closed/superseded, PR #26 remains separate draft/open handoff evidence, and this status commit changes the PR head so no final head SHA is claimed. |
 
 ---
 

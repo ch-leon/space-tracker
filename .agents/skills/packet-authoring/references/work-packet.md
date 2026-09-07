@@ -18,6 +18,8 @@ Non-goal identifiers are authoring metadata carried inside the `intent.outOfScop
 
 `dispatchId` must equal `<ticket.id>:<ticket.version>`. A changed hashed field invalidates the old version and requires a new Draft and fresh Leon authorization. Never hand-edit a hash.
 
+Retries do not change the immutable packet version. A verifier `FAIL` terminalizes the current attempt and may set the Work Item to `Blocked`. If the immutable Leon-authorized packet, version, and sources remain unchanged, the Delivery Manager may use a valid bounded `retryAuthorization` to CAS-transition `Blocked` directly to `In progress` for the next attempt without marking `Ready` again. The packet continues to record the original Leon `Ready` authorization; the current Work Item state is separate. `retryAuthorization` is append-only Delivery Manager control-plane metadata, not a new packet field: it must identify the unchanged packet/version and immediately prior terminal `FAIL`, authorize exactly the next attempt, and prove that attempt, cost, and applicable runtime limits remain within the packet or adapter policy. An invalid, missing, stale, duplicated, or unbounded authorization blocks the retry.
+
 ## Work Item lifecycle
 
 The canonical sequence is:
@@ -38,15 +40,38 @@ Draft/Ready -> Cancelled
 | `Needs input` | A named decision or prerequisite is missing; when resolved, return to `Draft`, complete the authoring checklist, and obtain Leon’s authorization. |
 | `Ready` | Leon-authorized immutable snapshot awaiting one atomic claim; move to `In progress`, or back to `Draft` if revalidation finds stale inputs or changed scope. An authoritative-source conflict stops dispatch and moves to `Blocked` or `Needs input` as appropriate. |
 | `In progress` | A dispatch claim and active Delivery Run exist; move to `Verifying` when implementation produces its PR, or `Blocked` on a specific failure. |
-| `Verifying` | A fresh verifier is checking the exact implementation; move to `Deploying` only after required checks and review pass, otherwise `Blocked`. |
+| `Verifying` | A fresh verifier is checking the exact implementation; a verifier `FAIL` terminalizes the current attempt and may move the Work Item to `Blocked`; move to `Deploying` only after required checks and review pass. |
 | `Deploying` | The approved merged commit is being released; move to `Done` only after required smoke and receipt evidence pass, otherwise `Blocked`. |
-| `Blocked` | Progress stopped with an actionable cause; resolve it and return to `Draft` or `Needs input`, then reauthorize. Preserve prior runs and evidence. |
+| `Blocked` | Progress stopped with an actionable cause and the current attempt is terminal. Resolve it and return to `Draft` or `Needs input`, then reauthorize, except that the Delivery Manager may CAS-transition directly to `In progress` for the next attempt when the immutable packet/version/sources are unchanged and a valid bounded `retryAuthorization` exists. Preserve prior runs, artifacts, and evidence. |
 | `Done` | Terminal successful outcome with a complete receipt. |
 | `Cancelled` | Terminal Leon decision not to deliver; `Draft` or `Ready` may be cancelled, while active work is blocked first. |
 
 Only Leon may move a Work Item to `Ready`. A Product Manager or Delivery Manager may prepare, validate, or report a proposed state but may not create the human authorization.
 
-**Stale-input rule:** a changed ticket hash, base commit, source version, or scope clears prior authorization and dispatch identity and returns the item to `Draft`; it never silently updates the approved packet. The Delivery Manager must materialize and validate the new snapshot after Leon authorizes it.
+For a permitted retry, the Delivery Manager owns the CAS transition from
+`Blocked` to `In progress` and does not mark the Work Item `Ready` or alter the
+packet's original Ready authorization. This retry path is valid only for
+unchanged immutable intent, acceptance criteria, sources, repository/base, and
+declared delivery policy, with a valid bounded `retryAuthorization` for exactly
+the next attempt.
+
+**Stale-input rule:** any changed hashed field (including intent, acceptance
+criteria, or delivery policy), base commit, source version, or scope clears
+prior authorization and dispatch identity and returns the item to `Draft` or
+`Needs input`; it never silently updates the approved packet or qualifies as a
+retry. The Delivery Manager must materialize and validate the new snapshot
+after Leon authorizes it as `Ready` again.
+
+### Retry isolation and preservation
+
+Attempt `1` uses the initial `leon/pp-<ticket-id>-<slug>` branch. Attempt
+`N > 1` uses a fresh branch named
+`leon/pp-<ticket-id>-<slug>-attempt-<N>` and a fresh workspace from the packet's
+exact base commit. Legacy or integration-generated Linear work may retain its
+configured `leon/bak-<number>-<slug>` form; never rename or translate it
+silently. Each retry gets a new run ID, claim, attempt-aware artifact directory,
+and PR. It must not overwrite, replace, or reuse any prior run, artifact, PR,
+branch, workspace, or verifier evidence.
 
 **Conflict rule:** an actual disagreement between authoritative sources (for example, Notion product intent versus a Git technical plan) stops dispatch. Move to `Needs input` when a specific product decision is required, or `Blocked` when the conflict prevents safe progress for another reason. Link both conflicting sources, preserve the evidence, and ask Leon for the smallest decision needed; never choose a source by convenience.
 

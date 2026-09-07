@@ -28,13 +28,16 @@ Before planning, implementing, verifying, or delivering a packet, read:
 - `Ready` authorizes the declared delivery path only when packet validation passes, with Leon's recorded approval covering the declared implementation, independent verification, merge, deployment, smoke, and receipt path. It does not authorize changing approved intent, bypassing risk, secrets, CI, smoke, or rollback requirements.
 - Recompute and check the packet version and dispatch identity at dispatch. A stale, incomplete, changed, duplicated, or unsupported packet is not executable.
 - Do not implement, dispatch, or mark work complete while the packet is missing, invalid, not `Ready`, or contradicted by an authoritative source.
+- A verifier `FAIL` terminalizes the current attempt and may set the Work Item to `Blocked`. If the immutable Leon-authorized packet, version, and sources are unchanged and a valid bounded `retryAuthorization` confirms the next attempt is within attempt, cost, and applicable runtime limits, the Delivery Manager may CAS-transition the Work Item directly from `Blocked` to `In progress` for that new attempt without marking `Ready` again. The immutable packet retains the original `Ready` authorization; the current Work Item state is separate.
+- Any hashed-field, source, or scope change returns the Work Item to `Draft` or `Needs input` and requires Leon to authorize the changed packet as `Ready` again. A retry never overwrites a prior run, artifact, or PR.
 
 ## Branch and isolation rules
 
 - Use an isolated branch, worktree, or Cloud Agent from the packet's exact base commit.
 - Validated portable-packet work uses `leon/pp-<ticket-id>-<slug>`. Legacy or integration-generated Linear work may keep its configured `leon/bak-<number>-<slug>` name; never rename or translate silently. The setup branch remains `leon/pp-delivery-system`; the old feature branch is not the baseline.
+- Retry attempt `N > 1` uses `leon/pp-<ticket-id>-<slug>-attempt-<N>` in a fresh workspace. The initial attempt keeps `leon/pp-<ticket-id>-<slug>`, and legacy or integration-generated Linear work keeps its configured format.
 - Keep one packet and one delivery run scoped to one isolated workspace. Do not mix unrelated work or dirty paths into a change.
-- Never stage `Archive.zip` or unrelated dirty files. Inspect the staged path list before committing.
+- Never stage `Archive.zip` or unrelated dirty files. Inspect the staged path list before committing. Preserve every prior retry run, artifact, and PR; each attempt gets a new branch, workspace, run, artifact directory, and PR.
 
 ## Test-first implementation
 

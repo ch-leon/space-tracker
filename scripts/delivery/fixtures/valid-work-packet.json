@@ -1,6 +1,6 @@
 {
   "contractVersion": 1,
-  "dispatchId": "",
+  "dispatchId": "PP-1:2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4",
   "ticket": {
     "id": "PP-1",
     "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
@@ -8,7 +8,7 @@
     "status": "Ready",
     "authorizedBy": "leon-notion-user-fixture",
     "authorizedAt": "2026-09-05T01:00:00.000Z",
-    "version": ""
+    "version": "2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4"
   },
   "project": {
     "name": "Space Tracker",

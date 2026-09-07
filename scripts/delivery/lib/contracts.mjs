@@ -1,0 +1,435 @@
+import { createHash } from "node:crypto";
+
+const CONTRACT_VERSION = 1;
+const PILOT_REPOSITORY = "https://github.com/ch-leon/space-tracker";
+const PILOT_EXECUTOR = "Cursor";
+const RISKS = new Set(["Low", "Medium", "High"]);
+const ENVIRONMENTS = new Set(["Local", "Preview", "Production"]);
+const ACCEPTANCE_METHODS = new Set(["Automated", "Visual", "Live"]);
+const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
+const VERSION_PATTERN = /^[0-9a-f]{64}$/;
+
+const SHAPES = {
+  packet: ["contractVersion", "dispatchId", "ticket", "project", "delivery", "intent", "sources"],
+  ticket: ["id", "notionUrl", "title", "status", "authorizedBy", "authorizedAt", "version"],
+  project: ["name", "notionUrl", "repository", "baseBranch", "baseCommit", "killSwitch"],
+  delivery: ["executor", "environment", "risk", "attempt", "retryLimit", "rollbackPolicy", "costLimit"],
+  intent: ["outcome", "context", "inScope", "outOfScope", "acceptanceCriteria"],
+  acceptanceCriterion: ["id", "result", "method", "verification", "expectedEvidence"],
+  sources: ["productDocuments", "technicalPlan", "workflowCommit"],
+  productDocument: ["url", "version"],
+};
+
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isNonBlankString = (value) => typeof value === "string" && value.trim().length > 0;
+
+function canonicalValue(value) {
+  if (Array.isArray(value)) {
+    return value.map(canonicalValue);
+  }
+
+  if (isObject(value)) {
+    return Object.keys(value)
+      .sort()
+      .reduce((result, key) => {
+        result[key] = canonicalValue(value[key]);
+        return result;
+      }, Object.create(null));
+  }
+
+  return value;
+}
+
+export function canonicalJson(value) {
+  return JSON.stringify(canonicalValue(value));
+}
+
+function snapshotArray(value, mapper) {
+  return Array.isArray(value) ? value.map(mapper) : value;
+}
+
+export function ticketSnapshot(packet) {
+  return {
+    delivery: {
+      costLimit: packet?.delivery?.costLimit,
+      environment: packet?.delivery?.environment,
+      executor: packet?.delivery?.executor,
+      retryLimit: packet?.delivery?.retryLimit,
+      risk: packet?.delivery?.risk,
+      rollbackPolicy: packet?.delivery?.rollbackPolicy,
+    },
+    intent: {
+      acceptanceCriteria: snapshotArray(
+        packet?.intent?.acceptanceCriteria,
+        (criterion) => ({
+          expectedEvidence: criterion?.expectedEvidence,
+          id: criterion?.id,
+          method: criterion?.method,
+          result: criterion?.result,
+          verification: criterion?.verification,
+        })
+      ),
+      context: packet?.intent?.context,
+      inScope: snapshotArray(packet?.intent?.inScope, (entry) => entry),
+      outcome: packet?.intent?.outcome,
+      outOfScope: snapshotArray(packet?.intent?.outOfScope, (entry) => entry),
+    },
+    project: {
+      baseBranch: packet?.project?.baseBranch,
+      baseCommit: packet?.project?.baseCommit,
+      notionUrl: packet?.project?.notionUrl,
+      repository: packet?.project?.repository,
+    },
+    sources: {
+      productDocuments: snapshotArray(
+        packet?.sources?.productDocuments,
+        (document) => ({
+          url: document?.url,
+          version: document?.version,
+        })
+      ),
+      technicalPlan: packet?.sources?.technicalPlan,
+      workflowCommit: packet?.sources?.workflowCommit,
+    },
+    ticket: {
+      id: packet?.ticket?.id,
+      title: packet?.ticket?.title,
+    },
+  };
+}
+
+export function ticketVersion(packet) {
+  return createHash("sha256").update(canonicalJson(ticketSnapshot(packet))).digest("hex");
+}
+
+export function dispatchIdFor(packet) {
+  return `${packet?.ticket?.id}:${packet?.ticket?.version}`;
+}
+
+function compareText(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+function error(errors, path, code, message) {
+  errors.push({ path, code, message });
+}
+
+function objectAt(errors, value, path, allowedFields) {
+  if (!isObject(value)) {
+    error(errors, path, value === undefined ? "required" : "invalid_type", value === undefined
+      ? "Value is required."
+      : "Expected an object.");
+    return false;
+  }
+
+  for (const key of Object.keys(value)) {
+    if (!allowedFields.includes(key)) {
+      error(errors, path ? `${path}.${key}` : key, "unexpected_field", "Field is not part of contract version 1.");
+    }
+  }
+
+  return true;
+}
+
+function requiredString(errors, object, key, path) {
+  if (!hasOwn(object, key) || object[key] === undefined) {
+    error(errors, path, "required", "Value is required.");
+    return false;
+  }
+  if (typeof object[key] !== "string") {
+    error(errors, path, "invalid_type", "Expected a string.");
+    return false;
+  }
+  if (!isNonBlankString(object[key])) {
+    error(errors, path, "blank", "Value must not be blank.");
+    return false;
+  }
+  return true;
+}
+
+function requiredBoolean(errors, object, key, path) {
+  if (!hasOwn(object, key) || object[key] === undefined) {
+    error(errors, path, "required", "Value is required.");
+    return false;
+  }
+  if (typeof object[key] !== "boolean") {
+    error(errors, path, "invalid_type", "Expected a boolean.");
+    return false;
+  }
+  return true;
+}
+
+function requiredInteger(errors, object, key, path, minimum) {
+  if (!hasOwn(object, key) || object[key] === undefined) {
+    error(errors, path, "required", "Value is required.");
+    return false;
+  }
+  if (!Number.isInteger(object[key])) {
+    error(errors, path, "invalid_type", "Expected an integer.");
+    return false;
+  }
+  if (object[key] < minimum) {
+    error(errors, path, "out_of_range", `Value must be at least ${minimum}.`);
+    return false;
+  }
+  return true;
+}
+
+function requireHttpsUrl(errors, object, key, path) {
+  if (!requiredString(errors, object, key, path)) return false;
+
+  try {
+    if (new URL(object[key]).protocol !== "https:") throw new Error("unsupported protocol");
+  } catch {
+    error(errors, path, "invalid_url", "Expected an absolute HTTPS URL.");
+    return false;
+  }
+
+  return true;
+}
+
+function requirePattern(errors, object, key, path, pattern, code, message) {
+  if (!requiredString(errors, object, key, path)) return false;
+  if (!pattern.test(object[key])) {
+    error(errors, path, code, message);
+    return false;
+  }
+  return true;
+}
+
+function requireNonEmptyStringArray(errors, object, key, path) {
+  if (!hasOwn(object, key) || object[key] === undefined) {
+    error(errors, path, "required", "At least one entry is required.");
+    return false;
+  }
+  if (!Array.isArray(object[key])) {
+    error(errors, path, "invalid_type", "Expected an array.");
+    return false;
+  }
+  if (object[key].length === 0) {
+    error(errors, path, "required", "At least one entry is required.");
+    return false;
+  }
+
+  object[key].forEach((entry, index) => {
+    const entryPath = `${path}[${index}]`;
+    if (typeof entry !== "string") {
+      error(errors, entryPath, "invalid_type", "Expected a string.");
+    } else if (!isNonBlankString(entry)) {
+      error(errors, entryPath, "blank", "Value must not be blank.");
+    }
+  });
+  return true;
+}
+
+function validateTicket(errors, ticket, options) {
+  if (!objectAt(errors, ticket, "ticket", SHAPES.ticket)) return;
+
+  requiredString(errors, ticket, "id", "ticket.id");
+  requireHttpsUrl(errors, ticket, "notionUrl", "ticket.notionUrl");
+  requiredString(errors, ticket, "title", "ticket.title");
+  if (requiredString(errors, ticket, "status", "ticket.status") && ticket.status !== "Ready") {
+    error(errors, "ticket.status", "not_ready", "Ticket status must be Ready.");
+  }
+  if (requiredString(errors, ticket, "authorizedBy", "ticket.authorizedBy")
+      && isNonBlankString(options.authorizedUserId)
+      && ticket.authorizedBy !== options.authorizedUserId) {
+    error(errors, "ticket.authorizedBy", "authorized_user_mismatch", "Ticket was not authorized by the expected user.");
+  }
+  if (requiredString(errors, ticket, "authorizedAt", "ticket.authorizedAt")) {
+    const authorizedAt = ticket.authorizedAt;
+    const isTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(authorizedAt)
+      && !Number.isNaN(Date.parse(authorizedAt))
+      && new Date(authorizedAt).toISOString() === authorizedAt;
+    if (!isTimestamp) {
+      error(errors, "ticket.authorizedAt", "invalid_timestamp", "Expected an ISO 8601 UTC timestamp.");
+    }
+  }
+  requirePattern(
+    errors,
+    ticket,
+    "version",
+    "ticket.version",
+    VERSION_PATTERN,
+    "invalid_version",
+    "Expected a 64-character lowercase SHA-256 value."
+  );
+}
+
+function validateProject(errors, project) {
+  if (!objectAt(errors, project, "project", SHAPES.project)) return;
+
+  requiredString(errors, project, "name", "project.name");
+  requireHttpsUrl(errors, project, "notionUrl", "project.notionUrl");
+  if (requiredString(errors, project, "repository", "project.repository")
+      && project.repository !== PILOT_REPOSITORY) {
+    error(errors, "project.repository", "repository_not_allowed", `Repository must be ${PILOT_REPOSITORY}.`);
+  }
+  requiredString(errors, project, "baseBranch", "project.baseBranch");
+  requirePattern(
+    errors,
+    project,
+    "baseCommit",
+    "project.baseCommit",
+    COMMIT_PATTERN,
+    "invalid_commit",
+    "Expected a 40-character lowercase Git commit."
+  );
+  if (requiredBoolean(errors, project, "killSwitch", "project.killSwitch") && project.killSwitch) {
+    error(errors, "project.killSwitch", "kill_switch_on", "Project kill switch must be off.");
+  }
+}
+
+function validateDelivery(errors, delivery) {
+  if (!objectAt(errors, delivery, "delivery", SHAPES.delivery)) return;
+
+  if (requiredString(errors, delivery, "executor", "delivery.executor")
+      && delivery.executor !== PILOT_EXECUTOR) {
+    error(errors, "delivery.executor", "executor_not_allowed", `Executor must be ${PILOT_EXECUTOR} for contract version 1.`);
+  }
+  if (requiredString(errors, delivery, "environment", "delivery.environment")
+      && !ENVIRONMENTS.has(delivery.environment)) {
+    error(errors, "delivery.environment", "invalid_environment", "Environment must be Local, Preview, or Production.");
+  }
+  if (requiredString(errors, delivery, "risk", "delivery.risk") && !RISKS.has(delivery.risk)) {
+    error(errors, "delivery.risk", "invalid_risk", "Risk must be Low, Medium, or High.");
+  }
+
+  const validAttempt = requiredInteger(errors, delivery, "attempt", "delivery.attempt", 1);
+  const validRetryLimit = requiredInteger(errors, delivery, "retryLimit", "delivery.retryLimit", 1);
+  if (validAttempt && validRetryLimit && delivery.attempt > delivery.retryLimit) {
+    error(errors, "delivery.attempt", "retry_limit_exceeded", "Attempt must not exceed the retry limit.");
+  }
+
+  requiredString(errors, delivery, "rollbackPolicy", "delivery.rollbackPolicy");
+  if (!hasOwn(delivery, "costLimit") || delivery.costLimit === undefined) {
+    error(errors, "delivery.costLimit", "required", "Value is required; use null when no cost limit applies.");
+  } else if (delivery.costLimit !== null
+      && (typeof delivery.costLimit !== "number" || !Number.isFinite(delivery.costLimit))) {
+    error(errors, "delivery.costLimit", "invalid_type", "Expected null or a finite number.");
+  } else if (typeof delivery.costLimit === "number" && delivery.costLimit < 0) {
+    error(errors, "delivery.costLimit", "out_of_range", "Cost limit must not be negative.");
+  }
+}
+
+function validateAcceptanceCriteria(errors, acceptanceCriteria) {
+  const path = "intent.acceptanceCriteria";
+  if (acceptanceCriteria === undefined) {
+    error(errors, path, "required", "At least one acceptance criterion is required.");
+    return;
+  }
+  if (!Array.isArray(acceptanceCriteria)) {
+    error(errors, path, "invalid_type", "Expected an array.");
+    return;
+  }
+  if (acceptanceCriteria.length === 0) {
+    error(errors, path, "required", "At least one acceptance criterion is required.");
+    return;
+  }
+
+  const seenIds = new Set();
+  acceptanceCriteria.forEach((criterion, index) => {
+    const criterionPath = `${path}[${index}]`;
+    if (!objectAt(errors, criterion, criterionPath, SHAPES.acceptanceCriterion)) return;
+
+    const hasId = requiredString(errors, criterion, "id", `${criterionPath}.id`);
+    if (hasId) {
+      if (seenIds.has(criterion.id)) {
+        error(errors, `${criterionPath}.id`, "duplicate", "Acceptance-criterion IDs must be unique.");
+      }
+      seenIds.add(criterion.id);
+      if (criterion.id !== `AC-${index + 1}`) {
+        error(errors, `${criterionPath}.id`, "invalid_sequence", `Expected AC-${index + 1}.`);
+      }
+    }
+
+    requiredString(errors, criterion, "result", `${criterionPath}.result`);
+    if (requiredString(errors, criterion, "method", `${criterionPath}.method`)
+        && !ACCEPTANCE_METHODS.has(criterion.method)) {
+      error(errors, `${criterionPath}.method`, "invalid_method", "Method must be Automated, Visual, or Live.");
+    }
+    requiredString(errors, criterion, "verification", `${criterionPath}.verification`);
+    requiredString(errors, criterion, "expectedEvidence", `${criterionPath}.expectedEvidence`);
+  });
+}
+
+function validateIntent(errors, intent) {
+  if (!objectAt(errors, intent, "intent", SHAPES.intent)) return;
+
+  requiredString(errors, intent, "outcome", "intent.outcome");
+  requiredString(errors, intent, "context", "intent.context");
+  requireNonEmptyStringArray(errors, intent, "inScope", "intent.inScope");
+  requireNonEmptyStringArray(errors, intent, "outOfScope", "intent.outOfScope");
+  validateAcceptanceCriteria(errors, intent.acceptanceCriteria);
+}
+
+function validateSources(errors, sources) {
+  if (!objectAt(errors, sources, "sources", SHAPES.sources)) return;
+
+  const documentsPath = "sources.productDocuments";
+  if (!hasOwn(sources, "productDocuments") || sources.productDocuments === undefined) {
+    error(errors, documentsPath, "required", "At least one product document is required.");
+  } else if (!Array.isArray(sources.productDocuments)) {
+    error(errors, documentsPath, "invalid_type", "Expected an array.");
+  } else if (sources.productDocuments.length === 0) {
+    error(errors, documentsPath, "required", "At least one product document is required.");
+  } else {
+    sources.productDocuments.forEach((document, index) => {
+      const documentPath = `${documentsPath}[${index}]`;
+      if (!objectAt(errors, document, documentPath, SHAPES.productDocument)) return;
+      requireHttpsUrl(errors, document, "url", `${documentPath}.url`);
+      requiredString(errors, document, "version", `${documentPath}.version`);
+    });
+  }
+
+  requireHttpsUrl(errors, sources, "technicalPlan", "sources.technicalPlan");
+  requirePattern(
+    errors,
+    sources,
+    "workflowCommit",
+    "sources.workflowCommit",
+    COMMIT_PATTERN,
+    "invalid_commit",
+    "Expected a 40-character lowercase Git commit."
+  );
+}
+
+export function validateWorkPacket(packet, options = {}) {
+  const errors = [];
+  if (!objectAt(errors, packet, "", SHAPES.packet)) {
+    return errors;
+  }
+
+  if (!hasOwn(packet, "contractVersion") || packet.contractVersion === undefined) {
+    error(errors, "contractVersion", "required", "Value is required.");
+  } else if (packet.contractVersion !== CONTRACT_VERSION) {
+    error(errors, "contractVersion", "unsupported_contract_version", `Only contract version ${CONTRACT_VERSION} is supported.`);
+  }
+
+  requiredString(errors, packet, "dispatchId", "dispatchId");
+  validateTicket(errors, packet.ticket, options);
+  validateProject(errors, packet.project);
+  validateDelivery(errors, packet.delivery);
+  validateIntent(errors, packet.intent);
+  validateSources(errors, packet.sources);
+
+  if (isObject(packet.ticket) && packet.ticket.version !== ticketVersion(packet)) {
+    error(errors, "ticket.version", "version_mismatch", "Ticket version does not match the approved packet snapshot.");
+  }
+  if (packet.dispatchId !== dispatchIdFor(packet)) {
+    error(errors, "dispatchId", "dispatch_id_mismatch", "Dispatch ID must match the ticket ID and ticket version.");
+  }
+
+  return errors.sort((left, right) =>
+    compareText(left.path, right.path) || compareText(left.code, right.code)
+  );
+}
+
+export function validateReceipt(receipt, packet) {
+  void receipt;
+  void packet;
+  throw new Error("Receipt validation is not implemented.");
+}

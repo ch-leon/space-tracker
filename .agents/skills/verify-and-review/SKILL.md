@@ -228,6 +228,11 @@ environment shapes; until then this skill may be
 pressure-tested/document-reviewed, but live `PASS` publishing and the merge
 gate are blocked. The overall verifier artifact remains strictly `PASS` or
 `FAIL` and is pre-merge: its `PASS` means merge-ready, not delivered or `Done`.
+Until Task 8 has both its verifier validator/CI gate and a receipt bridge that
+consumes committed `verification.json` and converts every deferred Live AC to
+an actual receipt `PASS` with deployed-commit and smoke proof, no
+Preview/Production path may publish live `PASS` or `Done`. Document pressure
+tests are not operational enablement.
 Overall pre-merge `PASS` requires every Automated and Visual AC to be `PASS`
 and every Live AC to be either executed `PASS` with evidence or a valid
 post-merge `DEFERRED`; all required checks must pass, identity and ancestry

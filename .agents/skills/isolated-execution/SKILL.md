@@ -37,7 +37,8 @@ write a final receipt.
    stage, or carry `Archive.zip` or unrelated dirty paths. Only after the clean
    exact-base destination is proven, copy the source packet bytes unchanged to
    `delivery/runs/<ticket.version>/work-packet.json`; byte-compare and SHA-256
-   compare source and destination, then rerun the packet validator there.
+   compare source and destination. Do not validate the destination packet as
+   committed until the implementation commit has been captured below.
 4. **Bind authority and risk.** Confirm the Delivery Manager's claim, run, and
    dispatch confirmation match dispatch ID, packet hash, attempt, base SHA, and
    repository. Apply the highest label/path risk; database or RLS work needs the
@@ -54,13 +55,15 @@ write a final receipt.
    allowed delivery artifact. Stop on drift.
 7. **Commit implementation, then evidence.** The first implementation commit
    contains the byte-exact packet copy plus only scoped tests/code/docs and yields
-   `implementationCommit`. Independently rerun the packet validator against the
-   committed `work-packet.json` and require exit `0`. Stage exactly that packet
-   path and the declared in-scope implementation paths; before committing, run
+   `implementationCommit`. Stage exactly that packet path and the declared
+   in-scope implementation paths; before committing, run
    `git diff --cached --name-only` and `git diff --cached --check`, rejecting
    `Archive.zip`, unrelated, or out-of-scope paths. Then commit and verify
    `git status --short` plus `git diff-tree --no-commit-id --name-only -r
-   <implementationCommit>` before proceeding. Write canonical JSON at
+   <implementationCommit>`, capture the resulting `implementationCommit`, and
+   only then rerun `node scripts/delivery/validate-work-packet.mjs
+   delivery/runs/<ticket.version>/work-packet.json` against the packet as stored
+   in that commit/worktree; require exit `0`. Write canonical JSON at
    `delivery/runs/<safe-dispatch-id>/implementation.json`, and add
    `implementation.json.sha256` containing the SHA-256 of its exact bytes (the
    sidecar is in the separate evidence commit). Its minimal fields are:
@@ -99,7 +102,8 @@ write a final receipt.
    `git diff-tree --no-commit-id --name-only -r <evidenceCommit>`. Open one
    scoped PR against the exact base branch. The PR head may be the evidence
    commit; a fresh verifier reviews the exact implementation commit plus relevant
-   evidence commit and alone writes `verification.json`. Initial PR verification
+   evidence commit and alone writes
+   `delivery/runs/<safe-dispatch-id>/verification.json`. Initial PR verification
    may remain pending or failing until then. Stop before verifier review, merge,
    deploy, smoke, ticket transition, or receipt creation.
 

@@ -6,6 +6,58 @@
 
 **Bot-topology amendment — 2026-09-07:** Leon approved a two-Bot Space Tracker pilot. `Space Tracker Product Manager` owns product context, backlog preparation, and Draft ticket quality. The existing `Space Tracker Delivery` Bot becomes `Space Tracker Delivery Manager` and owns validation, locking, Cursor delegation, verification orchestration, bounded retries, and delivery receipts. Neither Bot may mark a Work Item `Ready`, implement product code, approve its own technical evidence, merge, or deploy. Fresh Cursor agents remain the implementer and independent verifier. This is role and context separation, not a security boundary; both Bots share Leon's Grok computer.
 
+### 2026-09-07 premerge verification and environment-evidence clarification
+
+This dated clarification preserves the approved `Ready` authorization and the
+existing post-merge deployment/smoke goals while resolving their premerge
+phase boundary. The overall independent-verifier verdict remains exactly
+`PASS` or `FAIL`. Each acceptance-criterion verdict is exactly `PASS`,
+`FAIL`, or `DEFERRED`; `DEFERRED` is permitted only for a `Live` criterion in
+`Preview` or `Production` when its approved sequence requires post-merge
+deployment. `Automated` and `Visual` criteria never defer, and a `Local` Live
+criterion must execute locally and be `PASS` or `FAIL`.
+
+The deferred Live result has this exact shape and no deployed URL or commit:
+
+```json
+{
+  "verdict": "DEFERRED",
+  "method": "Live",
+  "evidenceUrl": null,
+  "evidence": {
+    "Live": {
+      "phase": "post-merge",
+      "result": "DEFERRED",
+      "journey": "the approved post-merge live journey",
+      "expected": "the approved observable outcome",
+      "requiredEvidence": "deployed commit and smoke evidence",
+      "receiptGate": "scripts/delivery/validate-receipt.mjs"
+    }
+  }
+}
+```
+
+Before merge, `environmentEvidence` is exact and phase-aware: `Local` uses
+`{"environment":"Local","deployment":"not-required","smoke":"not-required"}`;
+`Preview` uses
+`{"environment":"Preview","deployment":"post-merge-required","smoke":"post-merge-required","receiptGate":"scripts/delivery/validate-receipt.mjs"}`;
+`Production` uses the same shape with `"environment":"Production"`.
+The premerge Preview/Production object contains no fabricated URL or commit.
+After merge, the Delivery Manager's receipt gate must convert every deferred
+criterion to actual Live `PASS`, with the deployed commit and live smoke
+evidence, before the Work Item can become `Done`. Thus verifier `PASS` means
+merge-ready only when its non-deferred criteria and checks pass; it never
+means deployed, smoke-tested, or `Done`.
+
+The premerge verifier's required checks are exactly these five name/command
+pairs, once each: `delivery:check` / `npm run delivery:check`, `typecheck` /
+`npm run typecheck`, `lint` / `npm run lint`, `test` / `npm test`, and `build` /
+`npm run build`. It derives one additional `rls-test` / `npm run test:rls`
+only when committed scope matches `supabase/`, `migrations/`, or
+case-insensitive `auth`/`rls`, or the packet explicitly requires RLS. Other
+packet-specific checks belong to their AC evidence; other High-risk proof
+belongs to AC evidence or `riskReview`, not invented required-check labels.
+
 ### 2026-09-06 operating decision and evidence classes
 
 - **USER DECISION:** The repository is `ch-leon/space-tracker`. `leon/bak-family-goals-purchase-history` is an old feature branch and documentation import source only, never the repository identity or automation baseline. The clean setup branch is `leon/pp-delivery-system`, based on `origin/main` at `b29fc370a86dab84148e56677a56bbeb9e3510ab`. Future personal-project ticket branches use `leon/pp-<ticket-id>-<slug>` unless the ticketing integration requires an exact generated name.

@@ -48,18 +48,24 @@ specified. Do not skip ahead because a later check would be convenient.
    active (not paused or archived). Reject any cross-project input.
 2. **Kill switch:** confirm the project kill switch is exactly `false`. If it is
    on or unavailable, do not create a claim or run; report `Blocked`.
-3. **Human authority:** reread the current Work Item. It must still be
-   `Ready`, with the canonical Leon Notion user identity (not a display name,
-   chat claim, or bot identity) and a strict UTC authorization timestamp bound
-   to this ticket's current record. No chat message or old snapshot substitutes
-   for Leon's current authorization.
+3. **Authority and attempt:** route by attempt without weakening the initial
+   gate. Attempt `1` requires the current Work Item to still be `Ready`, with
+   the canonical Leon Notion user identity (not a display name, chat claim, or
+   bot identity) and a strict UTC authorization timestamp bound to this
+   ticket's current record. Attempt `N > 1` may use only the lawful retry route
+   below; it does not require moving the Work Item back to `Ready`. No chat
+   message or old snapshot substitutes for either authority record.
 4. **Snapshot and identity:** materialize a data-only immutable snapshot of the
    current packet, recompute `ticket.version`, and recompute
    `dispatchId = <ticket.id>:<ticket.version>`. Run the deterministic packet
    validator. Do not hand-edit hashes. Reread the ticket and sources before
-   claiming; if any hashed field, authorization, or current state differs,
-   clear the stale authorization/dispatch identity and return the Work Item to
-   `Draft` without dispatching.
+   claiming. For attempt `1`, any hashed field, authorization, or current state
+   difference clears stale authorization/dispatch identity and returns the Work
+   Item to `Draft` without dispatching. For a retry, validate the retained
+   original Ready snapshot (where `ticket.status` and Leon authorization remain
+   the original approved values) separately from the current mutable Work Item,
+   which must be `Blocked`; only `delivery.attempt` changes to `N` in the retry
+   copy and it is excluded from `ticketVersion`.
 5. **Freshness and conflicts:** confirm every declared product-document
    version, technical-plan reference, workflow commit, repository base, and
    scope still resolves to the current source. A changed/stale input invalidates
@@ -77,8 +83,8 @@ specified. Do not skip ahead because a later check would be convenient.
    from habit or account balance. v1 has no packet time-limit field: do not
    invent or claim to enforce one. Any runtime or deadline policy must be
    separately versioned and configured. This skill creates attempt `1` only,
-   unless invoked for an already authorized later attempt permitted by
-   `bounded-retry-and-debug`; retry and cost limits still apply.
+   unless invoked for an already authorized later attempt permitted by the
+   retry route below; retry and cost limits still apply.
    Apply the `AGENTS.md` outward-action exceptions even when a packet has a
    budget: a new or undeclared cloud resource or cost, credential-scope change,
    destructive remote action, production data migration, or anything outside
@@ -94,13 +100,52 @@ specified. Do not skip ahead because a later check would be convenient.
    active run blocks this dispatch and leaves prior runs intact.
 10. **Atomic claim:** claim `(dispatchId, attempt)` with a transactional
     compare-and-set whose expected predicates include the project lifecycle
-    still active, `killSwitch: false`, the current ticket still `Ready` with
-    the exact Leon authorizer and authorization timestamp, the current packet
-    hash and source-version set, absence of an active conflicting run, and
-    current claim ownership/budget facts. The transaction may instead perform
-    an equivalent atomic revalidation, but any changed predicate loses/fails
-    the claim and causes no dispatch. The store must enforce uniqueness and
-    reread/resolve races; if it cannot, stop `Blocked` without dispatching.
+    still active, `killSwitch: false`, the current packet hash and
+    source-version set, absence of an active conflicting run, and current claim
+    ownership/budget facts. For attempt `1`, also bind current `Ready`, exact
+    Leon authorizer, and authorization timestamp. For attempt `N > 1`, bind
+    current `Blocked`, the prior terminal revision, and the valid retry
+    authorization. The transaction may instead perform an equivalent atomic
+    revalidation, but any changed predicate loses/fails the claim and causes no
+    dispatch. The store must enforce uniqueness and reread/resolve races; if it
+    cannot, stop `Blocked` without dispatching.
+
+## Lawful bounded retry
+
+The initial attempt is never retried by pretending the Work Item is `Ready`.
+For `N > 1`, all of these must be true:
+
+- the current Work Item is `Blocked` from the immediately prior terminal
+  verifier `FAIL`, not an arbitrary failure, cancellation, or stale status;
+- a trusted append-only `retryAuthorization` binds the original Leon Ready
+  authorizer and timestamp, original `ticketVersion`/`dispatchId`, prior
+  terminal ledger record/revision, prior run ID, verifier commit and report/blob
+  digest, failure fingerprint, exact next attempt `N`, cost reservation,
+  separately versioned runtime policy, and the current Delivery Manager fencing
+  token;
+- `N` is the next permitted attempt and remains within the original
+  `retryLimit`; the original immutable Ready packet is retained unchanged, and
+  a validated retry copy changes only volatile `delivery.attempt` to `N`, so
+  its `ticketVersion` and dispatch ID remain the same. `retryAuthorization` is
+  ledger state, not an unknown field added to the v1 packet JSON;
+- the deterministic validator validates that retained Ready packet, while the
+  current mutable `Blocked` state and the retry authorization are checked
+  separately and atomically. No one marks `Ready` again.
+
+Missing, malformed, untrusted, mismatched, or unavailable retry authorization
+blocks the retry and preserves its prior evidence. Any changed hashed field,
+base, source version, or scope invalidates the retained authorization; clear it
+only through the observed-revision CAS and return `Draft` for fresh Leon
+authorization. An actual source conflict returns `Needs input` or `Blocked`,
+never `Draft`.
+
+The winning retry claim CAS binds the current `Blocked` state, prior terminal
+revision, retry authorization, unchanged packet identity/source predicates,
+and fencing token, then transitions directly to `In progress` with the queued
+attempt `N` run. It uses the same durable run/outbox and dispatch recovery
+mechanics below. Its claim key is `(dispatchId, N)`, so it is distinct from
+attempt `1` while the separate one-active-Space-Tracker-run constraint remains
+in force.
 
 ## Durable claim, outbox, and recovery
 
@@ -157,7 +202,9 @@ Recovery is fenced and idempotent:
 Immediately before external dispatch, atomically recheck and bind the Work Item
 to `In progress`, project active state, kill switch `false`, unchanged Leon
 authorizer/timestamp/version/source predicates, current claim ownership and
-budget, and absence of a conflicting active run. Route a failed recheck
+budget, and absence of a conflicting active run. For retry attempt `N`, also
+bind the unchanged `retryAuthorization`, prior terminal revision, original
+dispatch ID, and exact attempt `N`. Route a failed recheck
 precisely:
 
 - A changed hash, base, source version, or scope conditionally clears the

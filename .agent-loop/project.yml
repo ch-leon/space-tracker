@@ -3,9 +3,9 @@ project:
   default_branch: "main"
   issue_tracker: "linear"          # Linear team BakingLions, project "Space Tracker" (BAK-*)
   pr_target: "main"
-  auto_merge_enabled: true          # global kill-switch — autonomy ON. set false to pause ALL autonomy
+  auto_merge_enabled: false         # global kill-switch — autonomy OFF until trusted atomic merge/cancellation/provenance capabilities exist
   pr_create_command: "gh pr create --fill"
-  pr_merge_command: "gh pr merge --squash --delete-branch"
+  pr_merge_command: "gh pr merge --squash --delete-branch" # legacy only; non-invocable while the kill switch is false
 
 delivery_contract:
   repository_contract: "AGENTS.md"

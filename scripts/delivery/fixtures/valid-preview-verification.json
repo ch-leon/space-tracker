@@ -7,8 +7,8 @@
   "repository": "https://github.com/ch-leon/space-tracker",
   "baseCommit": "1111111111111111111111111111111111111111",
   "implementationCommit": "2222222222222222222222222222222222222222",
-  "implementer": {"provider": "Cursor", "runId": "cursor-implementer-preview-fixture", "runUrl": "https://cursor.com/runs/fixture-preview-implementer"},
-  "verifier": {"provider": "Cursor", "runId": "cursor-verifier-preview-fixture", "runUrl": "https://cursor.com/runs/fixture-preview-verifier"},
+  "implementer": {"provider": "Cursor", "runId": "cursor-implementer-preview-fixture", "runUrl": "https://cursor.com/runs/cursor-implementer-preview-fixture"},
+  "verifier": {"provider": "Cursor", "runId": "cursor-verifier-preview-fixture", "runUrl": "https://cursor.com/runs/cursor-verifier-preview-fixture"},
   "verdict": "PASS",
   "acceptanceCriteria": [{"id": "AC-1", "verdict": "DEFERRED", "method": "Live", "expectedEvidence": "The deployed preview serves the approved routine journey.", "evidenceUrl": null, "evidence": {"Live": {"phase": "post-merge", "result": "DEFERRED", "journey": "Open the deployed preview and complete the approved routine journey.", "expected": "The routine journey renders and saves successfully.", "requiredEvidence": "Deployed commit and smoke evidence.", "receiptGate": "scripts/delivery/validate-receipt.mjs"}}}],
   "requiredChecks": [

@@ -29,13 +29,18 @@ export function exact(errors, value, keys, path) {
   if (Object.keys(value).some((key) => !keys.includes(key))) issue(errors, path, "unexpected_field");
   return true;
 }
-const SENSITIVE = /(?:bearer\s|gh[pousr]_|sk-(?:proj-|live-|test-)?[a-z0-9]{8}|-----BEGIN|(?:password|secret|token|api[_-]?key|authorization)\s*[:=]|raw[ -]?logs?|full[ -]?notion[ -]?bod|private[ -]?data)/i;
+const SENSITIVE = /(?:bearer\s|gh[pousr]_|github_pat_|xox[baprs]-|glpat-|(?:AKIA|ASIA)[A-Z0-9]{16}|(?:FwoGZXIvYXdzE|IQoJb3JpZ2luX2Vj)[A-Z0-9/+=]{16,}|eyJ[A-Z0-9_-]+\.eyJ[A-Z0-9_-]+\.[A-Z0-9_-]+|sk-(?:proj-|live-|test-)?[a-z0-9]{8}|-----BEGIN|(?:password|secret|token|api[_-]?key|authorization)\s*[:=]|raw[ -]?logs?|full[ -]?notion[ -]?bod|private[ -]?data)/i;
+function decodeEvidence(value) {
+  const decoded = decodeURIComponent(value);
+  if (decoded.includes("%") || /[\u0000-\u001f\u007f]/u.test(decoded)) throw new Error("Unsafe encoding");
+  return decoded;
+}
 export function safeUrl(value) {
   if (typeof value !== "string" || value !== value.trim() || /[\s\u0000-\u001f\u007f]/u.test(value)) return false;
   try {
     const url = new URL(value);
-    const decoded = decodeURIComponent(value);
-    const decodedPath = decodeURIComponent(url.pathname);
+    const decoded = decodeEvidence(value);
+    const decodedPath = decodeEvidence(url.pathname);
     return url.protocol === "https:" && !!url.hostname && !url.username && !url.password
       && !url.search && !url.hash && !SENSITIVE.test(decoded)
       && !/[\u0000-\u001f\u007f]/u.test(decoded) && !decodedPath.includes("%")
@@ -43,9 +48,9 @@ export function safeUrl(value) {
   } catch { return false; }
 }
 export function safeText(value, maximum = 2048) {
-  return typeof value === "string" && value.trim().length > 0 && value.length <= maximum
-    && !/[\u0000-\u001f\u007f]/u.test(value) && !SENSITIVE.test(value)
-    && [...value.matchAll(/https?:\/\/\S+/g)].every(([url]) => safeUrl(url));
+  if (typeof value !== "string" || !value.trim().length || value.length > maximum) return false;
+  try { return !SENSITIVE.test(decodeEvidence(value)) && [...value.matchAll(/https?:\/\/\S+/gi)].every(([url]) => safeUrl(url)); }
+  catch { return false; }
 }
 export function textAt(errors, value, path) { if (!safeText(value)) issue(errors, path, value === undefined ? "required" : "unsafe_text"); }
 export function urlAt(errors, value, path) { if (!safeUrl(value)) issue(errors, path, value === undefined ? "required" : "invalid_url"); }
@@ -57,8 +62,8 @@ export function cursorIdentity(errors, identity, path) {
   if (!exact(errors, identity, ["provider", "runId", "runUrl"], path)) return;
   if (identity.provider !== "Cursor") issue(errors, `${path}.provider`, "provider_mismatch");
   if (typeof identity.runId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(identity.runId)) issue(errors, `${path}.runId`, "invalid_identity");
-  // Syntax allowlist only. Binding URLs to real Cursor runs requires an authenticated capability.
-  if (!safeUrl(identity.runUrl) || !/^https:\/\/cursor\.com\/runs\/[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(identity.runUrl)) issue(errors, `${path}.runUrl`, "unallowlisted_run_url");
+  // Exact structural identity only; authenticating the claimed run requires a trusted capability.
+  if (!safeUrl(identity.runUrl) || identity.runUrl !== `https://cursor.com/runs/${identity.runId}`) issue(errors, `${path}.runUrl`, "unallowlisted_run_url");
 }
 export function prUrl(value, packet) { return safeUrl(value) && new RegExp(`^${packet.project.repository.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\/pull\/[1-9][0-9]*$`).test(value); }
 export function checkCommands(packet, { changedPaths = packet.intent.inScope, requiresRls = false } = {}) {

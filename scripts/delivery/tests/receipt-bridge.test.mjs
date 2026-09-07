@@ -118,12 +118,12 @@ function verificationForPacket(packet, verdict = "PASS") {
     implementer: {
       provider: "Cursor",
       runId: "cursor-implementer-fixture",
-      runUrl: "https://cursor.com/runs/fixture-implementer",
+      runUrl: "https://cursor.com/runs/cursor-implementer-fixture",
     },
     verifier: {
       provider: "Cursor",
       runId: "cursor-verifier-fixture",
-      runUrl: "https://cursor.com/runs/fixture-verifier",
+      runUrl: "https://cursor.com/runs/cursor-verifier-fixture",
     },
     verdict,
     acceptanceCriteria: criteria,

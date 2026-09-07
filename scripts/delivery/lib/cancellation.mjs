@@ -2,9 +2,9 @@ import { canonicalJson, validateWorkPacket } from "./contracts.mjs";
 import { SHA, DIGEST, artifactPath, exact, inspect, issue, sorted, textAt, timestamp, prUrl, same, sha256 } from "./evidence.mjs";
 
 // These are structural comparisons only; caller-supplied observations are never authentication.
-function guarded(value, packet, run) {
+function guarded(value, packet, options, run) {
   try {
-    const errors = [...inspect(value), ...validateWorkPacket(packet)];
+    const errors = [...inspect(value), ...inspect(options), ...validateWorkPacket(packet)];
     if (errors.length) return sorted(errors);
     run(errors);
     return sorted(errors);
@@ -24,7 +24,7 @@ function branchValid(value, packet) {
     && (packet.delivery.attempt > 1 || !/-attempt-\d+$/.test(value));
 }
 export function validateCancellation(value, packet, options = {}) {
-  return guarded(value, packet, (errors) => {
+  return guarded(value, packet, options, (errors) => {
     if (!exact(errors, value, ["contractVersion", "artifactType", "runId", "dispatchId", "attempt", "ticket", "reason", "authorization", "pr", "git", "agent", "state", "status", "createdAt"], "")) return;
     equal(errors, value.contractVersion, 1, "contractVersion"); equal(errors, value.artifactType, "delivery-cancellation", "artifactType");
     equal(errors, value.status, "Cancelled", "status"); equal(errors, value.dispatchId, packet.dispatchId, "dispatchId"); equal(errors, value.attempt, packet.delivery.attempt, "attempt");
@@ -57,7 +57,7 @@ export function validateCancellation(value, packet, options = {}) {
   });
 }
 export function validateCancellationRequest(request, packet, options = {}) {
-  return guarded(request, packet, (errors) => {
+  return guarded(request, packet, options, (errors) => {
     if (!exact(errors, request, ["repository", "runId", "dispatchId", "attempt", "ticketVersion", "claimToken", "runRevision", "expectedRunState", "workItemRevision", "expectedWorkItemState", "prUrl", "expectedHeadSha", "expectedBaseSha", "cancellationPath", "cancellationBlobSha256"], "")) return;
     equal(errors, request.repository, packet.project.repository, "repository"); equal(errors, request.dispatchId, packet.dispatchId, "dispatchId");
     equal(errors, request.attempt, packet.delivery.attempt, "attempt"); equal(errors, request.ticketVersion, packet.ticket.version, "ticketVersion");
@@ -73,8 +73,10 @@ export function validateCancellationRequest(request, packet, options = {}) {
   });
 }
 export function validateCancellationResult(result, request, packet, options = {}) {
-  return guarded(result, packet, (errors) => {
+  return guarded(result, packet, options, (errors) => {
     errors.push(...validateCancellationRequest(request, packet));
+    if (errors.length) return;
+    if (options.cancellation) { errors.push(...validateCancellation(options.cancellation, packet, { artifactPath: request.cancellationPath })); if (errors.length) return; }
     if (!exact(errors, result, ["providerOperationId", "principal", "authenticated", "observed", "artifact", "transition", "outcome", "completedAt"], "")) return;
     identifier(errors, result.providerOperationId, "providerOperationId"); equal(errors, result.principal, "Leon", "principal"); equal(errors, result.authenticated, true, "authenticated");
     equal(errors, result.outcome, "cancelled", "outcome"); if (!timestamp(result.completedAt)) issue(errors, "completedAt", "invalid_timestamp");
@@ -99,7 +101,7 @@ export function validateCancellationResult(result, request, packet, options = {}
   });
 }
 export function validateSquashMergeRequest(request, packet, options = {}) {
-  return guarded(request, packet, (errors) => {
+  return guarded(request, packet, options, (errors) => {
     if (!exact(errors, request, ["repository", "prUrl", "targetBaseRef", "expectedBaseSha", "expectedHeadSha", "packetPath", "dispatchId", "attempt", "fence"], "")) return;
     equal(errors, request.repository, packet.project.repository, "repository"); equal(errors, request.targetBaseRef, packet.project.baseBranch, "targetBaseRef");
     equal(errors, request.expectedBaseSha, packet.project.baseCommit, "expectedBaseSha"); equal(errors, request.packetPath, artifactPath(packet, "work-packet.json"), "packetPath");
@@ -111,8 +113,9 @@ export function validateSquashMergeRequest(request, packet, options = {}) {
   });
 }
 export function validateSquashMergeResult(result, request, packet) {
-  return guarded(result, packet, (errors) => {
+  return guarded(result, packet, {}, (errors) => {
     errors.push(...validateSquashMergeRequest(request, packet));
+    if (errors.length) return;
     if (!exact(errors, result, ["providerOperationId", "authenticatedPr", "observed", "mergeCommitSha", "timestamp", "outcome"], "")) return;
     identifier(errors, result.providerOperationId, "providerOperationId");
     if (!SHA.test(result.mergeCommitSha)) issue(errors, "mergeCommitSha", "invalid_commit");

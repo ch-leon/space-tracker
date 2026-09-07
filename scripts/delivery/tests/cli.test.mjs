@@ -5,18 +5,50 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import test from "node:test";
 import { history } from "./git-fixture.mjs";
+import { retryHistory } from "./retry-fixture.mjs";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
 import cancellationFixture from "../fixtures/valid-cancellation.json" with { type: "json" };
-import { artifactPath } from "../lib/evidence.mjs";
+import { artifactPath, sha256 } from "../lib/evidence.mjs";
 import { canonicalJson } from "../lib/contracts.mjs";
 
 const script = (kind) => join(import.meta.dirname, `../validate-${kind}.mjs`);
 function run(kind, args, cwd, timeout = 10000) { return spawnSync(process.execPath, [script(kind), ...args], { cwd, encoding: "utf8", timeout }); }
 function output(result, code) { assert.equal(result.status, code, `${result.stdout}\n${result.stderr}`); assert.equal(result.stderr, ""); const value = JSON.parse(result.stdout); assert.equal(result.stdout, `${JSON.stringify(value)}\n`); return value; }
+const verificationArgs = (f) => ["--packet", f.packetPath, "--verification", f.verificationPath, "--base-sha", f.baseSha, "--head-sha", f.headSha];
+
+test("retry context is required for later attempts and reaches only the unavailable-capability gate", () => {
+  const f = retryHistory(); const external = realpathSync(mkdtempSync(join(tmpdir(), "delivery-retry-input-"))); const path = join(external, "retry.json");
+  try {
+    const args = verificationArgs(f.current);
+    assert.ok(output(run("verification", args, f.current.cwd), 1).errors.some((e) => e.code === "prior_failure_required"));
+    writeFileSync(path, canonicalJson(f.options.retry));
+    const result = output(run("verification", [...args, "--retry-context", path], f.current.cwd), 1);
+    assert.deepEqual(result.errors.map((e) => e.code), ["capability_unavailable"]); assert.equal(result.authorized, false); assert.equal(result.authenticated, false);
+    for (const mutation of [ (r) => { r.ledgerPath = "../SECRET_PATH"; }, (r) => { r.authorizationCommit = "--all"; }, (r) => { r.priorExpected.extra = "SECRET_DATA"; }, (r) => { r.priorExpected.verifier.runUrl = "https://cursor.com/runs/other"; } ]) {
+      const value = structuredClone(f.options.retry); mutation(value); writeFileSync(path, canonicalJson(value));
+      const bad = run("verification", [...args, "--retry-context", path], f.current.cwd); assert.ok(output(bad, 1).errors.some((e) => e.code !== "capability_unavailable")); assert.doesNotMatch(bad.stdout + bad.stderr, /SECRET/);
+    }
+  } finally { f.cleanup(); rmSync(external, { recursive: true, force: true }); }
+});
+
+test("retry context inputs have exact usage, bounded safe reads and no leakage", () => {
+  const f = history(); const external = realpathSync(mkdtempSync(join(tmpdir(), "delivery-retry-input-"))); const path = join(external, "retry.json");
+  try {
+    const base = verificationArgs(f); const args = [...base, "--retry-context", path];
+    for (const malformed of [[...base, "--retry-context"], [...args, "--retry-context", "SECRET"], [...base, "--retry-context=SECRET"]]) {
+      const result = run("verification", malformed, f.cwd); assert.equal(result.status, 2); assert.equal(result.stdout, ""); assert.equal(result.stderr, usages.verification);
+    }
+    for (const [text, code] of [["{SECRET", "invalid_json"], ["x".repeat(1048577), "input_too_large"]]) {
+      writeFileSync(path, text); const result = run("verification", args, f.cwd); assert.equal(output(result, 2).errors[0].code, code); assert.doesNotMatch(result.stdout + result.stderr, /SECRET/);
+    }
+    rmSync(path); execFileSync("mkfifo", [path]); const fifo = run("verification", args, f.cwd, 1000); assert.equal(fifo.error, undefined); assert.equal(output(fifo, 2).errors[0].code, "input_not_regular"); rmSync(path);
+    writeFileSync(path, "{}"); assert.ok(output(run("verification", args, f.cwd), 1).errors.some((e) => e.code === "unexpected_retry_context"));
+  } finally { f.cleanup(); rmSync(external, { recursive: true, force: true }); }
+});
 const usages = {
-  verification: "Usage: node scripts/delivery/validate-verification.mjs --packet WORK_PACKET_JSON --verification VERIFICATION_JSON --base-sha BASE_SHA --head-sha HEAD_SHA\n",
+  verification: "Usage: node scripts/delivery/validate-verification.mjs --packet WORK_PACKET_JSON --verification VERIFICATION_JSON --base-sha BASE_SHA --head-sha HEAD_SHA [--retry-context RETRY_JSON]\n",
   cancellation: "Usage: node scripts/delivery/validate-cancellation.mjs --packet WORK_PACKET_JSON --cancellation CANCELLATION_JSON\n",
-  receipt: "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]\n",
+  receipt: "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA --receipt-sha256 RECEIPT_SHA256]\n",
 };
 for (const kind of Object.keys(usages)) test(`${kind} CLI has exact usage exits without reflecting arguments`, () => {
   for (const args of [[], ["--unknown", "SECRET_BODY"], ["--packet"], ["--packet", "p", "--packet", "q"], ["--packet=p"], ["--verification-head", "--packet"]]) {
@@ -84,12 +116,16 @@ test("terminal receipt CLI permits squash checkout and requires verification hea
     const m = f.squash(); const receiptPath = join(external, "receipt.json"); writeFileSync(receiptPath, canonicalJson(m.receipt));
     const baseArgs = ["--receipt", receiptPath, "--packet", f.packetPath];
     assert.ok(output(run("receipt", baseArgs, f.cwd), 1).errors.some((e) => e.code === "required"));
-    const args = [...baseArgs, "--verification", f.verificationPath, "--verification-head", f.headSha];
+    const args = [...baseArgs, "--verification", f.verificationPath, "--verification-head", f.headSha, "--receipt-sha256", m.receiptSha256];
     const result = output(run("receipt", args, f.cwd), 1);
     assert.ok(result.errors.some((e) => e.code === "capability_unavailable"));
     assert.ok(!result.errors.some((e) => e.code === "checkout_head_mismatch"));
     const wrongHead = [...args]; wrongHead[7] = f.evidenceCommit; output(run("receipt", wrongHead, f.cwd), 1);
     const malformedHead = [...args]; malformedHead[7] = "main"; output(run("receipt", malformedHead, f.cwd), 2);
     const partial = args.slice(0, -2); const usage = run("receipt", partial, f.cwd); assert.equal(usage.status, 2); assert.equal(usage.stderr, usages.receipt);
+    const mismatch = [...args]; mismatch[9] = "0".repeat(64); assert.ok(output(run("receipt", mismatch, f.cwd), 1).errors.some((e) => e.code === "receipt_binding_mismatch"));
+    const malformed = [...args]; malformed[9] = "SECRET_DIGEST"; const invalid = run("receipt", malformed, f.cwd); output(invalid, 2); assert.doesNotMatch(invalid.stdout + invalid.stderr, /SECRET_DIGEST/);
+    const formatted = JSON.stringify(m.receipt, null, 2); writeFileSync(receiptPath, formatted); const noncanonical = [...args]; noncanonical[9] = sha256(formatted);
+    assert.ok(output(run("receipt", noncanonical, f.cwd), 1).errors.some((e) => e.code === "receipt_binding_mismatch"));
   } finally { f.cleanup(); rmSync(external, { recursive: true, force: true }); }
 });

@@ -1,18 +1,20 @@
-import { validateReceipt, validateWorkPacket } from "./lib/contracts.mjs";
-import { SHA, issue } from "./lib/evidence.mjs";
+import { canonicalJson, validateReceipt, validateWorkPacket } from "./lib/contracts.mjs";
+import { SHA, DIGEST, sha256, issue } from "./lib/evidence.mjs";
 import { assertedPath, committedContext, validateCommittedReceipt, capabilityUnavailable } from "./lib/provenance.mjs";
 import { execute, parseArgs, readJson, writeResult, inputError, MAX_INPUT_SIZE } from "./lib/cli.mjs";
 export { MAX_INPUT_SIZE };
 
-const USAGE = "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]";
+const USAGE = "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA --receipt-sha256 RECEIPT_SHA256]";
 execute(async () => {
-  const args = parseArgs(process.argv.slice(2), ["--receipt", "--packet"], ["--verification", "--verification-head"]);
-  if (!args || Boolean(args["--verification"]) !== Boolean(args["--verification-head"])) { process.stderr.write(`${USAGE}\n`); return 2; }
+  const args = parseArgs(process.argv.slice(2), ["--receipt", "--packet"], ["--verification", "--verification-head", "--receipt-sha256"]);
+  if (!args || new Set(["--verification", "--verification-head", "--receipt-sha256"].map((flag) => Boolean(args[flag]))).size !== 1) { process.stderr.write(`${USAGE}\n`); return 2; }
   if (args["--verification-head"] && !SHA.test(args["--verification-head"])) { writeResult(false, [inputError("invalid_commit", "Expected immutable 40-character Git commits.")]); return 2; }
+  if (args["--receipt-sha256"] && !DIGEST.test(args["--receipt-sha256"])) { writeResult(false, [inputError("invalid_digest", "Expected a lowercase SHA-256 digest.")]); return 2; }
   // Legacy non-terminal receipts retain regular-file symlink compatibility.
-  const receipt = await readJson(args["--receipt"], { allowSymlinks: true });
+  const receipt = await readJson(args["--receipt"], { allowSymlinks: !args["--receipt-sha256"] });
   if (receipt.error) { writeResult(false, [receipt.error]); return 2; }
   const terminal = receipt.value?.status === "Passed";
+  if (terminal && receipt.symlinked) { writeResult(false, [inputError("input_not_regular", "Input path must name a regular file.")]); return 2; }
   const packet = await readJson(args["--packet"], { allowSymlinks: !terminal });
   if (packet.error) { writeResult(false, [packet.error]); return 2; }
   let verification = null;
@@ -24,12 +26,12 @@ execute(async () => {
   const errors = validateWorkPacket(packet.value);
   if (!errors.length) errors.push(...validateReceipt(receipt.value, packet.value, verification));
   if (!errors.length && terminal) {
-    const strictReceipt = await readJson(args["--receipt"]);
-    if (strictReceipt.error) { writeResult(false, [strictReceipt.error]); return 2; }
-    if (!strictReceipt.bytes.equals(receipt.bytes)) issue(errors, "receipt", "mutable_evidence");
+    if (receipt.bytes.toString("utf8") !== canonicalJson(receipt.value) || sha256(receipt.bytes) !== args["--receipt-sha256"]) issue(errors, "receipt", "receipt_binding_mismatch");
+  }
+  if (!errors.length && terminal) {
     try {
       const options = { cwd: process.cwd(), packetPath: assertedPath(process.cwd(), args["--packet"]), verificationPath: assertedPath(process.cwd(), args["--verification"]), baseSha: packet.value.project.baseCommit, headSha: args["--verification-head"] };
-      errors.push(...validateCommittedReceipt({ ...options, expected: committedContext(options), receipt: receipt.value, pr: null, protectedBaseRef: `refs/remotes/origin/${packet.value.project.baseBranch}` }).errors);
+      errors.push(...validateCommittedReceipt({ ...options, expected: committedContext(options), receipt: receipt.value, receiptJson: receipt.bytes.toString("utf8"), receiptSha256: args["--receipt-sha256"], pr: null, protectedBaseRef: `refs/remotes/origin/${packet.value.project.baseBranch}` }).errors);
     } catch { issue(errors, "git", "immutable_evidence_invalid"); }
     if (!errors.length) errors.push(...capabilityUnavailable());
   }

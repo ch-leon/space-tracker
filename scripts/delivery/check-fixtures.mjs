@@ -23,6 +23,6 @@ try {
   const merged = fixture.squash();
   assert.deepEqual(validateCommittedReceipt({ ...fixture.options, ...merged }).errors, []);
   const receiptPath = join(external, "receipt.json"); writeFileSync(receiptPath, canonicalJson(merged.receipt));
-  expectCapability("validate-receipt.mjs", ["--receipt", receiptPath, "--packet", fixture.packetPath, "--verification", fixture.verificationPath, "--verification-head", fixture.headSha]);
+  expectCapability("validate-receipt.mjs", ["--receipt", receiptPath, "--packet", fixture.packetPath, "--verification", fixture.verificationPath, "--verification-head", fixture.headSha, "--receipt-sha256", merged.receiptSha256]);
   process.stdout.write(`${JSON.stringify({ valid: true, validation: "offline-fixture-proof", authenticated: false, authorized: false, operationalGate: "capability_unavailable" })}\n`);
 } finally { fixture.cleanup(); rmSync(external, { recursive: true, force: true }); }

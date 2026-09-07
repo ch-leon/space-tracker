@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync, symlinkSync } from "node:fs";
+import { readFileSync, symlinkSync, rmSync, mkdirSync } from "node:fs";
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import test from "node:test";
 import { history } from "./git-fixture.mjs";
 import { validateCommittedVerification, validateCommittedReceipt } from "../lib/provenance.mjs";
 import { canonicalJson } from "../lib/contracts.mjs";
+import { sha256 } from "../lib/evidence.mjs";
 
 test("a clean exact three-commit history validates structurally without claiming authentication", () => {
   const fixture = history();
@@ -114,4 +117,67 @@ test("committed auth/RLS scope derives the required check and cannot understate 
     assert.ok(validateCommittedVerification(low.options).errors.some((e) => e.code === "path_risk_mismatch"));
     assert.deepEqual(validateCommittedVerification(high.options).errors, []);
   } finally { low.cleanup(); high.cleanup(); }
+});
+
+for (const mode of ["120000", "160000"]) test(`scoped implementation rejects Git mode ${mode}`, () => {
+  const f = history({ stageMutation(stage, { git, packet }) {
+    if (stage !== "implementation") return;
+    const path = join(git("rev-parse", "--show-toplevel"), "docs/change.md");
+    rmSync(path);
+    if (mode === "120000") symlinkSync("../.git/config", path);
+    else { mkdirSync(path); git("update-index", "--add", "--cacheinfo", `160000,${packet.project.baseCommit},docs/change.md`); }
+  } });
+  try {
+    assert.equal(f.git("status", "--porcelain"), "");
+    assert.ok(f.git("ls-tree", f.implementationCommit, "--", "docs/change.md").startsWith(mode));
+    assert.ok(validateCommittedVerification(f.options).errors.some((e) => e.code === "non_regular_implementation_path"));
+  } finally { f.cleanup(); }
+});
+
+test("structurally invalid receipt revisions never reach Git", (t) => {
+  const f = history();
+  try {
+    const m = f.squash(); const execute = childProcess.execFileSync; const commands = [];
+    t.mock.method(childProcess, "execFileSync", (command, args, options) => { commands.push(args); return execute(command, args, options); });
+    syncBuiltinESMExports();
+    for (const mergeCommit of ["--all", "HEAD", "HEAD^{tree}", "SECRET_INVALID_REVISION"]) {
+      commands.length = 0;
+      const receipt = structuredClone(m.receipt); receipt.git.mergeCommit = mergeCommit;
+      const result = validateCommittedReceipt({ ...f.options, ...m, receipt });
+      assert.ok(result.errors.length);
+      assert.ok(!commands.some((args) => args.includes(mergeCommit) && (mergeCommit !== "HEAD" || args.includes("rev-list"))));
+      assert.ok(!result.errors.some((error) => error.code === "immutable_evidence_invalid"));
+      assert.doesNotMatch(JSON.stringify(result.errors), /SECRET_INVALID_REVISION/);
+    }
+  } finally { t.mock.restoreAll(); syncBuiltinESMExports(); f.cleanup(); }
+});
+
+test("caller scope assertions cannot expand the immutable packet scope", () => {
+  const f = history({ stageMutation(stage, { write }) { if (stage === "implementation") write("extra.md", "Outside packet scope"); } });
+  try { f.options.expected.approvedPaths.push("extra.md"); assert.ok(validateCommittedVerification(f.options).errors.some((e) => e.code === "scope_mismatch")); }
+  finally { f.cleanup(); }
+});
+
+test("current workspace proof must equal its actual canonical worktree path", () => {
+  const f = history();
+  try { f.options.expected.workspaceId = "invented-workspace"; assert.ok(validateCommittedVerification(f.options).errors.some((e) => e.code === "workspace_mismatch")); }
+  finally { f.cleanup(); }
+});
+
+test("nested Archive.zip is never an admissible implementation path", () => {
+  const f = history({ scopedPath: "docs/Archive.zip" });
+  try { assert.ok(validateCommittedVerification(f.options).errors.some((e) => e.code === "scope_mismatch")); }
+  finally { f.cleanup(); }
+});
+
+test("terminal receipt requires canonical bytes with an explicit exact digest", () => {
+  const f = history();
+  try {
+    const m = f.squash(); const receiptJson = canonicalJson(m.receipt); const receiptSha256 = sha256(receiptJson);
+    assert.deepEqual(validateCommittedReceipt({ ...f.options, ...m, receiptJson, receiptSha256 }).errors, []);
+    for (const binding of [{}, { receiptJson }, { receiptSha256 }, { receiptJson, receiptSha256: "0".repeat(64) }, { receiptJson: JSON.stringify(m.receipt, null, 2), receiptSha256: sha256(JSON.stringify(m.receipt, null, 2)) }, { receiptJson: `${receiptJson}\n`, receiptSha256: sha256(`${receiptJson}\n`) }]) {
+      const options = { ...f.options, ...m }; delete options.receiptJson; delete options.receiptSha256;
+      assert.ok(validateCommittedReceipt({ ...options, ...binding }).errors.some((e) => e.code === "receipt_binding_mismatch"));
+    }
+  } finally { f.cleanup(); }
 });

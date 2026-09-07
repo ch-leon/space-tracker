@@ -19,3 +19,13 @@ test("aggregate executes Node delivery suites and application discovery excludes
   assert.ok(pkg.scripts["delivery:check"].includes("npm run delivery:test"));
   assert.ok(pkg.scripts["delivery:check"].includes("check-fixtures.mjs"));
 });
+
+test("autonomy is OFF until trusted atomic capabilities exist, regardless of offline aggregate success", () => {
+  const config = readFileSync(new URL("../../../.agent-loop/project.yml", import.meta.url), "utf8");
+  assert.match(config, /auto_merge_enabled: false/);
+  assert.match(config, /autonomy OFF.*trusted atomic merge\/cancellation\/provenance capabilities/);
+  assert.match(config, /pr_merge_command: "gh pr merge --squash --delete-branch".*non-invocable/);
+  const workflow = readFileSync(new URL("../../../.github/workflows/delivery-verification.yml", import.meta.url), "utf8");
+  assert.match(workflow, /timeout-minutes: 15/);
+  assert.doesNotMatch(workflow, /continue-on-error|capability_unavailable/);
+});

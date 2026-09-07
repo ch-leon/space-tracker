@@ -12,12 +12,12 @@
   "implementer": {
     "id": "cursor-implementer-preview-fixture",
     "provider": "Cursor",
-    "runUrl": "https://cursor.com/runs/fixture-preview-implementer"
+    "runUrl": "https://cursor.com/runs/cursor-implementer-preview-fixture"
   },
   "verifier": {
     "id": "cursor-verifier-preview-fixture",
     "provider": "Cursor",
-    "runUrl": "https://cursor.com/runs/fixture-preview-verifier"
+    "runUrl": "https://cursor.com/runs/cursor-verifier-preview-fixture"
   },
   "git": {
     "repository": "https://github.com/ch-leon/space-tracker",

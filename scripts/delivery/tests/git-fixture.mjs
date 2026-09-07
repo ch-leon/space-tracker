@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
@@ -10,7 +10,7 @@ import { artifactPath, sha256, checkCommands } from "../lib/evidence.mjs";
 import { failureFingerprint } from "../lib/verification.mjs";
 
 export function history({ attempt = 1, environment = "Local", fail = false, stageMutation = () => {}, directory = null, baseSha = null, scopedPath = "docs/change.md", risk = "Low", retryLimit = 2 } = {}) {
-  const cwd = directory ?? mkdtempSync(join(tmpdir(), "delivery-history-"));
+  const cwd = realpathSync(directory ?? mkdtempSync(join(tmpdir(), "delivery-history-")));
   const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.test", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.test", GIT_CONFIG_NOSYSTEM: "1" } }).trim();
   const write = (path, value) => { mkdirSync(dirname(join(cwd, path)), { recursive: true }); writeFileSync(join(cwd, path), typeof value === "string" ? value : canonicalJson(value)); };
   const commit = (message) => { git("add", "--all"); git("-c", "commit.gpgsign=false", "commit", "-qm", message); return git("rev-parse", "HEAD"); };
@@ -77,7 +77,8 @@ export function history({ attempt = 1, environment = "Local", fail = false, stag
       ac.evidence = { Live: { deployedUrl: "https://preview.example.test", deployedCommit: mergeCommit, journey: "Complete the approved journey", expected: "Journey succeeds", actual: "Journey succeeded", result: "PASS" } };
     }
     const pr = { repository: packet.project.repository, url: verification.prUrl, targetBaseRef: packet.project.baseBranch, baseSha, headSha, mergeCommitSha: mergeCommit, state: "MERGED" };
-    return { receipt, pr, protectedBaseRef: "refs/remotes/origin/main", mergeCommit };
+    const receiptJson = canonicalJson(receipt);
+    return { receipt, receiptJson, receiptSha256: sha256(receiptJson), pr, protectedBaseRef: "refs/remotes/origin/main", mergeCommit };
   }
   return { ...options, packet, implementation, verification, implementationCommit, evidenceCommit, options, git, write, commit, squash, cleanup: () => rmSync(cwd, { recursive: true, force: true }) };
 }

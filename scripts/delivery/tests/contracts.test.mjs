@@ -1073,7 +1073,7 @@ test("actor IDs and normalized run URLs preserve independent verification", () =
   assertReceiptRejected(padded, "implementer.id", "not_trimmed");
 
   const equivalentUrl = receiptForPacket(packetWithIdentity());
-  equivalentUrl.verifier.runUrl = "HTTPS://CURSOR.COM:443/runs/fixture-implementer#ignored";
+  equivalentUrl.verifier.runUrl = "HTTPS://CURSOR.COM:443/runs/cursor-implementer-fixture#ignored";
   assertReceiptRejected(equivalentUrl, "verifier.runUrl", "not_independent");
 });
 
@@ -1466,7 +1466,7 @@ test("receipt CLI consumes dash-prefixed flag values and rejects equals-form fla
     ]);
     assert.equal(equalsForm.status, 2);
     assert.equal(equalsForm.stdout, "");
-    assert.equal(equalsForm.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]\n");
+    assert.equal(equalsForm.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA --receipt-sha256 RECEIPT_SHA256]\n");
   } finally {
     files.cleanup();
   }
@@ -1504,6 +1504,6 @@ test("receipt CLI rejects missing, duplicate, unknown, and extra arguments with 
     const result = runNode(receiptCli, args);
     assert.equal(result.status, 2, JSON.stringify(args));
     assert.equal(result.stdout, "", JSON.stringify(args));
-    assert.equal(result.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]\n");
+    assert.equal(result.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA --receipt-sha256 RECEIPT_SHA256]\n");
   }
 });

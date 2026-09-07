@@ -126,6 +126,27 @@ function squashMergeResult() {
   };
 }
 
+for (const kind of ["getter", "proxy"]) test(`cancellation and merge boundaries reject ${kind}s without evaluating them`, () => {
+  let evaluations = 0;
+  const unsafe = (value, key) => kind === "proxy" ? new Proxy(value, { get() { evaluations++; throw new Error("SECRET_TRAP"); }, ownKeys() { evaluations++; throw new Error("SECRET_TRAP"); } })
+    : Object.defineProperty(value, key, { get() { evaluations++; throw new Error("SECRET_GETTER"); }, enumerable: true, configurable: true });
+  const calls = [
+    () => cancellation.validateCancellation(unsafe(clone(cancellationFixture), "reason"), packet),
+    () => cancellation.validateCancellation(cancellationFixture, packet, unsafe({}, "artifactPath")),
+    () => cancellation.validateCancellation(cancellationFixture, packet, { expected: unsafe(clone(cancellationFixture), "reason") }),
+    () => cancellation.validateCancellationRequest(unsafe(cancellationRequest(), "runRevision"), packet),
+    () => cancellation.validateCancellationRequest(cancellationRequest(), packet, unsafe({}, "expected")),
+    () => cancellation.validateCancellationResult(unsafe(cancellationResult(), "artifact"), cancellationRequest(), packet),
+    () => cancellation.validateCancellationResult(cancellationResult(), unsafe(cancellationRequest(), "runRevision"), packet),
+    () => cancellation.validateCancellationResult(cancellationResult(), cancellationRequest(), packet, unsafe({}, "cancellation")),
+    () => cancellation.validateCancellationResult(cancellationResult(), cancellationRequest(), packet, { cancellation: unsafe(clone(cancellationFixture), "agent") }),
+    () => cancellation.validateSquashMergeRequest(squashMergeRequest(), packet, unsafe({}, "expected")),
+    () => cancellation.validateSquashMergeResult(squashMergeResult(), unsafe(squashMergeRequest(), "repository"), packet),
+    () => cancellation.validateSquashMergeResult(unsafe(squashMergeResult(), "authenticatedPr"), squashMergeRequest(), packet),
+  ];
+  for (const call of calls) { const errors = call(); assert.ok(errors.length); assert.equal(evaluations, 0); assert.doesNotMatch(JSON.stringify(errors), /SECRET/); }
+});
+
 test("the valid cancellation fixture parses and validates at its exact attempt-aware path", () => {
   assert.deepEqual(staticErrors(), []);
 });

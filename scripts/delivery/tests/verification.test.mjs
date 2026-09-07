@@ -410,3 +410,10 @@ test("malformed evidence and options return redacted errors without evaluating g
   assertInvalid(candidate); assert.equal(evaluated, false);
   assertInvalid(verificationFixture, packetFixture, { changedPaths: null });
 });
+
+test("Cursor URLs name their exact claimed run ID", () => {
+  for (const role of ["implementer", "verifier"]) {
+    const candidate = clone(verificationFixture); candidate[role].runUrl = "https://cursor.com/runs/another-run";
+    assertInvalid(candidate);
+  }
+});

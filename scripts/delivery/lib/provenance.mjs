@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join, resolve, relative } from "node:path";
 import { canonicalJson, ticketSnapshot, validateReceipt, validateWorkPacket } from "./contracts.mjs";
 import { validateVerification, recurringFindings } from "./verification.mjs";
-import { SHA, artifactPath, inspect, issue, same, exact, sha256, safeText, safeUrl, timestamp, sorted } from "./evidence.mjs";
+import { SHA, DIGEST, artifactPath, inspect, issue, same, exact, sha256, safeText, safeUrl, timestamp, sorted, cursorIdentity } from "./evidence.mjs";
+import { readBoundedBytes } from "./cli.mjs";
 
 const LIMIT = 1_048_576;
 const resultFor = (errors, data = {}) => ({ errors: sorted(errors), authenticated: false, authorized: false, ...data });
@@ -14,7 +15,7 @@ export function gitReader(cwd) {
   }).trimEnd();
 }
 function safePath(path) {
-  return typeof path === "string" && /^[A-Za-z0-9._/-]+$/.test(path) && !path.startsWith("/") && !path.split("/").some((part) => !part || part === "." || part === "..") && path !== "Archive.zip";
+  return typeof path === "string" && /^[A-Za-z0-9._/-]+$/.test(path) && !path.startsWith("/") && !path.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === "archive.zip");
 }
 function blob(git, commit, path) {
   if (!SHA.test(commit) || !safePath(path)) throw new Error("Invalid immutable path");
@@ -26,16 +27,10 @@ function blob(git, commit, path) {
   return execFileSync("git", ["--no-replace-objects", "show", `${commit}:${path}`], { cwd: git.cwd, maxBuffer: LIMIT + 1, timeout: 10000, stdio: ["ignore", "pipe", "pipe"] });
 }
 function exactWorkingBytes(cwd, path, bytes) {
-  let current = cwd;
-  for (const component of path.split("/")) {
-    current = join(current, component);
-    if (lstatSync(current).isSymbolicLink()) throw new Error("Symlink rejected");
-  }
-  const metadata = lstatSync(current);
-  if (!metadata.isFile() || metadata.size > LIMIT || !readFileSync(current).equals(bytes)) throw new Error("Working bytes differ");
+  if (!readBoundedBytes(join(cwd, path)).bytes.equals(bytes)) throw new Error("Working bytes differ");
 }
-function parents(git, commit) { return git("rev-list", "--parents", "-n", "1", commit).split(" ").slice(1); }
-function changed(git, base, head) { return git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, head).split("\0").filter(Boolean).sort(); }
+function parents(git, commit) { if (!SHA.test(commit)) throw new Error("Invalid revision"); return git("rev-list", "--parents", "-n", "1", "--end-of-options", commit, "--").split(" ").slice(1); }
+function changed(git, base, head) { if (!SHA.test(base) || !SHA.test(head)) throw new Error("Invalid revision"); return git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, head, "--").split("\0").filter(Boolean).sort(); }
 function canonicalBlob(bytes) { const value = JSON.parse(bytes.toString("utf8")); if (bytes.toString("utf8") !== canonicalJson(value)) throw new Error("Not canonical"); return value; }
 
 // `expected` holds independently supplied structural assertions, not an authentication claim.
@@ -61,10 +56,13 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     if (errors.length) return resultFor(errors);
     if (packetPath !== artifactPath(packet, "work-packet.json") || verificationPath !== artifactPath(packet, "verification.json")) issue(errors, "packetPath", "attempt_path_mismatch");
     if (baseSha !== packet.project.baseCommit) issue(errors, "baseSha", "packet_mismatch");
+    if (packet.delivery.attempt === 1 && options.retry !== undefined) issue(errors, "retry", "unexpected_retry_context");
     const rawOrigin = git("remote", "get-url", "origin");
     if (![packet.project.repository, `${packet.project.repository}.git`, "git@github.com:ch-leon/space-tracker.git"].includes(rawOrigin)) issue(errors, "repository", "repository_mismatch");
     const verificationBytes = blob(git, headSha, verificationPath);
     const verification = canonicalBlob(verificationBytes);
+    errors.push(...validateVerification(verification, packet));
+    if (errors.length) return resultFor(errors);
     const implementationPath = artifactPath(packet, "implementation.json");
     const sidecarPath = artifactPath(packet, "implementation.json.sha256");
     const implementationBytes = blob(git, headSha, implementationPath);
@@ -81,10 +79,17 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     const implementationPaths = changed(git, baseSha, implementationCommit);
     if (!same(implementation.changedPaths, implementationPaths)) issue(errors, "implementation.changedPaths", "changed_path_mismatch");
     const scoped = implementationPaths.filter((path) => path !== packetPath);
+    for (const path of scoped) {
+      if (!safePath(path)) { issue(errors, "scope", "scope_mismatch"); continue; }
+      // Deleted files must also have been regular blobs at the base, never links.
+      const entry = git("ls-tree", implementationCommit, "--", path) || git("ls-tree", baseSha, "--", path);
+      if (!/^(?:100644|100755) blob /.test(entry)) issue(errors, "scope", "non_regular_implementation_path");
+    }
     const pathRisk = scoped.some((path) => /\.github\/workflows\/|\.env|supabase\/|migrations\/|secrets|auth|rls|payment/i.test(path)) ? "High"
       : scoped.some((path) => /package\.json|src\//i.test(path)) ? "Medium" : "Low";
     if (["Low", "Medium", "High"].indexOf(packet.delivery.risk) < ["Low", "Medium", "High"].indexOf(pathRisk)) issue(errors, "riskReview", "path_risk_mismatch");
-    if (!expected || !Array.isArray(expected.approvedPaths) || expected.approvedPaths.some((path) => !safePath(path)) || !same([...expected.approvedPaths].sort(), scoped)) issue(errors, "scope", "scope_mismatch");
+    const approved = [...packet.intent.inScope].sort();
+    if (approved.some((path) => !safePath(path)) || !same(approved, scoped) || !expected || !Array.isArray(expected.approvedPaths) || expected.approvedPaths.some((path) => !safePath(path)) || !same([...expected.approvedPaths].sort(), approved)) issue(errors, "scope", "scope_mismatch");
     const legacyPaths = expected?.legacyPaths ?? [];
     if (!Array.isArray(legacyPaths) || legacyPaths.some((path) => !safePath(path) || !path.startsWith(".agent-loop/runs/"))) issue(errors, "scope", "invalid_legacy_paths");
     if (!same(changed(git, implementationCommit, evidenceCommit), [implementationPath, sidecarPath, ...legacyPaths].sort())) issue(errors, "implementation", "invalid_stage_paths");
@@ -93,12 +98,13 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     for (const [commit, path] of [[baseSha, packetPath], [implementationCommit, implementationPath], [implementationCommit, sidecarPath], [evidenceCommit, verificationPath]]) if (git("ls-tree", commit, "--", path)) issue(errors, "artifacts", "existing_artifact");
     if (implementation.evidenceVersion !== 1 || implementation.dispatchId !== packet.dispatchId || implementation.attempt !== packet.delivery.attempt || !same(implementation.ticket, verification.ticket) || !same(implementation.packet, { path: packetPath, fileSha256: sha256(packetBytes) }) || !same(implementation.implementer, verification.implementer) || implementation.repository !== packet.project.repository || implementation.baseCommit !== baseSha || implementation.implementationCommit !== implementationCommit) issue(errors, "implementation", "identity_mismatch");
     if (!expected || expected.repository !== packet.project.repository || expected.branch !== implementation.branch || expected.packetSha256 !== sha256(packetBytes) || expected.capturedEvidenceHead !== evidenceCommit || !same(expected.implementer, verification.implementer) || !same(expected.verifier, verification.verifier) || typeof expected.workspaceId !== "string" || !expected.workspaceId.trim()) issue(errors, "provenance", "observation_mismatch");
+    if (!historical && expected?.workspaceId !== realpathSync(cwd)) issue(errors, "provenance", "workspace_mismatch");
     const currentBranch = git("branch", "--show-current");
     if (!historical && currentBranch && currentBranch !== implementation.branch) issue(errors, "branch", "branch_mismatch");
     const suffix = packet.delivery.attempt > 1 ? `-attempt-${packet.delivery.attempt}` : "";
     const ticket = packet.ticket.id.toLowerCase().replace(/^pp-/, "");
     if (!/^[a-z0-9-]+$/.test(ticket) || !new RegExp(`^leon/pp-${ticket}-[a-z0-9]+(?:-[a-z0-9]+)*${suffix}$`).test(implementation.branch) || (packet.delivery.attempt === 1 && /-attempt-\d+$/.test(implementation.branch))) issue(errors, "branch", "invalid_attempt_branch");
-    if (packet.delivery.attempt > 1) errors.push(...retryEvidence(options, { packet, verification, implementation }, git));
+    if (packet.delivery.attempt > 1) errors.push(...retryEvidence(options, { packet, verification, implementation }, git, historical));
     if (!timestamp(implementation.createdAt) || !safeText(implementation.riskEvidence) || !safeText(implementation.rlsEvidence)) issue(errors, "implementation", "invalid_evidence");
     const red = implementation.redEvidence;
     if (red?.notApplicableReason !== undefined) { exact(errors, red, ["notApplicableReason"], "implementation.redEvidence"); if (!safeText(red.notApplicableReason)) issue(errors, "implementation.redEvidence", "invalid_evidence"); }
@@ -117,11 +123,35 @@ function committedVerification(options, requireCheckoutHead, historical = false)
   } catch { issue(errors, "git", "immutable_evidence_invalid"); return resultFor(errors); }
 }
 
-function retryEvidence(options, current, git) {
+// Only immutable paths, digests and expected structural observations are admissible.
+// This schema is not a provider capability and cannot authorize a retry or a live action.
+export function validateRetryContext(retry, remaining) {
+  const errors = inspect(retry);
+  if (errors.length) return errors;
+  try {
+    if (!Number.isSafeInteger(remaining) || remaining < 1) { issue(errors, "retry", "unexpected_retry_context"); return errors; }
+    if (!exact(errors, retry, ["ledgerCommit", "ledgerPath", "ledgerSha256", "authorizationCommit", "authorizationPath", "authorizationSha256", "priorExpected", ...(Object.hasOwn(retry, "priorRetry") ? ["priorRetry"] : [])], "retry") || errors.length) return errors;
+    for (const field of ["ledgerCommit", "authorizationCommit"]) if (!SHA.test(retry[field])) issue(errors, "retry", "invalid_commit");
+    for (const field of ["ledgerSha256", "authorizationSha256"]) if (!DIGEST.test(retry[field])) issue(errors, "retry", "invalid_digest");
+    for (const field of ["ledgerPath", "authorizationPath"]) if (!safePath(retry[field]) || !retry[field].startsWith(".agent-loop/runs/")) issue(errors, "retry", "invalid_path");
+    const expected = retry.priorExpected;
+    if (!exact(errors, expected, ["repository", "branch", "workspaceId", "packetSha256", "approvedPaths", "legacyPaths", "capturedEvidenceHead", "implementer", "verifier"], "retry.priorExpected") || errors.length) return errors;
+    if (!safeUrl(expected.repository) || !/^leon\/pp-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(expected.branch) || !safeText(expected.workspaceId, 4096) || !SHA.test(expected.capturedEvidenceHead) || !DIGEST.test(expected.packetSha256)) issue(errors, "retry.priorExpected", "invalid_observation");
+    for (const field of ["approvedPaths", "legacyPaths"]) if (!Array.isArray(expected[field]) || expected[field].some((path) => !safePath(path) || (field === "legacyPaths" && !path.startsWith(".agent-loop/runs/")))) issue(errors, "retry.priorExpected", "invalid_path");
+    cursorIdentity(errors, expected.implementer, "retry.priorExpected.implementer"); cursorIdentity(errors, expected.verifier, "retry.priorExpected.verifier");
+    if (remaining === 1 ? retry.priorRetry !== undefined : retry.priorRetry === undefined) issue(errors, "retry", "invalid_retry_depth");
+    if (!errors.length && retry.priorRetry !== undefined) errors.push(...validateRetryContext(retry.priorRetry, remaining - 1));
+  } catch { issue(errors, "retry", "invalid_retry_context"); }
+  return sorted(errors);
+}
+
+function retryEvidence(options, current, git, historical) {
   const errors = [];
   try {
     const retry = options.retry;
     if (!retry) { issue(errors, "retry", "prior_failure_required"); return errors; }
+    errors.push(...validateRetryContext(retry, current.packet.delivery.attempt - 1));
+    if (errors.length) return errors;
     exact(errors, retry, ["ledgerCommit", "ledgerPath", "ledgerSha256", "authorizationCommit", "authorizationPath", "authorizationSha256", "priorExpected", ...(Object.hasOwn(retry, "priorRetry") ? ["priorRetry"] : [])], "retry");
     if (errors.length) return errors;
     for (const path of [retry.ledgerPath, retry.authorizationPath]) if (!safePath(path) || !path.startsWith(".agent-loop/runs/")) throw new Error("Invalid ledger path");
@@ -138,6 +168,18 @@ function retryEvidence(options, current, git) {
     const priorVerificationPath = artifactPath(priorPacket, "verification.json");
     const priorBytes = blob(git, ledger.verifierCommit, priorVerificationPath);
     const priorVerification = canonicalBlob(priorBytes);
+    const priorWorkspace = realpathSync(retry.priorExpected.workspaceId);
+    // Historical attempts are re-extracted from this object database, not from its
+    // current checkout; their retained workspaces must still resolve to this repository.
+    const currentWorkspace = realpathSync(historical ? options.expected.workspaceId : options.cwd);
+    const priorGit = gitReader(priorWorkspace);
+    const currentGit = gitReader(currentWorkspace);
+    const commonDirectory = realpathSync(resolve(options.cwd, git("rev-parse", "--git-common-dir")));
+    if (retry.priorExpected.workspaceId !== priorWorkspace || priorWorkspace === currentWorkspace || options.expected.workspaceId !== currentWorkspace
+      || priorGit("rev-parse", "--show-toplevel") !== priorWorkspace
+      || currentGit("rev-parse", "--show-toplevel") !== currentWorkspace
+      || realpathSync(resolve(currentWorkspace, currentGit("rev-parse", "--git-common-dir"))) !== commonDirectory
+      || realpathSync(resolve(priorWorkspace, priorGit("rev-parse", "--git-common-dir"))) !== commonDirectory) issue(errors, "retry", "workspace_mismatch");
     const ready = { authorizedBy: current.packet.ticket.authorizedBy, authorizedAt: current.packet.ticket.authorizedAt, ticketVersion: current.packet.ticket.version };
     if (!same(ledger.authorization, ready) || !same(auth.originalReady, ready) || priorPacket.ticket.authorizedBy !== ready.authorizedBy || priorPacket.ticket.authorizedAt !== ready.authorizedAt) issue(errors, "retry.authorization", "ready_authorization_mismatch");
     if (priorVerification.verdict !== "FAIL" || ledger.terminalStatus !== "Failed" || ledger.attempt !== priorPacket.delivery.attempt || ledger.prHead !== ledger.verifierCommit || ledger.dispatchId !== current.packet.dispatchId || ledger.verificationBlobSha256 !== sha256(priorBytes) || ledger.failureFingerprint !== priorVerification.failureFingerprint || ledger.prUrl !== priorVerification.prUrl || !Number.isSafeInteger(ledger.ledgerRevision) || ledger.ledgerRevision < 1 || !safeText(ledger.terminalRunId)) issue(errors, "retry.ledger", "terminal_anchor_mismatch");
@@ -175,6 +217,10 @@ export function validateCommittedReceipt(options) {
     const git = gitReader(cwd);
     errors.push(...validateReceipt(receipt, packet, verification));
     if (receipt.status !== "Passed") issue(errors, "receipt.status", "must_pass");
+    if (errors.length) return resultFor(errors);
+    if (typeof options.receiptJson !== "string" || Buffer.byteLength(options.receiptJson) > LIMIT || options.receiptJson !== canonicalJson(receipt)
+      || !DIGEST.test(options.receiptSha256) || sha256(options.receiptJson) !== options.receiptSha256) issue(errors, "receipt", "receipt_binding_mismatch");
+    if (errors.length) return resultFor(errors);
     if (git("branch", "--show-current")) issue(errors, "git", "detached_checkout_required");
     const merge = receipt.git.mergeCommit;
     if (receipt.git.headCommit !== headSha || receipt.git.baseCommit !== packet.project.baseCommit || receipt.git.branch !== result.implementation.branch || git("rev-parse", "HEAD") !== merge) issue(errors, "receipt.git", "git_relationship_mismatch");
@@ -185,11 +231,11 @@ export function validateCommittedReceipt(options) {
     }
     if (!same(parents(git, merge), [packet.project.baseCommit])) issue(errors, "git", "squash_parent_mismatch");
     if (protectedBaseRef !== `refs/remotes/origin/${packet.project.baseBranch}`) issue(errors, "git", "protected_ref_mismatch");
-    else git("merge-base", "--is-ancestor", merge, protectedBaseRef);
+    else git("merge-base", "--is-ancestor", "--", merge, protectedBaseRef);
     const base = packet.project.baseCommit;
     if (git("rev-parse", `${merge}^{tree}`) !== git("rev-parse", `${headSha}^{tree}`)
       || !same(changed(git, base, merge), changed(git, base, headSha))
-      || git("diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, merge) !== git("diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, headSha)) issue(errors, "git", "squash_equivalence_mismatch");
+      || git("diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, merge, "--") !== git("diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, headSha, "--")) issue(errors, "git", "squash_equivalence_mismatch");
     return resultFor(errors);
   } catch { issue(errors, "git", "immutable_evidence_invalid"); return resultFor(errors); }
 }

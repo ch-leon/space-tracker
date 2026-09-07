@@ -13,6 +13,7 @@ jobs:
     # Self-hosted execution is restricted to branches in this repository.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, space-tracker]
+    timeout-minutes: 15
     steps:
       - name: Non-portable branch
         if: ${{ !startsWith(github.head_ref, 'leon/pp-') }}

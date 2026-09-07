@@ -7,8 +7,8 @@
   "repository": "https://github.com/ch-leon/space-tracker",
   "baseCommit": "1111111111111111111111111111111111111111",
   "implementationCommit": "2222222222222222222222222222222222222222",
-  "implementer": {"provider": "Cursor", "runId": "cursor-implementer-fixture", "runUrl": "https://cursor.com/runs/fixture-implementer"},
-  "verifier": {"provider": "Cursor", "runId": "cursor-verifier-fixture", "runUrl": "https://cursor.com/runs/fixture-verifier"},
+  "implementer": {"provider": "Cursor", "runId": "cursor-implementer-fixture", "runUrl": "https://cursor.com/runs/cursor-implementer-fixture"},
+  "verifier": {"provider": "Cursor", "runId": "cursor-verifier-fixture", "runUrl": "https://cursor.com/runs/cursor-verifier-fixture"},
   "verdict": "FAIL",
   "acceptanceCriteria": [{
     "id": "AC-1", "verdict": "FAIL", "method": "Automated", "expectedEvidence": "Exit 0 and changed-file list",

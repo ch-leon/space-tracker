@@ -45,6 +45,7 @@ export default defineConfig({
       '**/.worktrees/**',
       '**/worktrees/**',
       '**/supabase/tests/**',
+      'scripts/delivery/tests/**/*.test.mjs',
     ],
   },
 })

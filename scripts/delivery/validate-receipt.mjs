@@ -1,92 +1,38 @@
-import { readFile, stat } from "node:fs/promises";
-import { validateReceipt } from "./lib/contracts.mjs";
+import { validateReceipt, validateWorkPacket } from "./lib/contracts.mjs";
+import { SHA, issue } from "./lib/evidence.mjs";
+import { assertedPath, committedContext, validateCommittedReceipt, capabilityUnavailable } from "./lib/provenance.mjs";
+import { execute, parseArgs, readJson, writeResult, inputError, MAX_INPUT_SIZE } from "./lib/cli.mjs";
+export { MAX_INPUT_SIZE };
 
-const USAGE = "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON";
-
-/** Maximum UTF-8 input file size accepted by this local delivery gate. */
-export const MAX_INPUT_SIZE = 1_048_576;
-
-function writeResult(valid, errors = []) {
-  process.stdout.write(`${JSON.stringify({ valid, ...(valid ? {} : { errors }) })}\n`);
-}
-
-function writeInputError(code, message) {
-  writeResult(false, [{ path: "$", code, message }]);
-}
-
-async function readJson(path) {
-  let metadata;
-  try {
-    metadata = await stat(path);
-  } catch {
-    return { error: { path: "$", code: "input_unreadable", message: "Unable to read the JSON input file." } };
+const USAGE = "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]";
+execute(async () => {
+  const args = parseArgs(process.argv.slice(2), ["--receipt", "--packet"], ["--verification", "--verification-head"]);
+  if (!args || Boolean(args["--verification"]) !== Boolean(args["--verification-head"])) { process.stderr.write(`${USAGE}\n`); return 2; }
+  if (args["--verification-head"] && !SHA.test(args["--verification-head"])) { writeResult(false, [inputError("invalid_commit", "Expected immutable 40-character Git commits.")]); return 2; }
+  // Legacy non-terminal receipts retain regular-file symlink compatibility.
+  const receipt = await readJson(args["--receipt"], { allowSymlinks: true });
+  if (receipt.error) { writeResult(false, [receipt.error]); return 2; }
+  const terminal = receipt.value?.status === "Passed";
+  const packet = await readJson(args["--packet"], { allowSymlinks: !terminal });
+  if (packet.error) { writeResult(false, [packet.error]); return 2; }
+  let verification = null;
+  if (args["--verification"]) {
+    const source = await readJson(args["--verification"]);
+    if (source.error) { writeResult(false, [source.error]); return 2; }
+    verification = source.value;
   }
-  if (!metadata.isFile()) {
-    return { error: { path: "$", code: "input_not_regular", message: "Input path must name a regular file." } };
+  const errors = validateWorkPacket(packet.value);
+  if (!errors.length) errors.push(...validateReceipt(receipt.value, packet.value, verification));
+  if (!errors.length && terminal) {
+    const strictReceipt = await readJson(args["--receipt"]);
+    if (strictReceipt.error) { writeResult(false, [strictReceipt.error]); return 2; }
+    if (!strictReceipt.bytes.equals(receipt.bytes)) issue(errors, "receipt", "mutable_evidence");
+    try {
+      const options = { cwd: process.cwd(), packetPath: assertedPath(process.cwd(), args["--packet"]), verificationPath: assertedPath(process.cwd(), args["--verification"]), baseSha: packet.value.project.baseCommit, headSha: args["--verification-head"] };
+      errors.push(...validateCommittedReceipt({ ...options, expected: committedContext(options), receipt: receipt.value, pr: null, protectedBaseRef: `refs/remotes/origin/${packet.value.project.baseBranch}` }).errors);
+    } catch { issue(errors, "git", "immutable_evidence_invalid"); }
+    if (!errors.length) errors.push(...capabilityUnavailable());
   }
-  if (metadata.size > MAX_INPUT_SIZE) {
-    return { error: { path: "$", code: "input_too_large", message: "Input file exceeds the 1 MiB limit." } };
-  }
-
-  let contents;
-  try {
-    contents = await readFile(path, "utf8");
-  } catch {
-    return { error: { path: "$", code: "input_unreadable", message: "Unable to read the JSON input file." } };
-  }
-  try {
-    return { value: JSON.parse(contents) };
-  } catch {
-    return { error: { path: "$", code: "invalid_json", message: "Input is not valid JSON." } };
-  }
-}
-
-function parseArgs(args) {
-  if (args.length === 0) return null;
-  const values = {};
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index];
-    if (flag !== "--receipt" && flag !== "--packet") return null;
-    if (Object.hasOwn(values, flag) || index + 1 >= args.length) {
-      return null;
-    }
-    values[flag] = args[index + 1];
-    index += 1;
-  }
-  if (!Object.hasOwn(values, "--receipt") || !Object.hasOwn(values, "--packet")) return null;
-  return values;
-}
-
-async function main() {
-  const values = parseArgs(process.argv.slice(2));
-  if (values === null) {
-    process.stderr.write(`${USAGE}\n`);
-    return 2;
-  }
-
-  const receiptResult = await readJson(values["--receipt"]);
-  if (receiptResult.error) {
-    writeResult(false, [receiptResult.error]);
-    return 2;
-  }
-  const packetResult = await readJson(values["--packet"]);
-  if (packetResult.error) {
-    writeResult(false, [packetResult.error]);
-    return 2;
-  }
-
-  const errors = validateReceipt(receiptResult.value, packetResult.value);
-  if (errors.length > 0) {
-    writeResult(false, errors);
-    return 1;
-  }
-  writeResult(true);
-  return 0;
-}
-
-main().then((code) => {
-  process.exitCode = code;
-}).catch(() => {
-  writeInputError("input_error", "Unable to validate the JSON input.");
-  process.exitCode = 2;
+  writeResult(!errors.length, errors, terminal ? { authenticated: false, authorized: false } : {});
+  return errors.length ? 1 : 0;
 });

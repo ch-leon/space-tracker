@@ -6,14 +6,27 @@ import { join } from "node:path";
 import test from "node:test";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
 import receiptFixture from "../fixtures/valid-receipt.json" with { type: "json" };
+import verificationFixture from "../fixtures/valid-verification.json" with { type: "json" };
 import {
   canonicalJson,
   dispatchIdFor,
   ticketSnapshot,
   ticketVersion,
-  validateReceipt,
+  validateReceipt as validateReceiptContract,
   validateWorkPacket,
 } from "../lib/contracts.mjs";
+
+// Existing receipt assertions now include the required matching verifier. Dedicated bridge
+// tests exercise the missing-verifier failure and committed CLI capability boundary.
+function validateReceipt(receipt, packet) {
+  const verification = structuredClone(verificationFixture);
+  verification.dispatchId = packet.dispatchId;
+  verification.ticket = { id: packet.ticket.id, version: packet.ticket.version };
+  verification.packetPath = `delivery/runs/${packet.ticket.version}-attempt-${packet.delivery.attempt}/work-packet.json`;
+  verification.baseCommit = packet.project.baseCommit;
+  if (packet.delivery.environment !== "Local") verification.environmentEvidence = { environment: packet.delivery.environment, deployment: "post-merge-required", smoke: "post-merge-required", receiptGate: "scripts/delivery/validate-receipt.mjs" };
+  return validateReceiptContract(receipt, packet, receipt.status === "Passed" ? verification : null);
+}
 
 function clone(value) {
   return structuredClone(value);
@@ -148,9 +161,10 @@ function previewPassedReceipt() {
   };
   receipt.smoke = {
     environment: "Preview",
-    status: "not-required",
-    url: null,
-    evidence: null,
+    status: "PASS",
+    url: "https://preview.example.test/smoke",
+    evidence: "Approved preview journey passed.",
+    commit: receipt.git.mergeCommit,
   };
   return { packet, receipt };
 }
@@ -758,7 +772,7 @@ test("Passed receipt requires each required check exactly once and passing", () 
 
   const duplicate = validReceipt();
   duplicate.checks.push(clone(duplicate.checks[0]));
-  assertReceiptRejected(duplicate, "checks[4].name", "duplicate");
+  assertReceiptRejected(duplicate, "checks[5].name", "duplicate");
 
   const failed = validReceipt();
   failed.checks[0].status = "FAIL";
@@ -1276,7 +1290,7 @@ test("work-packet CLI contract errors never echo secrets or full Notion page bod
 
 test("receipt CLI emits one compact valid JSON line without mutating inputs", () => {
   const files = temporaryJsonFiles({
-    "receipt.json": receiptFixture,
+    "receipt.json": earlyTerminalReceipt("Blocked").receipt,
     "packet.json": packetFixture,
   });
   try {
@@ -1412,7 +1426,7 @@ test("receipt CLI rejects directories and oversized files before reading", () =>
 
 test("receipt CLI follows symlinks to regular files", () => {
   const files = temporaryJsonFiles({
-    "receipt.json": receiptFixture,
+    "receipt.json": earlyTerminalReceipt("Blocked").receipt,
     "packet.json": packetFixture,
   });
   const receiptLinkPath = join(files.directory, "receipt-link.json");
@@ -1434,7 +1448,7 @@ test("receipt CLI follows symlinks to regular files", () => {
 
 test("receipt CLI consumes dash-prefixed flag values and rejects equals-form flags", () => {
   const files = temporaryJsonFiles({
-    "-receipt.json": receiptFixture,
+    "-receipt.json": earlyTerminalReceipt("Blocked").receipt,
     "-packet.json": packetFixture,
   });
   try {
@@ -1452,7 +1466,7 @@ test("receipt CLI consumes dash-prefixed flag values and rejects equals-form fla
     ]);
     assert.equal(equalsForm.status, 2);
     assert.equal(equalsForm.stdout, "");
-    assert.equal(equalsForm.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON\n");
+    assert.equal(equalsForm.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]\n");
   } finally {
     files.cleanup();
   }
@@ -1490,6 +1504,6 @@ test("receipt CLI rejects missing, duplicate, unknown, and extra arguments with 
     const result = runNode(receiptCli, args);
     assert.equal(result.status, 2, JSON.stringify(args));
     assert.equal(result.stdout, "", JSON.stringify(args));
-    assert.equal(result.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON\n");
+    assert.equal(result.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON [--verification VERIFICATION_JSON --verification-head VERIFICATION_HEAD_SHA]\n");
   }
 });

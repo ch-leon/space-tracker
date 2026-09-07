@@ -4,6 +4,7 @@ import test from "node:test";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
 import receiptFixture from "../fixtures/valid-receipt.json" with { type: "json" };
 import previewReceiptFixture from "../fixtures/valid-preview-receipt.json" with { type: "json" };
+import previewVerificationFixture from "../fixtures/valid-preview-verification.json" with { type: "json" };
 import {
   dispatchIdFor,
   ticketVersion,
@@ -110,19 +111,19 @@ function verificationForPacket(packet, verdict = "PASS") {
     dispatchId: packet.dispatchId,
     ticket: { id: packet.ticket.id, version: packet.ticket.version },
     packetPath: `delivery/runs/${safeDispatchId(packet)}/work-packet.json`,
-    prUrl: "https://github.com/ch-leon/space-tracker/pull/2",
+    prUrl: "https://github.com/ch-leon/space-tracker/pull/1",
     repository: packet.project.repository,
     baseCommit: packet.project.baseCommit,
     implementationCommit: IMPLEMENTATION_COMMIT,
     implementer: {
       provider: "Cursor",
-      runId: "cursor-bridge-implementer",
-      runUrl: "https://cursor.com/runs/fixture-bridge-implementer",
+      runId: "cursor-implementer-fixture",
+      runUrl: "https://cursor.com/runs/fixture-implementer",
     },
     verifier: {
       provider: "Cursor",
-      runId: "cursor-bridge-verifier",
-      runUrl: "https://cursor.com/runs/fixture-bridge-verifier",
+      runId: "cursor-verifier-fixture",
+      runUrl: "https://cursor.com/runs/fixture-verifier",
     },
     verdict,
     acceptanceCriteria: criteria,
@@ -158,6 +159,9 @@ function receiptForPacket(packet, source = receiptFixture) {
   receipt.ticket.title = packet.ticket.title;
   receipt.ticket.version = packet.ticket.version;
   receipt.git.repository = packet.project.repository;
+  receipt.git.prUrl = "https://github.com/ch-leon/space-tracker/pull/1";
+  receipt.implementer = clone(receiptFixture.implementer);
+  receipt.verifier = clone(receiptFixture.verifier);
   receipt.git.baseCommit = packet.project.baseCommit;
   receipt.deployment.environment = packet.delivery.environment;
   receipt.smoke.environment = packet.delivery.environment;
@@ -320,4 +324,19 @@ test("Preview receipt fixture is valid JSON and remains structurally terminal", 
   assert.equal(previewReceiptFixture.smoke.status, "PASS");
   assert.equal(previewReceiptFixture.git.mergeCommit, MERGE_COMMIT);
   assert.equal(previewReceiptFixture.acceptanceCriteria.find(({ method }) => method === "Live").evidence.Live.result, "PASS");
+});
+
+test("receipt does not inspect caller-owned verifier accessors", () => {
+  const packet = packetWithIdentity(); const receipt = receiptForPacket(packet);
+  const verification = verificationForPacket(packet); let invoked = false;
+  Object.defineProperty(verification, "requiredChecks", { enumerable: true, get() { invoked = true; throw new Error("SECRET"); } });
+  assert.ok(validateReceipt(receipt, packet, verification).length);
+  assert.equal(invoked, false);
+});
+
+test("committed Preview fixtures pair exactly against their approved packet", () => {
+  const packet = packetWithIdentity("Preview");
+  packet.intent.acceptanceCriteria = [{ id: "AC-1", result: "The deployed preview serves the approved routine journey.", method: "Live", verification: "Open the deployed preview and complete the approved routine journey.", expectedEvidence: "The deployed preview serves the approved routine journey." }];
+  packet.ticket.version = ticketVersion(packet); packet.dispatchId = dispatchIdFor(packet);
+  assert.deepEqual(validateReceipt(previewReceiptFixture, packet, previewVerificationFixture), []);
 });

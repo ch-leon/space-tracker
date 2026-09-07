@@ -4,6 +4,7 @@ import test from "node:test";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
 import cancellationFixture from "../fixtures/valid-cancellation.json" with { type: "json" };
 import * as cancellation from "../lib/cancellation.mjs";
+import { canonicalJson } from "../lib/contracts.mjs";
 
 function clone(value) {
   return structuredClone(value);
@@ -14,12 +15,13 @@ const cancellationPath = `delivery/runs/${packet.ticket.version}-attempt-${packe
 const packetPath = cancellationPath.replace("cancellation.json", "work-packet.json");
 
 function digest(value) {
-  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  return createHash("sha256").update(canonicalJson(value)).digest("hex");
 }
 
 function staticErrors(value = cancellationFixture, options = {}) {
   return cancellation.validateCancellation(value, packet, {
     artifactPath: cancellationPath,
+    expected: cancellationFixture,
     ...options,
   });
 }
@@ -233,7 +235,7 @@ test("cancelRunIfAuthorized request has the exact guarded fields", () => {
     ["cancellationBlobSha256", "0".repeat(64)],
   ]) {
     const candidate = { ...request, [field]: value };
-    assert.ok(cancellation.validateCancellationRequest(candidate, packet).length > 0, field);
+    assert.ok(cancellation.validateCancellationRequest(candidate, packet, { expected: request }).length > 0, field);
   }
   assert.ok(cancellation.validateCancellationRequest({ ...request, extra: true }, packet).length > 0);
 });
@@ -258,7 +260,7 @@ test("cancelRunIfAuthorized result requires exact observation, artifact, and ato
   ]) {
     const candidate = cancellationResult();
     mutate(candidate);
-    assert.ok(cancellation.validateCancellationResult(candidate, request, packet).length > 0);
+    assert.ok(cancellation.validateCancellationResult(candidate, request, packet, { cancellation: cancellationFixture }).length > 0);
   }
 });
 
@@ -269,6 +271,7 @@ test("unsupported or unauthenticated cancellation capability cannot terminalize"
   unauthenticated.principal = "unknown";
   assert.ok(cancellation.validateCancellationResult(unauthenticated, request, packet).length > 0);
 
+  assert.equal(typeof cancellation.cancelRunIfAuthorized, "function");
   if (typeof cancellation.cancelRunIfAuthorized === "function") {
     await assert.rejects(
       () => cancellation.cancelRunIfAuthorized(request),
@@ -293,7 +296,7 @@ test("squashMergeIfUnchanged request is exact and attempt-aware", () => {
     ["attempt", 2],
     ["fence", "wrong-fence"],
   ]) {
-    assert.ok(cancellation.validateSquashMergeRequest({ ...request, [field]: value }, packet).length > 0, field);
+    assert.ok(cancellation.validateSquashMergeRequest({ ...request, [field]: value }, packet, { expected: request }).length > 0, field);
   }
   assert.ok(cancellation.validateSquashMergeRequest({ ...request, extra: true }, packet).length > 0);
 });
@@ -323,6 +326,7 @@ test("squashMergeIfUnchanged result validates provenance structurally without au
 });
 
 test("absent squash merge capability remains disabled", async () => {
+  assert.equal(typeof cancellation.squashMergeIfUnchanged, "function");
   if (typeof cancellation.squashMergeIfUnchanged === "function") {
     await assert.rejects(
       () => cancellation.squashMergeIfUnchanged(squashMergeRequest()),
@@ -331,4 +335,18 @@ test("absent squash merge capability remains disabled", async () => {
   } else {
     assert.equal(cancellation.squashMergeIfUnchanged, undefined);
   }
+});
+
+test("malformed expected observations fail closed and cannot be silently ignored", () => {
+  assert.ok(cancellation.validateCancellation(cancellationFixture, packet, { expected: { field: undefined } }).length);
+});
+
+test("cancellation result must bind the canonical artifact bytes and its CAS revision", () => {
+  const request = cancellationRequest();
+  const matching = clone(cancellationFixture); matching.state.casRevision = 12;
+  request.cancellationBlobSha256 = digest(matching);
+  const result = cancellationResult(); result.artifact.sha256 = request.cancellationBlobSha256;
+  assert.deepEqual(cancellation.validateCancellationResult(result, request, packet, { cancellation: matching }), []);
+  matching.state.casRevision = 13;
+  assert.ok(cancellation.validateCancellationResult(result, request, packet, { cancellation: matching }).length);
 });

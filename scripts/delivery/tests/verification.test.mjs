@@ -6,7 +6,7 @@ import verificationFixture from "../fixtures/valid-verification.json" with { typ
 import failVerificationFixture from "../fixtures/valid-fail-verification.json" with { type: "json" };
 import previewVerificationFixture from "../fixtures/valid-preview-verification.json" with { type: "json" };
 import { canonicalJson, dispatchIdFor, ticketVersion } from "../lib/contracts.mjs";
-import { validateVerification } from "../lib/verification.mjs";
+import { validateVerification, FINDING_CATEGORIES } from "../lib/verification.mjs";
 
 function clone(value) {
   return structuredClone(value);
@@ -69,7 +69,7 @@ test("valid Local PASS verifier artifact has the exact v1 schema", () => {
   assert.deepEqual(Object.keys(verificationFixture).sort(), [
     "acceptanceCriteria", "baseCommit", "contractVersion", "createdAt", "dispatchId",
     "environmentEvidence", "failureFingerprint", "findings", "implementationCommit",
-    "implementer", "nextAction", "packetPath", "prUrl", "requiredChecks", "repository",
+    "implementer", "nextAction", "packetPath", "prUrl", "repository", "requiredChecks",
     "riskReview", "ticket", "verdict", "verifier",
   ]);
 });
@@ -378,5 +378,35 @@ test("PASS cannot carry findings or a failure fingerprint, and FAIL cannot be em
   assertInvalid(failWithoutFinding);
 });
 
-// Git commit ancestry, immutable blob reads, dirty-worktree rejection, and retry ledgers
-// are deliberately deferred to the topology/CLI tests in the implementation task.
+test("every controlled finding code accepts only its exact category and bound subject", () => {
+  for (const [code, category] of Object.entries(FINDING_CATEGORIES)) {
+    const v = clone(failVerificationFixture);
+    const subject = category === "acceptance" ? { type: "acceptanceCriterion", id: "AC-1" } : category === "check" ? { type: "requiredCheck", id: "delivery:check" } : { type: "run", id: category };
+    v.findings = [{ code, category, subject, summary: "The required proof could not be established.", evidenceUrl: "https://github.com/ch-leon/space-tracker/actions/runs/123" }];
+    v.failureFingerprint = fingerprintFor(v.findings); assertValid(v, packetFixture);
+    for (const mutate of [
+      (f) => { f.code = "uncontrolled-code"; }, (f) => { f.category = "other"; },
+      (f) => { f.subject.id = "other"; }, (f) => { f.subject.type = "other"; },
+      (f) => { delete f.subject.id; }, (f) => { f.subject.extra = "unexpected"; },
+      (f) => { f.summary = "Bearer PRIVATE_SECRET"; }, (f) => { f.summary = "x".repeat(1025); },
+      (f) => { f.evidenceUrl = "https://example.test/logs/raw"; },
+    ]) { const bad = clone(v); mutate(bad.findings[0]); bad.failureFingerprint = fingerprintFor(bad.findings.map((f) => ({ ...f, subject: { type: f.subject.type ?? "", id: f.subject.id ?? "" } }))); assertInvalid(bad); }
+  }
+});
+
+test("all verification URLs reject secrets, signed queries, spoofing, controls, and raw logs", () => {
+  for (const url of ["", "http://cursor.com/runs/fixture-verifier", "https://cursor.com.evil.test/runs/fixture-verifier", "https://cursor.com/other/fixture-verifier", "https://user:password@cursor.com/runs/fixture-verifier", "https://cursor.com/runs/fixture-verifier?X-Amz-Signature=secret", "https://cursor.com/runs/fixture-verifier#token", "https://cursor.com/runs/%0asecret", "https://cursor.com/logs/raw"]) {
+    const candidate = clone(verificationFixture); candidate.verifier.runUrl = url; assertInvalid(candidate);
+  }
+  for (const url of ["https://example.test/%70rivate/family", "https://example.test/%74okens/value", "https://example.test/evidence%0aSECRET"]) {
+    const candidate = clone(verificationFixture); candidate.acceptanceCriteria[0].evidenceUrl = url; assertInvalid(candidate);
+  }
+});
+
+test("malformed evidence and options return redacted errors without evaluating getters", () => {
+  let evaluated = false;
+  const candidate = clone(verificationFixture);
+  Object.defineProperty(candidate.verifier, "runId", { get() { evaluated = true; throw new Error("SECRET"); }, enumerable: true });
+  assertInvalid(candidate); assert.equal(evaluated, false);
+  assertInvalid(verificationFixture, packetFixture, { changedPaths: null });
+});

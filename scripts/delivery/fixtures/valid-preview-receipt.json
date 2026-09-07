@@ -1,21 +1,21 @@
 {
   "contractVersion": 1,
   "runId": "PP-1-preview-run-1",
-  "dispatchId": "PP-1:289c15dcad92453c4e25e6fb5d5cee49045db67658a6bc61b3f54f84b595ad19",
+  "dispatchId": "PP-1:19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e",
   "attempt": 1,
   "ticket": {
     "id": "PP-1",
     "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
     "title": "Observable outcome",
-    "version": "289c15dcad92453c4e25e6fb5d5cee49045db67658a6bc61b3f54f84b595ad19"
+    "version": "19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e"
   },
   "implementer": {
-    "id": "cursor-preview-implementer-fixture",
+    "id": "cursor-implementer-preview-fixture",
     "provider": "Cursor",
     "runUrl": "https://cursor.com/runs/fixture-preview-implementer"
   },
   "verifier": {
-    "id": "cursor-preview-verifier-fixture",
+    "id": "cursor-verifier-preview-fixture",
     "provider": "Cursor",
     "runUrl": "https://cursor.com/runs/fixture-preview-verifier"
   },
@@ -58,23 +58,8 @@
     {
       "id": "AC-1",
       "status": "PASS",
-      "method": "Automated",
-      "expectedEvidence": "Exit 0 and changed-file list",
-      "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-test",
-      "evidence": {
-        "Automated": {
-          "command": "git diff --check",
-          "exit": 0,
-          "outputSummary": "Exit 0 and changed-file list",
-          "artifactSha256": null
-        }
-      }
-    },
-    {
-      "id": "AC-2",
-      "status": "PASS",
       "method": "Live",
-      "expectedEvidence": "Deployed URL, commit, and smoke evidence",
+      "expectedEvidence": "The deployed preview serves the approved routine journey.",
       "evidenceUrl": "https://preview.example.test/evidence/routine",
       "evidence": {
         "Live": {

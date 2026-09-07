@@ -29,6 +29,11 @@
   },
   "checks": [
     {
+      "name": "delivery:check",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-delivery-check"
+    },
+    {
       "name": "typecheck",
       "status": "PASS",
       "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-typecheck"
@@ -53,8 +58,10 @@
     {
       "id": "AC-1",
       "status": "PASS",
+      "method": "Automated",
+      "expectedEvidence": "Exit 0 and changed-file list",
       "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-test",
-      "evidence": "Exit 0 and changed-file list"
+      "evidence": {"Automated": {"command": "git diff --check", "exit": 0, "outputSummary": "Exit 0 and changed-file list", "artifactSha256": null}}
     }
   ],
   "deployment": {
@@ -75,6 +82,7 @@
     "evidence": null
   },
   "failure": null,
+  "failureFingerprint": null,
   "status": "Passed",
   "startedAt": "2026-09-05T01:00:00.000Z",
   "finishedAt": "2026-09-05T01:30:00.000Z"

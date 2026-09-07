@@ -103,9 +103,19 @@ time field: never invent one in the packet or artifact. If automatic retry
 requires a bounded runtime policy and the adapter lacks one, block automatic
 retry and escalate.
 
-Repeated failure, the attempt limit, the cost limit, or any runtime/deadline
-limit stops the sequence. Preserve all evidence and report the smallest
-decision or owner action needed; do not automatically start another attempt.
+Repeated failure means either the same root-cause/finding signature appears in
+two consecutive committed `FAIL` verification artifacts, or the same failure
+persists after the targeted root-cause fix and its regression test. A finding
+signature is the stable, redacted classification plus the affected AC/check
+and relevant failure location; do not make it unique merely by changing prose
+or a run ID. Repeated failure stops automatic retries even when numeric attempt
+and cost budgets remain. Preserve both FAIL artifacts and escalate to Leon with
+the smallest decision and the evidence needed to make it.
+
+Exhaustion of the attempt limit, numeric cost limit, runtime policy, or deadline
+also stops the sequence and must be escalated to Leon or the named owner; it is
+not merely a status report. Preserve all append-only records and do not
+automatically start another attempt.
 
 ## Fresh attempt topology
 
@@ -133,6 +143,64 @@ hashed-field change is a new packet and new Leon authorization, not a retry.
 After the retry, the Delivery Manager reconciles the new immutable artifacts
 and receipt; it never declares success from the retry merely because a command
 is green.
+
+## Retry identity and topology fence
+
+This skill applies only to a validated portable packet. Legacy or
+integration-generated Linear branches are out of scope and must not be renamed
+or translated into a `pp` branch. If the adapter cannot create the required
+portable attempt branch, stop `Blocked`; do not fall back to the legacy name.
+Require the later `AGENTS.md` coherence update to keep this rule aligned with
+the repository contract.
+
+Before atomic claim/creation, prove that the exact retry branch/ref, workspace,
+and PR are absent both locally and remotely. Check the local ref and worktree,
+the remote ref, and the repository's PRs; an existing, ambiguous, or recently
+deleted target is not fresh. The Delivery Manager adapter must then atomically
+claim and create exactly one new target, with no force update or race-tolerant
+reuse. A creation race or inability to prove absence is `Blocked`.
+
+Every retry must preserve this hard commit and path topology:
+
+```text
+packet.project.baseCommit
+    |
+    `-- implementationCommit       (sole parent is packet base; no merge)
+          |
+          `-- evidenceCommit       (sole parent is implementationCommit)
+                |
+                `-- verifierCommit  (sole parent is captured evidence/PR head)
+```
+
+There are no intervening commits, merge commits, alternate parents, or
+implementation changes after `implementationCommit`. The implementation stage
+contains the exact packet plus only scoped implementation/test/documentation
+paths. The evidence stage contains only `implementation.json`, its
+`implementation.json.sha256` sidecar, and explicitly permitted legacy summary
+paths. The verifier stage contains only the exact sibling
+`delivery/runs/<ticket.version>-attempt-<N>/verification.json`. Check each
+stage's sorted path set and sole-parent relationship against
+`isolated-execution` and `verify-and-review`; ancestry alone is insufficient.
+
+## Unchanged-packet proof
+
+Before authorizing a retry, recompute `canonicalJson(ticketSnapshot(packet))`
+and `ticketVersion(packet)` with the repository contract, and compare the
+canonical snapshot with the prior authorized packet. Every hashed field must
+be unchanged: ticket ID and title; project Notion identity, repository, base
+branch, and base commit; delivery risk, environment, executor, retry limit,
+cost limit, and rollback policy; outcome, context, in-scope, out-of-scope,
+and every AC including its ID, result, method, verification, and expected
+evidence; every product-document URL/version; technical-plan reference; and
+workflow commit. Only the new attempt number and new run/evidence metadata may
+vary. Revalidate status, Leon authorization, kill switch, dependencies,
+decisions, and adapter predicates separately; do not silently alter them.
+
+If any recomputed hash or listed field differs, clear the old authorization and
+return the Work Item to `Draft` or `Needs input`, preserve the prior run, and
+require Leon to authorize the new packet version as `Ready`. A changed scope,
+AC, source, base, or delivery control is never a retry, even if the proposed
+code fix is small.
 
 ## Pressure counters and stop signs
 

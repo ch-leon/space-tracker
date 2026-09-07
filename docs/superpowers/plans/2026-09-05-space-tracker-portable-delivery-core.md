@@ -539,6 +539,12 @@ git commit -m "chore(delivery): map agent loop to shared contract"
 - Create: `scripts/delivery/validate-verification.mjs`
 - Create: `scripts/delivery/tests/verification.test.mjs`
 - Create: `scripts/delivery/fixtures/valid-verification.json`
+- Create: `scripts/delivery/fixtures/valid-preview-verification.json`
+- Create: `scripts/delivery/fixtures/valid-preview-receipt.json`
+- Modify: `scripts/delivery/lib/contracts.mjs`
+- Modify: `scripts/delivery/tests/contracts.test.mjs`
+- Modify: `scripts/delivery/fixtures/valid-receipt.json`
+- Modify: `scripts/delivery/validate-receipt.mjs`
 - Create: `.github/workflows/delivery-verification.yml`
 - Modify: `package.json`
 
@@ -607,9 +613,40 @@ The workflow must:
 - run `npm ci` and the verification CLI with PR base/head SHAs; permit only the declared deferred Live/environment markers before merge and leave actual deployment/smoke conversion to `scripts/delivery/validate-receipt.mjs` after merge;
 - expose the stable job/check name `delivery-verification`.
 
-- [ ] **Step 4: Extend aggregate validation**
+- [ ] **Step 4: Add the post-merge receipt bridge before publishing Live PASS/Done**
 
-Append valid-verification validation to `delivery:check`, then run:
+This step is part of Task 8, after the verifier gate and before the phase split can publish live PASS or `Done`. It must preserve the existing receipt contract while adding an optional verification argument and strict cross-artifact reconciliation.
+
+- Update `validateReceipt` compatibly to `validateReceipt(receipt, packet, verification = null)`: existing two-argument callers remain valid for non-terminal compatibility checks, but terminal `Passed` always requires a matching verifier artifact and a verifier overall `PASS`.
+- Extend `receipt.acceptanceCriteria` to exactly `[{id,status,method,expectedEvidence,evidenceUrl,evidence}]`; `status` is exactly `PASS` or `FAIL` and never `DEFERRED`. Require exactly one result per packet AC, with `id`, `method`, and `expectedEvidence` copied exactly from both packet and verification. Use the same exact method-specific evidence shapes as Task 8's verifier artifact; receipt evidence is non-deferred and must use a safe stable HTTPS `evidenceUrl`. Reject arbitrary receipt PASS claims, missing/extra/duplicate ACs, wrong method or expected evidence, method-shape mismatch, and any deferred AC remaining in the receipt.
+- For every verifier `Live` AC with `verdict: "DEFERRED"`, require the receipt AC to be `status: "PASS"`, `method: "Live"`, and executed evidence exactly `{deployedUrl,deployedCommit,journey,expected,actual,result}` with `result: "PASS"`. Require `deployedCommit === receipt.deployment.commit === receipt.git.mergeCommit`, deployment `status: "PASS"`, smoke `status: "PASS"`, and smoke evidence at that same commit. A verifier `PASS` may therefore become a terminal receipt only after every deferred Live AC is converted to actual Live PASS.
+- For terminal `Passed` Preview and Production receipts, require deployment `status: "PASS"`, a stable safe HTTPS deployment URL, deployment commit equal to `receipt.git.mergeCommit`, smoke `status: "PASS"`, a stable safe HTTPS smoke URL/evidence, and smoke commit equal to the same merged/deployed commit. Preview smoke is never `not-required` under this post-merge contract. Local retains its exact `not-required` deployment/smoke state and cannot use deferred Live evidence.
+- Reconcile exact attempt-aware directory, `dispatchId`, ticket ID/version, packet path/digest, implementation/verifier provider and run identities, and committed artifact bytes. The receipt bridge must load `work-packet.json`, `implementation.json`, `implementation.json.sha256`, and `verification.json` from the committed sibling run (or an immutable extracted blob), byte/SHA-compare them, and reject cross-attempt pairing, rewritten deferred artifacts, dirty/alternate bytes, or a verification artifact whose overall verdict is not `PASS`. Never mark `Done` or publish live PASS from a mutable receipt/verification copy.
+- Extend `validate-receipt.mjs` to accept `--verification VERIFICATION_JSON` alongside `--receipt RECEIPT_JSON --packet WORK_PACKET_JSON`. For terminal `Passed`, require the verification input, validate it using the committed-blob/head rules from `validate-verification.mjs`, and then reconcile receipt/packet/verification identities. Preserve stable exits `0` valid, `1` contract or evidence invalid, `2` usage/input/JSON error; errors must not include secrets, raw logs, or full Notion bodies.
+
+- [ ] **Step 5: Write receipt-bridge tests and fixtures**
+
+Add `valid-preview-verification.json` with one deferred Live AC and exact post-merge environment markers, plus `valid-preview-receipt.json` with that AC converted to executed Live PASS at the merged/deployed commit and deployment/smoke PASS. Update `valid-receipt.json` to the exact receipt AC shape and five base checks while retaining a valid Local receipt. Extend `contracts.test.mjs` and add CLI cases in `verification.test.mjs` (or a focused receipt-bridge test module) covering:
+
+1. valid Local receipt plus `--verification`, and valid Preview/Production terminal receipt converting every verifier Live `DEFERRED` AC to Live PASS, pass;
+2. an arbitrary receipt claiming `Passed` without `--verification` or with verifier overall FAIL is rejected;
+3. missing, extra, duplicate, wrong, or cross-artifact `id`, `method`, or `expectedEvidence`, a receipt `DEFERRED`, or a method-specific evidence shape mismatch is rejected;
+4. missing, rewritten, stale, dirty, alternate, or uncommitted verifier bytes/sidecar, wrong attempt directory, or packet/dispatch/ticket/provider/run identity mismatch is rejected;
+5. a deferred Live receipt with null/non-HTTPS evidence URL, missing deployed URL/commit, result other than PASS, or deployed commit different from `receipt.deployment.commit` or `receipt.git.mergeCommit` is rejected;
+6. deployment FAIL, smoke FAIL, smoke at a different commit, missing smoke evidence, or Preview `smoke.status: "not-required"` is rejected; Local deployment/smoke claims remain rejected;
+7. `validateReceipt(receipt, packet)` remains compatible for existing non-terminal callers, while terminal Passed requires verification and no deferred AC remains;
+8. CLI missing/unknown `--verification`, malformed JSON, contract invalidity, and missing committed evidence return stable `2`/`1` exits without prompts, secrets, raw logs, or Notion bodies.
+
+Run: `npm run delivery:test`
+
+Expected: the new receipt-bridge tests fail until the receipt validator, CLI, fixtures, and aggregate command are extended.
+
+- [ ] **Step 6: Extend aggregate validation**
+
+Append the committed verifier-artifact validation and a valid receipt-bridge invocation
+(`--receipt ... --packet ... --verification ...`) to `delivery:check`; the aggregate
+must exercise the same attempt-aware sibling directory and must not silently fall back
+to a two-artifact check for a terminal `Passed` receipt. Then run:
 
 ```bash
 npm run delivery:check
@@ -621,7 +658,7 @@ npm run build
 
 Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 7: Commit**
 
 ```bash
 git add package.json scripts/delivery .github/workflows/delivery-verification.yml

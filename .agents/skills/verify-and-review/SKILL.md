@@ -42,15 +42,19 @@ authorization step. Do not make unsupported claims about a platform or agent.
    and record:
    `baseCommit` (packet base), `implementationCommit` (implementer's code
    commit), `evidenceCommit` (later implementation-evidence commit), and the
-   current pre-verifier PR head (normally `evidenceCommit`). Inspect the full
+   current pre-verifier PR head (normally `evidenceCommit`) as runtime values;
+   `evidenceCommit` and PR-head values are intentionally not fields in the v1
+   verifier artifact. Inspect the full
    diff and commit ancestry from the packet base through the PR head. On the
-   initial attempt, require `implementationCommit^ == packet.project.baseCommit`,
-   not merely ancestry. For every attempt, require the evidence commit's sole
-   parent to be `implementationCommit` and the current pre-verifier PR head to
-   be that exact evidence commit (or the explicitly declared equivalent stage).
-   Require the head ref/commit to match the verified evidence stage and the
-   exact expected path/parent set from `isolated-execution`; do not confuse an
-   evidence commit with the implementation commit.
+   every attempt, require `implementationCommit^ == packet.project.baseCommit`,
+   not merely ancestry. A retry must create a fresh direct-base implementation
+   commit in the new workspace required by `bounded-retry-and-debug`; otherwise
+   fail closed. Require the evidence commit's sole parent to be
+   `implementationCommit` and the current pre-verifier PR head to be that exact
+   evidence commit (or the explicitly declared equivalent stage). Require the
+   head ref/commit to match the verified evidence stage and the exact expected
+   path/parent set from `isolated-execution`; do not confuse an evidence commit
+   with the implementation commit.
 
 4. **Check committed evidence and scope.** In the same
    `delivery/runs/<safe-dispatch-id>/` directory, require the exact paths
@@ -69,14 +73,19 @@ authorization step. Do not make unsupported claims about a platform or agent.
 
 5. **Map every acceptance criterion.** Create exactly one result for every
    packet AC, with no missing, extra, duplicate, or renumbered IDs. Require an
-   objective `Automated`, `Visual`, or `Live` evidence record. Every required
-   AC evidence record and every required check must include a nonblank stable
+   objective `Automated`, `Visual`, or `Live` evidence record. The declared v1
+   AC result schema is exactly
+   `acceptanceCriteria[{id,verdict,method,evidence,evidenceUrl}]`; every
+   required AC evidence record must include a nonblank stable
    HTTPS `evidenceUrl` (an approved access-controlled link is allowed only when
    it is stable and non-sensitive). Automated evidence also needs command,
    exit, and a concise artifact/hash; Visual evidence needs viewport/device,
    reference or before/after comparison, and screenshot/video; Live evidence
    needs deployed URL, journey/request, expected/actual result, and deployed
-   commit/version. Re-run the declared deterministic command or journey in fresh context;
+   commit/version. The declared v1 check schema is exactly
+   `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactUrl}]`;
+   every required check must include a nonblank stable HTTPS `evidenceUrl`.
+   Re-run the declared deterministic command or journey in fresh context;
    do not accept “looks good”, “works”, a prompt response, or an unverifiable
    assertion. High-risk work also requires the declared deep review and
    risk-specific checks. For visual/live evidence, absence of the required
@@ -121,10 +130,10 @@ JSON and contain exactly the contract needed by the Task 8 validator:
   "dispatchId": "...",
   "ticket": {"id": "...", "version": "..."},
   "packetPath": "delivery/runs/.../work-packet.json",
-  "pr": {"url": "https://github.com/ch-leon/space-tracker/pull/123", "repository": "https://github.com/ch-leon/space-tracker", "baseBranch": "main", "baseCommit": "...", "headRef": "leon/pp-...", "headCommit": "..."},
+  "prUrl": "https://github.com/ch-leon/space-tracker/pull/123",
+  "repository": "https://github.com/ch-leon/space-tracker",
   "baseCommit": "...",
   "implementationCommit": "...",
-  "evidenceCommit": "...",
   "implementer": {"provider": "Cursor", "runId": "...", "runUrl": "https://cursor.com/runs/implementer-123"},
   "verifier": {"provider": "Cursor", "runId": "...", "runUrl": "https://cursor.com/runs/verifier-456"},
   "verdict": "PASS",
@@ -137,8 +146,12 @@ JSON and contain exactly the contract needed by the Task 8 validator:
 }
 ```
 
-Use the repository's Task 8 validator/schema when it exists; do not invent
-alternate field names. `PASS` requires every AC and required check to pass,
+The JSON above is the declared v1 Task 8 schema: use these exact field names,
+including the two exact result-array shapes, and do not add nested `pr`, head,
+base-branch, or evidence-commit fields. When Task 8's repository validator
+lands, it becomes authoritative; until then this skill may be
+pressure-tested/document-reviewed, but live `PASS` publishing and the
+merge gate are blocked. `PASS` requires every AC and required check to pass,
 identity and ancestry to be proven, risk/deep-review requirements satisfied,
 and all required environment evidence present. `FAIL` requires non-empty
 findings and a concrete `nextAction`. All run, PR, and required AC/check
@@ -148,19 +161,23 @@ access-controlled URL is acceptable only when approved, stable, and
 non-sensitive. Never include secrets, credentials, tokens, raw logs, full
 Notion bodies, or sensitive data; use safe summaries, hashes, or opaque IDs.
 
-The verifier may commit only the exact `verification.json` path, in a later
-verifier commit whose sole parent is the verified evidence/current pre-verifier
-PR head. Before committing, stage only that path and inspect
-`git diff --cached --name-only` and `git diff --cached --check`; reject any
-other staged path. Force-push is always forbidden. Immediately before any
-non-force push, repeat the full identity, packet, ancestry, scope, risk,
-kill-switch, repository, and current-head fence; if it changed, stop and leave
-the artifact local. Before that commit, the artifact's `pr.headRef` and
-`pr.headCommit` identify the exact pre-verifier evidence head. After a
+At runtime, capture the pre-verifier PR head ref/SHA after checking the
+implementation evidence. The verifier may commit only the exact
+`verification.json` path, in a later verifier commit whose sole parent is that
+captured pre-verifier PR head. Before committing, stage only that path and
+inspect `git diff --cached --name-only` and `git diff --cached --check`; reject
+any other staged path. Force-push is always forbidden. After the verifier commit
+exists, run the Task 8 CLI with the packet path, verification path,
+`--base-sha <packet.project.baseCommit>`, and `--head-sha <verifier-commit>`;
+the post-verifier head SHA is supplied by Git/CLI, not stored as an ambiguous
+artifact field. If that validator/CLI is unavailable, live `PASS` publishing
+remains blocked. Immediately before any non-force push, repeat the full
+identity, packet, ancestry, scope, risk, kill-switch, repository, and
+current-head fence; if it changed, stop and leave the artifact local. After a
 permitted non-force push, query the PR and remote ref and verify repository,
-head ref, head SHA, ancestry, parent, and exact path set: the new head must be
-the verifier commit whose sole parent is that recorded pre-verifier head, not
-the earlier evidence commit. Do not modify code, product intent,
+base branch/SHA, head ref, head SHA, ancestry, parent, and exact path set: the
+new head must be the verifier commit whose sole parent is the captured
+pre-verifier head, not the earlier evidence commit. Do not modify code, product intent,
 implementation evidence, tests, packet, or other files. On `FAIL`, preserve the
 immutable artifact and stop; remediation uses a new bounded attempt. On
 `PASS`, stop before merge, deployment, smoke, status transition, or final

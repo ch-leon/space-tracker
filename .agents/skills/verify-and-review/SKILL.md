@@ -239,21 +239,32 @@ and every Live AC to be either executed `PASS` with evidence or a valid
 post-merge `DEFERRED`; all required checks must pass, identity and ancestry
 must be proven, risk/deep-review requirements satisfied, and required
 environment evidence present. `findings` is an exact array of objects
-`{code,category,acId,summary,evidenceUrl}`. `code` is a stable machine slug
-matching `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`; `category` is exactly one of
-`acceptance`, `check`, `risk`, `ancestry`, `scope`, `environment`, or
-`provenance`; `acId` is the matching packet AC ID or `null`; `summary` is a
-nonblank redacted summary; and `evidenceUrl` is a nonblank stable safe HTTPS
-URL. The finding object has no other fields. `failureFingerprint` is a
+`{code,category,subject,summary,evidenceUrl}`. The only allowed code/category
+pairs are `acceptance-failed`/`acceptance`, `evidence-missing`/`acceptance`,
+`required-check-failed`/`check`, `risk-review-failed`/`risk`,
+`ancestry-invalid`/`ancestry`, `scope-mismatch`/`scope`,
+`environment-evidence-missing`/`environment`, and
+`provenance-invalid`/`provenance`; no other codes are valid. Codes must match
+the stable machine-slug pattern
+`^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`. `subject` is exactly `{type,id}` with no
+other fields: acceptance codes require `type: "acceptanceCriterion"` and the
+exact packet AC ID; `required-check-failed` requires `type: "requiredCheck"`
+and the exact canonical required-check name; every other code requires
+`type: "run"` and `id` equal to its category. `summary` is a nonblank
+redacted summary; `evidenceUrl` is a nonblank stable safe HTTPS URL. The
+finding object has no other fields. `failureFingerprint` is a
 top-level 64-character lowercase SHA-256 string on `FAIL` and `null` on
 `PASS`. `PASS` requires `findings: []` and `failureFingerprint: null`.
 `FAIL` requires non-empty findings, a nonblank concrete `nextAction`, and a
 `failureFingerprint` equal to the SHA-256 of canonical JSON for the lexically
-sorted redacted identity tuples `{code,category,acId}` only; exclude finding
-summaries, URLs, and original finding order. Sort tuples lexically by `code`,
-then `category`, then `acId` with `null` before strings. The verifier and Task 8 validator
-compute this fingerprint; the Delivery Manager later anchors the exact
-verifier commit, verification-blob SHA, and fingerprint in the terminal ledger.
+sorted redacted identity tuples `{code,category,subject}` only; exclude finding
+summaries, URLs, and original finding order. Canonicalize each subject and
+sort tuples lexically by `code`, then `category`, then `subject.type`, then
+`subject.id`. The verifier and Task 8 validator compute this fingerprint; the
+Delivery Manager later anchors the exact verifier commit, verification-blob
+SHA, and fingerprint in the terminal ledger. Retry logic compares individual
+identity tuples across consecutive artifacts, so adding extra findings cannot
+mask recurrence; the aggregate fingerprint anchors the whole finding set.
 All run, PR, and non-deferred required AC/check
 evidence URLs must be stable HTTPS links; never use expiring signed URLs,
 credentials, tokens, sensitive query strings, raw logs, or private data. An

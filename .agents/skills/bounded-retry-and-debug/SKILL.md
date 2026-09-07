@@ -128,19 +128,24 @@ the retry authorization. Contract v1 has no time field: never invent one in
 the packet or artifact. If the adapter cannot prove, bind, and enforce that
 per-attempt policy, block automatic retry and escalate.
 
-Repeated failure means either the same deterministic failure fingerprint appears
-in two consecutive committed `FAIL` verification artifacts, or the same
-fingerprint persists after the targeted root-cause fix and its regression test.
-Compute the fingerprint as SHA-256 of canonical JSON whose only structured
-finding identities are the future verification schema's redacted `code`,
-`category`, and `acId` values, sorted deterministically before canonicalization;
-exclude summaries, prose, URLs, timestamps, run IDs, and other volatile data.
-Compare `N - 2` and older fingerprints read-only with `N - 1`; they inform this
-repeat check but cannot authorize the retry or alter its scope. Do not make a
-fingerprint unique merely by changing prose or a run ID. Repeated failure stops
-automatic retries even when numeric attempt and cost budgets remain. Preserve
-both FAIL artifacts and escalate to Leon with the smallest decision and the
-evidence needed to make it.
+Repeated failure means either an individual finding identity recurs in two
+consecutive committed `FAIL` verification artifacts, or that identity persists
+after the targeted root-cause fix and its regression test. Use only the
+controlled verifier taxonomy `{code, category, subject}`: `code` comes from
+the closed verifier/Task 8 code map, `category` is validator-controlled, and
+`subject` is the exact validator-bound AC ID, canonical required-check name,
+or canonical run category. Do not substitute free-form prose, summaries,
+URLs, timestamps, run IDs, or an invented subject.
+
+The aggregate `failureFingerprint` anchors the whole finding set: compute it as
+SHA-256 of canonical JSON containing only redacted identity tuples
+`{code,category,subject}`, sorted lexically by code, then category, then
+subject. Compare individual canonical tuples between `N - 2` and `N - 1`
+read-only; if any tuple recurs, stop automatic retries even when the aggregate
+sets differ. Older history informs repeat classification only and cannot
+authorize a retry or alter its scope. Never make an identity unique by changing
+prose or a run ID. Preserve all relevant FAIL artifacts and escalate to Leon
+with the smallest decision and evidence needed.
 
 Exhaustion of the attempt limit, numeric cost limit, runtime policy, or deadline
 also stops the sequence and must be escalated to Leon or the named owner; it is
@@ -167,8 +172,9 @@ budget/runtime reservations; (2) create the new server-side ref with a
 create-only compare-and-set; (3) query and reconcile any ambiguous ref result
 by the stable key; and only then (4) create/query a PR bound to that exact ref
 and head. Force updates, ref/PR reuse, deletion, and blind resubmission are
-forbidden; any collision or unknown result is `Blocked`. Do not close or alter
-the failed prior PR.
+forbidden; any collision or unknown result is `Blocked`. The failed prior PR
+remains untouched and non-mergeable by policy. The retry creates or queries
+only a new PR bound to the new exact ref/head.
 
 Attempt `N > 1` uses a safely slugged branch named
 `leon/pp-<ticket-id>-<slug>-attempt-<N>` and a new workspace whose `HEAD` is
@@ -178,8 +184,9 @@ test, with the required evidence/verifier commits following the prescribed
 parent chain. Do not reuse a dirty workspace, prior branch, prior PR, agent
 context, run, claim, idempotency key, or artifact. Do not create the retry by
 branching from the failed PR or by overwriting its files. Preserve the prior
-terminal FAIL PR/run; any closing or remote action goes through the Delivery
-Manager adapter and the authorized Ready path with evidence.
+terminal FAIL PR/run untouched and non-mergeable. Closing, altering, or cleaning
+up that prior PR is outside this skill and requires separate authority; it is
+not part of retry execution.
 
 The new packet may use the same ticket version only when intent, ACs, source
 versions, base, and delivery policy are byte-for-byte unchanged. It still has

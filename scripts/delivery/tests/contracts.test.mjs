@@ -401,6 +401,93 @@ test("uninspectable packet objects fail closed without throwing", () => {
   }]);
 });
 
+test("extra array methods are rejected without executing input-owned callbacks", () => {
+  const packet = packetWithIdentity();
+  let callbackExecuted = false;
+  Object.defineProperty(packet.intent.inScope, "map", {
+    configurable: true,
+    enumerable: true,
+    value(mapper) {
+      callbackExecuted = true;
+      packet.delivery.executor = "Claude";
+      return Array.prototype.map.call(this, mapper);
+    },
+    writable: true,
+  });
+  const before = JSON.stringify(packet);
+
+  const errors = validateWorkPacket(packet);
+
+  assert.equal(callbackExecuted, false);
+  assert.equal(packet.delivery.executor, "Cursor");
+  assert.equal(JSON.stringify(packet), before);
+  assert.ok(errors.some(({ path, code }) =>
+    path === "intent.inScope.map" && code === "unexpected_property"
+  ));
+});
+
+test("non-enumerable accessors are rejected without executing getters", () => {
+  const packet = packetWithIdentity();
+  let getterExecutions = 0;
+  Object.defineProperty(packet.ticket, "authorizedBy", {
+    configurable: true,
+    enumerable: false,
+    get() {
+      getterExecutions += 1;
+      packet.delivery.executor = "Claude";
+      return "leon-notion-user-fixture";
+    },
+  });
+  const descriptorBefore = Object.getOwnPropertyDescriptor(packet.ticket, "authorizedBy");
+
+  const errors = validateWorkPacket(packet);
+
+  assert.equal(getterExecutions, 0);
+  assert.equal(packet.delivery.executor, "Cursor");
+  assert.deepEqual(
+    Object.getOwnPropertyDescriptor(packet.ticket, "authorizedBy"),
+    descriptorBefore
+  );
+  assert.ok(errors.some(({ path, code }) =>
+    path === "ticket.authorizedBy" && code === "accessor_property"
+  ));
+});
+
+test("symbol properties and custom array prototypes are rejected", () => {
+  const symbolPacket = packetWithIdentity();
+  symbolPacket.project[Symbol("hidden")] = "unexpected";
+  assertRejected(symbolPacket, "project", "symbol_property");
+
+  const customArrayPacket = packetWithIdentity();
+  const customPrototype = Object.create(Array.prototype);
+  customPrototype.map = () => {
+    throw new Error("custom array method must not execute");
+  };
+  Object.setPrototypeOf(customArrayPacket.intent.outOfScope, customPrototype);
+  assert.doesNotThrow(() => validateWorkPacket(customArrayPacket));
+  assertRejected(customArrayPacket, "intent.outOfScope", "invalid_type");
+});
+
+test("null-prototype records and shared noncyclic references remain valid", () => {
+  const packet = packetWithIdentity();
+  packet.project = Object.assign(Object.create(null), packet.project);
+  packet.intent.acceptanceCriteria[0] = Object.assign(
+    Object.create(null),
+    packet.intent.acceptanceCriteria[0]
+  );
+  packet.sources.productDocuments[0] = Object.assign(
+    Object.create(null),
+    packet.sources.productDocuments[0]
+  );
+  const sharedScope = ["One explicit shared boundary"];
+  packet.intent.inScope = sharedScope;
+  packet.intent.outOfScope = sharedScope;
+  refreshIdentity(packet);
+  const nullRootPacket = Object.assign(Object.create(null), packet);
+
+  assert.deepEqual(validateWorkPacket(nullRootPacket), []);
+});
+
 test("missing, duplicate, or non-sequential AC IDs are rejected", () => {
   const missingId = packetWithIdentity();
   delete missingId.intent.acceptanceCriteria[0].id;

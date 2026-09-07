@@ -26,7 +26,15 @@ const isPlainDataObject = (value) => {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 };
+const isOrdinaryArray = (value) =>
+  Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype;
 const isNonBlankString = (value) => typeof value === "string" && value.trim().length > 0;
+
+function arrayIndexFromKey(key) {
+  if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key)) return null;
+  const index = Number(key);
+  return Number.isSafeInteger(index) && index < 2 ** 32 - 1 ? index : null;
+}
 
 function canonicalValue(value, path, ancestors) {
   if (value === null) return "null";
@@ -57,15 +65,38 @@ function canonicalValue(value, path, ancestors) {
 
   try {
     if (Array.isArray(value)) {
-      const entries = [];
-      for (let index = 0; index < value.length; index += 1) {
-        const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-        if (!descriptor) {
-          throw new TypeError(`Unsupported JSON value at ${path}[${index}]: sparse array entry.`);
+      if (!isOrdinaryArray(value)) {
+        throw new TypeError(`Unsupported JSON value at ${path}: expected an ordinary array.`);
+      }
+      const descriptors = Object.getOwnPropertyDescriptors(value);
+      const indexes = [];
+      for (const key of Reflect.ownKeys(value)) {
+        if (typeof key === "symbol") {
+          throw new TypeError(`Unsupported JSON value at ${path}: symbol property.`);
         }
+        if (key === "length") continue;
+        const index = arrayIndexFromKey(key);
+        if (index === null || index >= value.length) {
+          throw new TypeError(`Unsupported JSON value at ${path}.${key}: unexpected array property.`);
+        }
+        const descriptor = descriptors[key];
         if (!hasOwn(descriptor, "value")) {
           throw new TypeError(`Unsupported JSON value at ${path}[${index}]: accessor property.`);
         }
+        if (!descriptor.enumerable) {
+          throw new TypeError(`Unsupported JSON value at ${path}[${index}]: non-enumerable entry.`);
+        }
+        indexes.push(index);
+      }
+      indexes.sort((left, right) => left - right);
+      const missingIndex = indexes.findIndex((index, expected) => index !== expected);
+      if (missingIndex !== -1 || indexes.length !== value.length) {
+        const expected = missingIndex === -1 ? indexes.length : missingIndex;
+        throw new TypeError(`Unsupported JSON value at ${path}[${expected}]: sparse array entry.`);
+      }
+      const entries = [];
+      for (const index of indexes) {
+        const descriptor = descriptors[index];
         entries.push(canonicalValue(descriptor.value, `${path}[${index}]`, ancestors));
       }
       return `[${entries.join(",")}]`;
@@ -76,10 +107,17 @@ function canonicalValue(value, path, ancestors) {
     }
 
     const descriptors = Object.getOwnPropertyDescriptors(value);
-    const entries = Object.keys(value).sort().flatMap((key) => {
+    const keys = Reflect.ownKeys(value);
+    if (keys.some((key) => typeof key === "symbol")) {
+      throw new TypeError(`Unsupported JSON value at ${path}: symbol property.`);
+    }
+    const entries = keys.sort().flatMap((key) => {
       const descriptor = descriptors[key];
       if (!hasOwn(descriptor, "value")) {
         throw new TypeError(`Unsupported JSON value at ${path}.${key}: accessor property.`);
+      }
+      if (!descriptor.enumerable) {
+        throw new TypeError(`Unsupported JSON value at ${path}.${key}: non-enumerable property.`);
       }
       if (descriptor.value === undefined) return [];
       return [`${JSON.stringify(key)}:${canonicalValue(descriptor.value, `${path}.${key}`, ancestors)}`];
@@ -95,7 +133,13 @@ export function canonicalJson(value) {
 }
 
 function snapshotArray(value, mapper) {
-  return Array.isArray(value) ? value.map(mapper) : value;
+  if (!Array.isArray(value)) return value;
+  const result = [];
+  for (let index = 0; index < value.length; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    result.push(mapper(descriptor?.value));
+  }
+  return result;
 }
 
 export function ticketSnapshot(packet) {
@@ -189,31 +233,69 @@ function inspectJsonValue(errors, value, path, ancestors = new Set()) {
     return;
   }
 
-  if (!Array.isArray(value) && !isPlainDataObject(value)) {
+  const isArray = Array.isArray(value);
+  if (isArray && !isOrdinaryArray(value)) {
+    error(errors, path, "invalid_type", "Expected an ordinary array.");
+    return;
+  }
+  if (!isArray && !isPlainDataObject(value)) {
     error(errors, path, "invalid_type", "Expected a plain data object.");
     return;
   }
 
   ancestors.add(value);
-  if (Array.isArray(value)) {
-    for (let index = 0; index < value.length; index += 1) {
+  if (isArray) {
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const indexes = [];
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key === "symbol") {
+        error(errors, path, "symbol_property", "Symbol properties are not supported.");
+        continue;
+      }
+      if (key === "length") continue;
+
+      const index = arrayIndexFromKey(key);
+      if (index === null || index >= value.length) {
+        error(errors, `${path}.${key}`, "unexpected_property", "Only numeric indexes and length are allowed on arrays.");
+        continue;
+      }
+
+      const descriptor = descriptors[key];
+      indexes.push(index);
       const itemPath = `${path}[${index}]`;
-      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-      if (!descriptor) {
-        error(errors, itemPath, "sparse_array", "Array entries must be present at every index.");
-      } else if (!hasOwn(descriptor, "value")) {
-        error(errors, itemPath, "invalid_type", "Array entries must be data properties.");
+      if (!hasOwn(descriptor, "value")) {
+        error(errors, itemPath, "accessor_property", "Accessor properties are not supported.");
+      } else if (!descriptor.enumerable) {
+        error(errors, itemPath, "non_enumerable_property", "Array entries must be enumerable.");
       } else {
         inspectJsonValue(errors, descriptor.value, itemPath, ancestors);
       }
     }
+
+    indexes.sort((left, right) => left - right);
+    const firstGap = indexes.findIndex((index, expected) => index !== expected);
+    if (firstGap !== -1 || indexes.length !== value.length) {
+      const missingIndex = firstGap === -1 ? indexes.length : firstGap;
+      error(
+        errors,
+        `${path}[${missingIndex}]`,
+        "sparse_array",
+        "Array entries must be present at every index."
+      );
+    }
   } else {
     const descriptors = Object.getOwnPropertyDescriptors(value);
-    for (const key of Object.keys(value).sort()) {
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key === "symbol") {
+        error(errors, path, "symbol_property", "Symbol properties are not supported.");
+        continue;
+      }
       const fieldPath = path ? `${path}.${key}` : key;
       const descriptor = descriptors[key];
       if (!hasOwn(descriptor, "value")) {
-        error(errors, fieldPath, "invalid_type", "Object fields must be data properties.");
+        error(errors, fieldPath, "accessor_property", "Accessor properties are not supported.");
+      } else if (!descriptor.enumerable) {
+        error(errors, fieldPath, "non_enumerable_property", "Object fields must be enumerable.");
       } else {
         inspectJsonValue(errors, descriptor.value, fieldPath, ancestors);
       }

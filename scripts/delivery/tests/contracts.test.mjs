@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
 import receiptFixture from "../fixtures/valid-receipt.json" with { type: "json" };
@@ -13,6 +17,34 @@ import {
 
 function clone(value) {
   return structuredClone(value);
+}
+
+const deliveryDirectory = join(import.meta.dirname, "..");
+const workPacketCli = join(deliveryDirectory, "validate-work-packet.mjs");
+const receiptCli = join(deliveryDirectory, "validate-receipt.mjs");
+
+function temporaryJsonFiles(files) {
+  const directory = mkdtempSync(join(tmpdir(), "space-tracker-delivery-cli-"));
+  const paths = Object.fromEntries(Object.entries(files).map(([name, value]) => {
+    const path = join(directory, name);
+    writeFileSync(path, typeof value === "string" ? value : `${JSON.stringify(value)}\n`);
+    return [name, path];
+  }));
+  return {
+    directory,
+    paths,
+    cleanup: () => rmSync(directory, { recursive: true, force: true }),
+  };
+}
+
+function runNode(script, args) {
+  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+}
+
+function parseSingleJsonLine(stdout) {
+  const lines = stdout.split("\n").filter(Boolean);
+  assert.equal(lines.length, 1, `expected exactly one JSON line, got ${JSON.stringify(stdout)}`);
+  return JSON.parse(lines[0]);
 }
 
 function packetWithIdentity() {
@@ -1000,5 +1032,172 @@ test("Local, Preview, Production, Rolled back, Failed, and Blocked receipt basel
   for (const status of ["Failed", "Blocked"]) {
     const terminal = earlyTerminalReceipt(status);
     assert.deepEqual(validateReceipt(terminal.receipt, terminal.packet), [], status);
+  }
+});
+
+test("work-packet CLI emits one compact valid JSON line without mutating input", () => {
+  const files = temporaryJsonFiles({ "packet.json": packetFixture });
+  try {
+    const before = readFileSync(files.paths["packet.json"], "utf8");
+    const result = runNode(workPacketCli, [files.paths["packet.json"]]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    assert.deepEqual(parseSingleJsonLine(result.stdout), { valid: true });
+    assert.equal(readFileSync(files.paths["packet.json"], "utf8"), before);
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("work-packet CLI returns stable contract errors with exit 1", () => {
+  const packet = clone(packetFixture);
+  packet.ticket.status = "Draft";
+  const files = temporaryJsonFiles({ "packet.json": packet });
+  try {
+    const result = runNode(workPacketCli, [files.paths["packet.json"]]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, "");
+    const output = parseSingleJsonLine(result.stdout);
+    assert.equal(output.valid, false);
+    assert.deepEqual(output.errors, [{
+      path: "ticket.status",
+      code: "not_ready",
+      message: "Ticket status must be Ready.",
+    }]);
+    assert.equal(result.stdout, `${JSON.stringify(output)}\n`);
+    assert.doesNotMatch(result.stdout, /Observable outcome/);
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("work-packet CLI reports malformed and unreadable inputs as compact exit-2 errors", () => {
+  const malformed = temporaryJsonFiles({ "malformed.json": "{\n" });
+  const missingPath = join(malformed.directory, "missing.json");
+  try {
+    const malformedResult = runNode(workPacketCli, [malformed.paths["malformed.json"]]);
+    assert.equal(malformedResult.status, 2);
+    assert.equal(malformedResult.stderr, "");
+    const malformedOutput = parseSingleJsonLine(malformedResult.stdout);
+    assert.equal(malformedOutput.valid, false);
+    assert.equal(malformedOutput.errors[0].code, "invalid_json");
+    assert.doesNotMatch(malformedResult.stdout, /SyntaxError|at /);
+
+    const missingResult = runNode(workPacketCli, [missingPath]);
+    assert.equal(missingResult.status, 2);
+    assert.equal(missingResult.stderr, "");
+    const missingOutput = parseSingleJsonLine(missingResult.stdout);
+    assert.equal(missingOutput.valid, false);
+    assert.equal(missingOutput.errors[0].code, "input_unreadable");
+    assert.doesNotMatch(missingResult.stdout, /ENOENT|at /);
+  } finally {
+    malformed.cleanup();
+  }
+});
+
+test("work-packet CLI rejects invalid arguments with concise usage on stderr", () => {
+  for (const args of [[], ["--unknown"], ["one.json", "two.json"]]) {
+    const result = runNode(workPacketCli, args);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "Usage: node scripts/delivery/validate-work-packet.mjs WORK_PACKET_JSON\n");
+    assert.doesNotMatch(result.stderr, /prompt|stdin/i);
+  }
+});
+
+test("receipt CLI emits one compact valid JSON line without mutating inputs", () => {
+  const files = temporaryJsonFiles({
+    "receipt.json": receiptFixture,
+    "packet.json": packetFixture,
+  });
+  try {
+    const receiptBefore = readFileSync(files.paths["receipt.json"], "utf8");
+    const packetBefore = readFileSync(files.paths["packet.json"], "utf8");
+    const result = runNode(receiptCli, [
+      "--receipt", files.paths["receipt.json"],
+      "--packet", files.paths["packet.json"],
+    ]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    assert.deepEqual(parseSingleJsonLine(result.stdout), { valid: true });
+    assert.equal(readFileSync(files.paths["receipt.json"], "utf8"), receiptBefore);
+    assert.equal(readFileSync(files.paths["packet.json"], "utf8"), packetBefore);
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI returns stable contract errors with exit 1", () => {
+  const receipt = clone(receiptFixture);
+  receipt.status = "Complete";
+  const files = temporaryJsonFiles({
+    "receipt.json": receipt,
+    "packet.json": packetFixture,
+  });
+  try {
+    const result = runNode(receiptCli, [
+      "--receipt", files.paths["receipt.json"],
+      "--packet", files.paths["packet.json"],
+    ]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, "");
+    const output = parseSingleJsonLine(result.stdout);
+    assert.equal(output.valid, false);
+    assert.deepEqual(output.errors, [{
+      path: "status",
+      code: "unsupported_status",
+      message: "Status must be Passed, Rolled back, Failed, or Blocked.",
+    }]);
+    assert.equal(result.stdout, `${JSON.stringify(output)}\n`);
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI reports malformed and unreadable inputs as compact exit-2 errors", () => {
+  const files = temporaryJsonFiles({
+    "receipt.json": "not json",
+    "packet.json": packetFixture,
+  });
+  try {
+    const malformedResult = runNode(receiptCli, [
+      "--receipt", files.paths["receipt.json"],
+      "--packet", files.paths["packet.json"],
+    ]);
+    assert.equal(malformedResult.status, 2);
+    assert.equal(malformedResult.stderr, "");
+    const malformedOutput = parseSingleJsonLine(malformedResult.stdout);
+    assert.equal(malformedOutput.valid, false);
+    assert.equal(malformedOutput.errors[0].code, "invalid_json");
+    assert.doesNotMatch(malformedResult.stdout, /SyntaxError|at /);
+
+    const missingResult = runNode(receiptCli, [
+      "--receipt", join(files.directory, "missing-receipt.json"),
+      "--packet", files.paths["packet.json"],
+    ]);
+    assert.equal(missingResult.status, 2);
+    assert.equal(missingResult.stderr, "");
+    const missingOutput = parseSingleJsonLine(missingResult.stdout);
+    assert.equal(missingOutput.valid, false);
+    assert.equal(missingOutput.errors[0].code, "input_unreadable");
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI rejects missing, duplicate, unknown, and extra arguments with usage", () => {
+  const argsCases = [
+    [],
+    ["--receipt"],
+    ["--receipt", "receipt.json"],
+    ["--receipt", "receipt.json", "--packet", "packet.json", "--packet", "other.json"],
+    ["--receipt", "receipt.json", "--packet", "packet.json", "--unknown", "value"],
+    ["--receipt", "receipt.json", "--packet", "packet.json", "extra.json"],
+  ];
+  for (const args of argsCases) {
+    const result = runNode(receiptCli, args);
+    assert.equal(result.status, 2, JSON.stringify(args));
+    assert.equal(result.stdout, "", JSON.stringify(args));
+    assert.equal(result.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON\n");
   }
 });

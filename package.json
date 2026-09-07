@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "delivery:test": "node --test scripts/delivery/tests/*.test.mjs",
+    "delivery:check": "npm run delivery:test && node scripts/delivery/validate-work-packet.mjs scripts/delivery/fixtures/valid-work-packet.json && node scripts/delivery/validate-receipt.mjs --receipt scripts/delivery/fixtures/valid-receipt.json --packet scripts/delivery/fixtures/valid-work-packet.json",
     "test:watch": "vitest",
     "test:rls": "vitest run --config vitest.rls.config.ts"
   },

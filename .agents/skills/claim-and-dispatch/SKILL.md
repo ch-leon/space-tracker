@@ -107,8 +107,8 @@ specified. Do not skip ahead because a later check would be convenient.
 The winning adapter persists an append-only, crash-safe state machine:
 
 ```text
-claimed -> run-created -> dispatch-requested -> dispatch-confirmed
-         -> In progress -> Verifying -> Deploying -> terminal
+claimed -> run-created + In progress -> dispatch-requested -> dispatch-confirmed
+                                    -> Verifying -> Deploying -> terminal
 ```
 
 `claimed`, `run-created`, `dispatch-requested`, `dispatch-confirmed`, `In
@@ -121,6 +121,15 @@ Never delete or overwrite a transition, run, packet, or evidence. The outbox
 entry for Cursor contains the stable `(dispatchId, attempt)` idempotency key
 and packet hash. Advance to `dispatch-confirmed` only after a persisted Cursor
 dispatch receipt includes its run ID or URL.
+
+The queued Delivery Run and the Work Item's `In progress` transition must be
+durable before any external Cursor dispatch, ideally atomically with
+`run-created` and its immutable snapshot or as a fenced, idempotent,
+claim-owned completion. A crash before `run-created` may leave `Ready +
+claimed`; the current fenced owner recovers by completing exactly one run and
+CASing the Work Item to `In progress`. Once `run-created` exists, the Work Item
+is active `In progress` even if dispatch later blocks. A dispatch receipt does
+not perform or imply another `In progress` transition.
 
 The first transaction matching every expected value is the sole winner. It
 reserves the claim, then creates one unique run ID and immutable snapshot only
@@ -145,10 +154,28 @@ Recovery is fenced and idempotent:
   authorization for the attempt. Same-attempt duplicate reinvocation or race
   never creates a second run.
 
-Immediately before dispatch, atomically recheck project active state, kill
-switch `false`, current `Ready` authorizer/timestamp/version/source predicates,
-claim ownership, budget, and absence of a conflicting active run. If any
-predicate changed, append `Blocked` evidence and launch no agent.
+Immediately before external dispatch, atomically recheck and bind the Work Item
+to `In progress`, project active state, kill switch `false`, unchanged Leon
+authorizer/timestamp/version/source predicates, current claim ownership and
+budget, and absence of a conflicting active run. Route a failed recheck
+precisely:
+
+- A changed hash, base, source version, or scope conditionally clears the
+  authorization and returns `Draft`, but only when a repair CAS still matches
+  the observed revision/status/authorizer/time/hash. An actual disagreement
+  between authoritative sources returns `Needs input` or `Blocked`, never
+  `Draft`.
+- A kill switch, inactive project, budget, or adapter failure keeps the queued
+  run and its evidence and appends `Blocked`; it launches no agent.
+- A `Cancelled` or newer Work Item state is preserved with no stale repair.
+- A changed authorizer, authorization timestamp, claim owner, or other bound
+  predicate not covered above keeps the queued run and appends `Blocked`; it
+  launches no agent.
+- A lost repair or recheck CAS is followed by a reread and no mutation.
+
+All such outcomes launch no agent. Only after the pre-dispatch predicates pass
+may the adapter persist `dispatch-requested` and submit the idempotent Cursor
+outbox request.
 
 All stale/status/authorization repairs must themselves compare-and-set against
 the observed revision, status, authorizer, authorization time, and packet hash.
@@ -157,10 +184,10 @@ scope never updates an old claim: clear authorization only through that CAS and
 return `Draft`; source conflicts return `Needs input` or `Blocked`, never
 `Draft`.
 
-After confirmed dispatch, set the current Work Item to `In progress` and pass
-only the validated packet and approved repository/source references to one
-fresh Cursor implementer. Independent verification uses a separate fresh
-Cursor context. This skill never changes product intent, marks `Ready`,
+After the persisted dispatch receipt, pass only the validated packet and
+approved repository/source references to one fresh Cursor implementer;
+`In progress` is already durable. Independent verification uses a separate
+fresh Cursor context. This skill never changes product intent, marks `Ready`,
 implements, verifies its own work, approves evidence, merges, deploys, or
 writes a final receipt; use the dedicated skills and gates.
 

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
+import receiptFixture from "../fixtures/valid-receipt.json" with { type: "json" };
 import {
   canonicalJson,
   dispatchIdFor,
   ticketSnapshot,
   ticketVersion,
+  validateReceipt,
   validateWorkPacket,
 } from "../lib/contracts.mjs";
 
@@ -34,6 +36,20 @@ function assertRejected(packet, expectedPath, expectedCode) {
 function refreshIdentity(packet) {
   packet.ticket.version = ticketVersion(packet);
   packet.dispatchId = dispatchIdFor(packet);
+}
+
+function validReceipt() {
+  return clone(receiptFixture);
+}
+
+function assertReceiptRejected(receipt, expectedPath, expectedCode, packet = packetWithIdentity()) {
+  const errors = validateReceipt(receipt, packet);
+  assert.ok(Array.isArray(errors), "validation should return an error array");
+  assert.ok(
+    errors.some(({ path, code }) => path === expectedPath && code === expectedCode),
+    `expected ${expectedPath} to have code ${expectedCode}`
+  );
+  return errors;
 }
 
 test("canonical JSON sorts object keys recursively but preserves array order", () => {
@@ -528,4 +544,215 @@ test("mismatched dispatch ID is rejected", () => {
   const packet = packetWithIdentity();
   packet.dispatchId = "PP-1:wrong-ticket-version";
   assertRejected(packet, "dispatchId", "dispatch_id_mismatch");
+});
+
+test("a valid Local receipt returns no errors and does not mutate either input", () => {
+  const receipt = validReceipt();
+  const packet = packetWithIdentity();
+  const receiptBefore = clone(receipt);
+  const packetBefore = clone(packet);
+
+  assert.deepEqual(validateReceipt(receipt, packet), []);
+  assert.deepEqual(receipt, receiptBefore);
+  assert.deepEqual(packet, packetBefore);
+});
+
+test("receipt implementer and verifier must be independent fresh runs", () => {
+  const sameId = validReceipt();
+  sameId.verifier.id = sameId.implementer.id;
+  assertReceiptRejected(sameId, "verifier.id", "not_independent");
+
+  const sameUrl = validReceipt();
+  sameUrl.verifier.runUrl = sameUrl.implementer.runUrl;
+  assertReceiptRejected(sameUrl, "verifier.runUrl", "not_independent");
+});
+
+test("Passed receipt requires each required check exactly once and passing", () => {
+  const missing = validReceipt();
+  missing.checks.pop();
+  assertReceiptRejected(missing, "checks", "missing_required_check");
+
+  const duplicate = validReceipt();
+  duplicate.checks.push(clone(duplicate.checks[0]));
+  assertReceiptRejected(duplicate, "checks[4].name", "duplicate");
+
+  const failed = validReceipt();
+  failed.checks[0].status = "FAIL";
+  assertReceiptRejected(failed, "checks[0].status", "must_pass");
+});
+
+test("Passed receipt requires every packet acceptance criterion exactly once with evidence", () => {
+  const missing = validReceipt();
+  missing.acceptanceCriteria = [];
+  assertReceiptRejected(missing, "acceptanceCriteria", "missing_acceptance_criterion");
+
+  const extra = validReceipt();
+  extra.acceptanceCriteria.push({
+    id: "AC-extra",
+    status: "PASS",
+    evidenceUrl: "https://github.com/ch-leon/space-tracker/actions/runs/extra",
+    evidence: "Extra evidence",
+  });
+  assertReceiptRejected(extra, "acceptanceCriteria[1].id", "unexpected_acceptance_criterion");
+
+  const duplicate = validReceipt();
+  duplicate.acceptanceCriteria.push(clone(duplicate.acceptanceCriteria[0]));
+  assertReceiptRejected(duplicate, "acceptanceCriteria[1].id", "duplicate");
+
+  const failed = validReceipt();
+  failed.acceptanceCriteria[0].status = "FAIL";
+  assertReceiptRejected(failed, "acceptanceCriteria[0].status", "must_pass");
+});
+
+test("Preview Passed receipt requires a deployment URL and exact merge commit", () => {
+  const packet = packetWithIdentity();
+  packet.delivery.environment = "Preview";
+  refreshIdentity(packet);
+  const receipt = validReceipt();
+  receipt.deployment = {
+    environment: "Preview",
+    status: "PASS",
+    url: "ftp://preview.example.test",
+    commit: "4444444444444444444444444444444444444444",
+  };
+  receipt.smoke = {
+    environment: "Preview",
+    status: "not-required",
+    url: null,
+    evidence: null,
+  };
+  assertReceiptRejected(receipt, "deployment.url", "invalid_url", packet);
+  assertReceiptRejected(receipt, "deployment.commit", "merge_commit_mismatch", packet);
+});
+
+test("Production Passed receipt requires live smoke evidence for the deployed commit", () => {
+  const packet = packetWithIdentity();
+  packet.delivery.environment = "Production";
+  refreshIdentity(packet);
+  const receipt = validReceipt();
+  receipt.deployment = {
+    environment: "Production",
+    status: "PASS",
+    url: "https://production.example.test/deployments/333",
+    commit: receipt.git.mergeCommit,
+  };
+  receipt.smoke = {
+    environment: "Production",
+    status: "PASS",
+    url: "https://production.example.test",
+    evidence: " ",
+    commit: "4444444444444444444444444444444444444444",
+  };
+  assertReceiptRejected(receipt, "smoke.evidence", "blank", packet);
+  assertReceiptRejected(receipt, "smoke.commit", "deployment_commit_mismatch", packet);
+});
+
+test("Rolled back receipt requires distinct versions, evidence, and passing restoration smoke", () => {
+  const packet = packetWithIdentity();
+  packet.delivery.environment = "Production";
+  refreshIdentity(packet);
+  const receipt = validReceipt();
+  receipt.status = "Rolled back";
+  receipt.deployment = {
+    environment: "Production",
+    status: "PASS",
+    url: "https://production.example.test/deployments/333",
+    commit: receipt.git.mergeCommit,
+  };
+  receipt.rollback = {
+    status: "PASS",
+    failedVersion: receipt.git.mergeCommit,
+    restoredVersion: receipt.git.mergeCommit,
+    undoPath: "git revert 3333333",
+    evidence: "https://github.com/ch-leon/space-tracker/actions/runs/rollback",
+  };
+  receipt.smoke = {
+    environment: "Production",
+    status: "FAIL",
+    url: "https://production.example.test",
+    evidence: "Smoke failed",
+    commit: receipt.git.mergeCommit,
+  };
+  assertReceiptRejected(receipt, "rollback.restoredVersion", "must_differ");
+  assertReceiptRejected(receipt, "smoke.status", "must_pass");
+  receipt.rollback.failedVersion = " ";
+  assertReceiptRejected(receipt, "rollback.failedVersion", "blank", packet);
+});
+
+test("Failed and Blocked receipts require a classified actionable failure", () => {
+  for (const status of ["Failed", "Blocked"]) {
+    const receipt = validReceipt();
+    receipt.status = status;
+    receipt.failure = { class: "", summary: " " };
+    assertReceiptRejected(receipt, "failure.class", "blank");
+    assertReceiptRejected(receipt, "failure.summary", "blank");
+  }
+});
+
+test("receipt identity must match its approved work packet", () => {
+  const changes = [
+    ["ticket version", (receipt) => { receipt.ticket.version = "0".repeat(64); }, "ticket.version"],
+    ["dispatch ID", (receipt) => { receipt.dispatchId = "PP-1:other"; }, "dispatchId"],
+    ["attempt", (receipt) => { receipt.attempt = 2; }, "attempt"],
+    ["repository", (receipt) => { receipt.git.repository = "https://github.com/example/other"; }, "git.repository"],
+    ["base commit", (receipt) => { receipt.git.baseCommit = "0".repeat(40); }, "git.baseCommit"],
+    ["ticket identity", (receipt) => { receipt.ticket.title = "Other ticket"; }, "ticket.title"],
+  ];
+  for (const [name, change, path] of changes) {
+    const receipt = validReceipt();
+    change(receipt);
+    assertReceiptRejected(receipt, path, "packet_mismatch", undefined, name);
+  }
+});
+
+test("receipt rejects malformed statuses and unknown contract versions", () => {
+  const receipt = validReceipt();
+  receipt.status = "Complete";
+  receipt.contractVersion = 2;
+  assertReceiptRejected(receipt, "contractVersion", "unsupported_contract_version");
+  assertReceiptRejected(receipt, "status", "unsupported_status");
+});
+
+test("receipt timestamps must be strict ISO dates in chronological order", () => {
+  const malformed = validReceipt();
+  malformed.startedAt = "2026-09-05";
+  assertReceiptRejected(malformed, "startedAt", "invalid_timestamp");
+
+  const reversed = validReceipt();
+  reversed.finishedAt = "2026-09-05T00:30:00.000Z";
+  assertReceiptRejected(reversed, "finishedAt", "before_started_at");
+});
+
+test("malformed direct JavaScript receipt inputs fail closed without executing accessors", () => {
+  const receipt = validReceipt();
+  let getterExecutions = 0;
+  Object.defineProperty(receipt.implementer, "id", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      getterExecutions += 1;
+      throw new Error("receipt accessor must not run");
+    },
+  });
+  assert.doesNotThrow(() => validateReceipt(receipt, packetWithIdentity()));
+  assert.equal(getterExecutions, 0);
+  assertReceiptRejected(receipt, "implementer.id", "accessor_property");
+});
+
+test("receipt multi-error diagnostics are exact stable records ordered by path then code", () => {
+  const receipt = validReceipt();
+  receipt.contractVersion = 2;
+  receipt.status = "Complete";
+  assert.deepEqual(validateReceipt(receipt, packetWithIdentity()), [
+    {
+      path: "contractVersion",
+      code: "unsupported_contract_version",
+      message: "Only contract version 1 is supported.",
+    },
+    {
+      path: "status",
+      code: "unsupported_status",
+      message: "Status must be Passed, Rolled back, Failed, or Blocked.",
+    },
+  ]);
 });

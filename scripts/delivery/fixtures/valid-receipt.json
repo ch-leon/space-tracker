@@ -1,13 +1,13 @@
 {
   "contractVersion": 1,
   "runId": "PP-1-run-1",
-  "dispatchId": "",
+  "dispatchId": "PP-1:2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4",
   "attempt": 1,
   "ticket": {
     "id": "PP-1",
     "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
     "title": "Observable outcome",
-    "version": ""
+    "version": "2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4"
   },
   "implementer": {
     "id": "cursor-implementer-fixture",
@@ -74,6 +74,7 @@
     "undoPath": "Revert the documentation commit",
     "evidence": null
   },
+  "failure": null,
   "status": "Passed",
   "startedAt": "2026-09-05T01:00:00.000Z",
   "finishedAt": "2026-09-05T01:30:00.000Z"

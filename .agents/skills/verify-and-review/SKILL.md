@@ -206,13 +206,14 @@ JSON and contain exactly the contract needed by the Task 8 validator:
   "riskReview": {"risk": "Low", "deepReview": "not-required", "evidenceUrl": null},
   "environmentEvidence": {"environment": "Local", "deployment": "not-required", "smoke": "not-required"},
   "findings": [],
+  "failureFingerprint": null,
   "nextAction": null,
   "createdAt": "2026-01-01T00:00:00.000Z"
 }
 ```
 
 The top-level v1 field list is exactly
-`{contractVersion,dispatchId,ticket,packetPath,prUrl,repository,baseCommit,implementationCommit,implementer,verifier,verdict,acceptanceCriteria,requiredChecks,riskReview,environmentEvidence,findings,nextAction,createdAt}`.
+`{contractVersion,dispatchId,ticket,packetPath,prUrl,repository,baseCommit,implementationCommit,implementer,verifier,verdict,acceptanceCriteria,requiredChecks,riskReview,environmentEvidence,findings,failureFingerprint,nextAction,createdAt}`.
 The JSON above is the declared v1 Task 8 schema: use these exact field names,
 including the two exact result-array shapes and method-discriminated evidence;
 do not add nested `pr`, head, base-branch, or evidence-commit fields. The
@@ -237,8 +238,23 @@ Overall pre-merge `PASS` requires every Automated and Visual AC to be `PASS`
 and every Live AC to be either executed `PASS` with evidence or a valid
 post-merge `DEFERRED`; all required checks must pass, identity and ancestry
 must be proven, risk/deep-review requirements satisfied, and required
-environment evidence present. `FAIL` requires non-empty findings and a
-concrete `nextAction`. All run, PR, and non-deferred required AC/check
+environment evidence present. `findings` is an exact array of objects
+`{code,category,acId,summary,evidenceUrl}`. `code` is a stable machine slug
+matching `^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$`; `category` is exactly one of
+`acceptance`, `check`, `risk`, `ancestry`, `scope`, `environment`, or
+`provenance`; `acId` is the matching packet AC ID or `null`; `summary` is a
+nonblank redacted summary; and `evidenceUrl` is a nonblank stable safe HTTPS
+URL. The finding object has no other fields. `failureFingerprint` is a
+top-level 64-character lowercase SHA-256 string on `FAIL` and `null` on
+`PASS`. `PASS` requires `findings: []` and `failureFingerprint: null`.
+`FAIL` requires non-empty findings, a nonblank concrete `nextAction`, and a
+`failureFingerprint` equal to the SHA-256 of canonical JSON for the lexically
+sorted redacted identity tuples `{code,category,acId}` only; exclude finding
+summaries, URLs, and original finding order. Sort tuples lexically by `code`,
+then `category`, then `acId` with `null` before strings. The verifier and Task 8 validator
+compute this fingerprint; the Delivery Manager later anchors the exact
+verifier commit, verification-blob SHA, and fingerprint in the terminal ledger.
+All run, PR, and non-deferred required AC/check
 evidence URLs must be stable HTTPS links; never use expiring signed URLs,
 credentials, tokens, sensitive query strings, raw logs, or private data. An
 access-controlled URL is acceptable only when approved, stable, and

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { types } from "node:util";
 
 const CONTRACT_VERSION = 1;
 const PILOT_REPOSITORY = "https://github.com/ch-leon/space-tracker";
@@ -41,11 +42,12 @@ const REQUIRED_CHECKS = new Set(["typecheck", "lint", "test", "build"]);
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 const isPlainDataObject = (value) => {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  if (types.isProxy(value)) return false;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 };
 const isOrdinaryArray = (value) =>
-  Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype;
+  Array.isArray(value) && !types.isProxy(value) && Object.getPrototypeOf(value) === Array.prototype;
 const isNonBlankString = (value) => typeof value === "string" && value.trim().length > 0;
 
 function arrayIndexFromKey(key) {
@@ -244,6 +246,10 @@ function inspectJsonValue(errors, value, path, ancestors = new Set()) {
   }
   if (typeof value !== "object") {
     error(errors, path, "unsupported_value", `Unsupported JSON value type: ${typeof value}.`);
+    return;
+  }
+  if (types.isProxy(value)) {
+    error(errors, path, "proxy_value", "Proxy values are not supported.");
     return;
   }
   if (ancestors.has(value)) {
@@ -776,31 +782,59 @@ function validateReceiptTicket(errors, ticket, packet) {
   }
 }
 
-function validateActor(errors, actor, path) {
+function normalizeRunUrl(value) {
+  const url = new URL(value);
+  url.hash = "";
+  return url.href;
+}
+
+function validateActor(errors, actor, path, expectedProvider, allowNull) {
+  if (allowNull && actor === null) return false;
   if (!objectAt(errors, actor, path, SHAPES.actor)) return false;
   const idValid = requiredString(errors, actor, "id", `${path}.id`);
   const providerValid = requiredString(errors, actor, "provider", `${path}.provider`);
   const urlValid = requireHttpUrl(errors, actor, "runUrl", `${path}.runUrl`);
+  if (idValid && actor.id !== actor.id.trim()) {
+    error(errors, `${path}.id`, "not_trimmed", "Actor ID must not include leading or trailing whitespace.");
+  }
+  if (providerValid && actor.provider !== expectedProvider) {
+    error(errors, `${path}.provider`, "provider_mismatch", `Provider must be ${expectedProvider}.`);
+  }
   return idValid && providerValid && urlValid;
 }
 
-function validateReceiptGit(errors, git, packet) {
+function nullableArtifactString(errors, object, key, path, allowNull) {
+  if (allowNull && hasOwn(object, key) && object[key] === null) return false;
+  return requiredString(errors, object, key, path);
+}
+
+function nullableArtifactPattern(errors, object, key, path, allowNull) {
+  if (allowNull && hasOwn(object, key) && object[key] === null) return false;
+  return requirePattern(errors, object, key, path, COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
+}
+
+function nullableArtifactUrl(errors, object, key, path, allowNull) {
+  if (allowNull && hasOwn(object, key) && object[key] === null) return false;
+  return requireHttpUrl(errors, object, key, path);
+}
+
+function validateReceiptGit(errors, git, packet, allowNullArtifacts) {
   if (!objectAt(errors, git, "git", SHAPES.receiptGit)) return;
   if (requiredString(errors, git, "repository", "git.repository")
       && git.repository !== packet.project.repository) {
     error(errors, "git.repository", "packet_mismatch", "Repository must match the approved work packet.");
   }
-  requiredString(errors, git, "branch", "git.branch");
+  nullableArtifactString(errors, git, "branch", "git.branch", allowNullArtifacts);
   if (requirePattern(errors, git, "baseCommit", "git.baseCommit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.")
       && git.baseCommit !== packet.project.baseCommit) {
     error(errors, "git.baseCommit", "packet_mismatch", "Base commit must match the approved work packet.");
   }
-  requirePattern(errors, git, "headCommit", "git.headCommit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
-  requirePattern(errors, git, "mergeCommit", "git.mergeCommit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.");
-  requireHttpUrl(errors, git, "prUrl", "git.prUrl");
+  nullableArtifactPattern(errors, git, "headCommit", "git.headCommit", allowNullArtifacts);
+  nullableArtifactPattern(errors, git, "mergeCommit", "git.mergeCommit", allowNullArtifacts);
+  nullableArtifactUrl(errors, git, "prUrl", "git.prUrl", allowNullArtifacts);
 }
 
-function validateChecks(errors, checks, requirePassing) {
+function validateChecks(errors, checks, requirePassing, requireComplete) {
   if (!Array.isArray(checks)) {
     error(errors, "checks", "invalid_type", "Expected an array.");
     return;
@@ -832,7 +866,7 @@ function validateChecks(errors, checks, requirePassing) {
     }
     requireHttpUrl(errors, check, "url", `${path}.url`);
   }
-  if (requirePassing) {
+  if (requireComplete) {
     for (const name of REQUIRED_CHECKS) {
       if (!names.has(name)) {
         error(errors, "checks", "missing_required_check", `Passed receipts require the ${name} check.`);
@@ -841,7 +875,7 @@ function validateChecks(errors, checks, requirePassing) {
   }
 }
 
-function validateReceiptAcceptanceCriteria(errors, acceptanceCriteria, packet, requirePassing) {
+function validateReceiptAcceptanceCriteria(errors, acceptanceCriteria, packet, requirePassing, requireComplete) {
   if (!Array.isArray(acceptanceCriteria)) {
     error(errors, "acceptanceCriteria", "invalid_type", "Expected an array.");
     return;
@@ -875,7 +909,7 @@ function validateReceiptAcceptanceCriteria(errors, acceptanceCriteria, packet, r
     requireHttpUrl(errors, criterion, "evidenceUrl", `${path}.evidenceUrl`);
     requiredString(errors, criterion, "evidence", `${path}.evidence`);
   }
-  if (requirePassing) {
+  if (requireComplete) {
     for (const id of approvedIds) {
       if (!seenIds.has(id)) {
         error(errors, "acceptanceCriteria", "missing_acceptance_criterion", `Passed receipts require acceptance criterion ${id}.`);
@@ -959,6 +993,9 @@ function validateLocalPassed(errors, receipt) {
 
 function validatePassedEnvironment(errors, receipt, packet) {
   const environment = packet.delivery.environment;
+  if (isPlainDataObject(receipt.rollback) && receipt.rollback.status !== "not-required") {
+    error(errors, "rollback.status", "must_be_not_required", "Passed receipts must not claim a rollback.");
+  }
   if (environment === "Local") {
     validateLocalPassed(errors, receipt);
     return;
@@ -970,6 +1007,19 @@ function validatePassedEnvironment(errors, receipt, packet) {
   if (typeof receipt.deployment.commit === "string" && COMMIT_PATTERN.test(receipt.deployment.commit)
       && receipt.deployment.commit !== receipt.git.mergeCommit) {
     error(errors, "deployment.commit", "merge_commit_mismatch", "Deployment commit must equal the receipt merge commit.");
+  }
+  if (environment === "Preview") {
+    if (!isPlainDataObject(receipt.smoke)) return;
+    if (receipt.smoke.status === "FAIL") {
+      error(errors, "smoke.status", "must_pass", "Preview Passed receipts cannot claim a failed smoke check.");
+    }
+    if (receipt.smoke.status === "PASS"
+        && typeof receipt.smoke.commit === "string"
+        && COMMIT_PATTERN.test(receipt.smoke.commit)
+        && receipt.smoke.commit !== receipt.deployment.commit) {
+      error(errors, "smoke.commit", "deployment_commit_mismatch", "Smoke commit must equal the deployed commit.");
+    }
+    return;
   }
   if (environment !== "Production") return;
   if (!isPlainDataObject(receipt.smoke)) return;
@@ -985,7 +1035,8 @@ function validatePassedEnvironment(errors, receipt, packet) {
 function validateRolledBackOutcome(errors, receipt) {
   if (!isPlainDataObject(receipt.rollback)
       || !isPlainDataObject(receipt.deployment)
-      || !isPlainDataObject(receipt.smoke)) return;
+      || !isPlainDataObject(receipt.smoke)
+      || !isPlainDataObject(receipt.git)) return;
   if (receipt.rollback.status !== "PASS") {
     error(errors, "rollback.status", "must_pass", "Rolled back receipts require rollback PASS.");
   }
@@ -996,8 +1047,14 @@ function validateRolledBackOutcome(errors, receipt) {
   if (failedValid && restoredValid && receipt.rollback.failedVersion === receipt.rollback.restoredVersion) {
     error(errors, "rollback.restoredVersion", "must_differ", "Restored version must differ from failed version.");
   }
-  if (typeof receipt.deployment.commit === "string" && COMMIT_PATTERN.test(receipt.deployment.commit)
-      && failedValid && receipt.deployment.commit !== receipt.rollback.failedVersion) {
+  const deploymentValid = typeof receipt.deployment.commit === "string"
+    && COMMIT_PATTERN.test(receipt.deployment.commit);
+  const mergeValid = typeof receipt.git.mergeCommit === "string"
+    && COMMIT_PATTERN.test(receipt.git.mergeCommit);
+  if (deploymentValid && mergeValid && receipt.deployment.commit !== receipt.git.mergeCommit) {
+    error(errors, "deployment.commit", "merge_commit_mismatch", "Deployment commit must equal the receipt merge commit.");
+  }
+  if (deploymentValid && failedValid && receipt.deployment.commit !== receipt.rollback.failedVersion) {
     error(errors, "deployment.commit", "failed_version_mismatch", "Deployment commit must identify the failed version.");
   }
   if (receipt.deployment.status !== "PASS") {
@@ -1041,6 +1098,12 @@ function validateReceiptValue(receipt, packet) {
   } else if (receipt.contractVersion !== CONTRACT_VERSION) {
     error(errors, "contractVersion", "unsupported_contract_version", `Only contract version ${CONTRACT_VERSION} is supported.`);
   }
+  const statusValid = requiredString(errors, receipt, "status", "status") && RECEIPT_STATUSES.has(receipt.status);
+  if (hasOwn(receipt, "status") && typeof receipt.status === "string" && !RECEIPT_STATUSES.has(receipt.status)) {
+    error(errors, "status", "unsupported_status", "Status must be Passed, Rolled back, Failed, or Blocked.");
+  }
+  const allowNullArtifacts = statusValid
+    && (receipt.status === "Failed" || receipt.status === "Blocked");
   requiredString(errors, receipt, "runId", "runId");
   if (requiredString(errors, receipt, "dispatchId", "dispatchId") && receipt.dispatchId !== packet.dispatchId) {
     error(errors, "dispatchId", "packet_mismatch", "Dispatch ID must match the approved work packet.");
@@ -1049,21 +1112,23 @@ function validateReceiptValue(receipt, packet) {
     error(errors, "attempt", "packet_mismatch", "Attempt must match the approved work packet.");
   }
   validateReceiptTicket(errors, receipt.ticket, packet);
-  const implementerValid = validateActor(errors, receipt.implementer, "implementer");
-  const verifierValid = validateActor(errors, receipt.verifier, "verifier");
+  const implementerValid = validateActor(
+    errors,
+    receipt.implementer,
+    "implementer",
+    packet.delivery.executor,
+    allowNullArtifacts
+  );
+  const verifierValid = validateActor(errors, receipt.verifier, "verifier", PILOT_EXECUTOR, allowNullArtifacts);
   if (implementerValid && verifierValid) {
     if (receipt.implementer.id === receipt.verifier.id) {
       error(errors, "verifier.id", "not_independent", "Verifier ID must differ from implementer ID.");
     }
-    if (receipt.implementer.runUrl === receipt.verifier.runUrl) {
+    if (normalizeRunUrl(receipt.implementer.runUrl) === normalizeRunUrl(receipt.verifier.runUrl)) {
       error(errors, "verifier.runUrl", "not_independent", "Verifier run URL must differ from implementer run URL.");
     }
   }
-  validateReceiptGit(errors, receipt.git, packet);
-  const statusValid = requiredString(errors, receipt, "status", "status") && RECEIPT_STATUSES.has(receipt.status);
-  if (hasOwn(receipt, "status") && typeof receipt.status === "string" && !RECEIPT_STATUSES.has(receipt.status)) {
-    error(errors, "status", "unsupported_status", "Status must be Passed, Rolled back, Failed, or Blocked.");
-  }
+  validateReceiptGit(errors, receipt.git, packet, allowNullArtifacts);
   const startedAt = validateReceiptTimestamp(errors, receipt, "startedAt");
   const finishedAt = validateReceiptTimestamp(errors, receipt, "finishedAt");
   if (startedAt !== null && finishedAt !== null && finishedAt < startedAt) {
@@ -1071,8 +1136,10 @@ function validateReceiptValue(receipt, packet) {
   }
 
   const isPassed = statusValid && receipt.status === "Passed";
-  validateChecks(errors, receipt.checks, isPassed);
-  validateReceiptAcceptanceCriteria(errors, receipt.acceptanceCriteria, packet, isPassed);
+  const requiresCompleteResults = statusValid
+    && (receipt.status === "Passed" || receipt.status === "Rolled back");
+  validateChecks(errors, receipt.checks, isPassed, requiresCompleteResults);
+  validateReceiptAcceptanceCriteria(errors, receipt.acceptanceCriteria, packet, isPassed, requiresCompleteResults);
   validateDeployment(errors, receipt.deployment, packet);
   validateSmoke(errors, receipt.smoke, packet);
   validateRollbackEntry(errors, receipt.rollback);

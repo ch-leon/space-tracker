@@ -42,6 +42,95 @@ function validReceipt() {
   return clone(receiptFixture);
 }
 
+function packetForEnvironment(environment) {
+  const packet = packetWithIdentity();
+  packet.delivery.environment = environment;
+  refreshIdentity(packet);
+  return packet;
+}
+
+function receiptForPacket(packet) {
+  const receipt = validReceipt();
+  receipt.dispatchId = packet.dispatchId;
+  receipt.attempt = packet.delivery.attempt;
+  receipt.ticket.id = packet.ticket.id;
+  receipt.ticket.notionUrl = packet.ticket.notionUrl;
+  receipt.ticket.title = packet.ticket.title;
+  receipt.ticket.version = packet.ticket.version;
+  receipt.git.repository = packet.project.repository;
+  receipt.git.baseCommit = packet.project.baseCommit;
+  receipt.deployment.environment = packet.delivery.environment;
+  receipt.smoke.environment = packet.delivery.environment;
+  return receipt;
+}
+
+function previewPassedReceipt() {
+  const packet = packetForEnvironment("Preview");
+  const receipt = receiptForPacket(packet);
+  receipt.deployment = {
+    environment: "Preview",
+    status: "PASS",
+    url: "https://preview.example.test/deployments/333",
+    commit: receipt.git.mergeCommit,
+  };
+  receipt.smoke = {
+    environment: "Preview",
+    status: "not-required",
+    url: null,
+    evidence: null,
+  };
+  return { packet, receipt };
+}
+
+function productionPassedReceipt() {
+  const packet = packetForEnvironment("Production");
+  const receipt = receiptForPacket(packet);
+  receipt.deployment = {
+    environment: "Production",
+    status: "PASS",
+    url: "https://production.example.test/deployments/333",
+    commit: receipt.git.mergeCommit,
+  };
+  receipt.smoke = {
+    environment: "Production",
+    status: "PASS",
+    url: "https://production.example.test",
+    evidence: "HTTP 200 from the live service",
+    commit: receipt.git.mergeCommit,
+  };
+  return { packet, receipt };
+}
+
+function rolledBackReceipt() {
+  const { packet, receipt } = productionPassedReceipt();
+  receipt.status = "Rolled back";
+  receipt.rollback = {
+    status: "PASS",
+    failedVersion: receipt.git.mergeCommit,
+    restoredVersion: "4444444444444444444444444444444444444444",
+    undoPath: "git revert 3333333",
+    evidence: "https://github.com/ch-leon/space-tracker/actions/runs/rollback",
+  };
+  receipt.smoke.commit = receipt.rollback.restoredVersion;
+  return { packet, receipt };
+}
+
+function earlyTerminalReceipt(status) {
+  const packet = packetWithIdentity();
+  const receipt = receiptForPacket(packet);
+  receipt.status = status;
+  receipt.failure = { class: "delivery", summary: "Inspect the delivery evidence before retrying." };
+  receipt.implementer = null;
+  receipt.verifier = null;
+  receipt.git.branch = null;
+  receipt.git.headCommit = null;
+  receipt.git.mergeCommit = null;
+  receipt.git.prUrl = null;
+  receipt.checks = [];
+  receipt.acceptanceCriteria = [];
+  return { packet, receipt };
+}
+
 function assertReceiptRejected(receipt, expectedPath, expectedCode, packet = packetWithIdentity()) {
   const errors = validateReceipt(receipt, packet);
   assert.ok(Array.isArray(errors), "validation should return an error array");
@@ -412,8 +501,8 @@ test("uninspectable packet objects fail closed without throwing", () => {
   assert.doesNotThrow(() => validateWorkPacket(proxy));
   assert.deepEqual(validateWorkPacket(proxy), [{
     path: "",
-    code: "invalid_structure",
-    message: "Packet could not be safely inspected.",
+    code: "proxy_value",
+    message: "Proxy values are not supported.",
   }]);
 });
 
@@ -798,4 +887,118 @@ test("receipt multi-error diagnostics are exact stable records ordered by path t
       message: "Status must be Passed, Rolled back, Failed, or Blocked.",
     },
   ]);
+});
+
+test("Passed receipts cannot claim a rollback and Preview smoke claims must be verified", () => {
+  const localPacket = packetWithIdentity();
+  const local = receiptForPacket(localPacket);
+  assert.deepEqual(validateReceipt(local, localPacket), []);
+  local.rollback.status = "FAIL";
+  assertReceiptRejected(local, "rollback.status", "must_be_not_required", localPacket);
+
+  const completedRollback = receiptForPacket(localPacket);
+  completedRollback.rollback.status = "PASS";
+  completedRollback.rollback.failedVersion = completedRollback.git.mergeCommit;
+  completedRollback.rollback.restoredVersion = "4444444444444444444444444444444444444444";
+  completedRollback.rollback.evidence = "rollback evidence";
+  assertReceiptRejected(completedRollback, "rollback.status", "must_be_not_required", localPacket);
+
+  const failedPreview = previewPassedReceipt();
+  assert.deepEqual(validateReceipt(failedPreview.receipt, failedPreview.packet), []);
+  failedPreview.receipt.smoke = {
+    environment: "Preview",
+    status: "FAIL",
+    url: "https://preview.example.test",
+    evidence: "Smoke failed",
+    commit: failedPreview.receipt.deployment.commit,
+  };
+  assertReceiptRejected(failedPreview.receipt, "smoke.status", "must_pass", failedPreview.packet);
+
+  const mismatchedPreview = previewPassedReceipt();
+  mismatchedPreview.receipt.smoke = {
+    environment: "Preview",
+    status: "PASS",
+    url: "https://preview.example.test",
+    evidence: "HTTP 200 from preview",
+    commit: "4444444444444444444444444444444444444444",
+  };
+  assertReceiptRejected(mismatchedPreview.receipt, "smoke.commit", "deployment_commit_mismatch", mismatchedPreview.packet);
+});
+
+test("Rolled back receipts correlate deployment and failed versions to the merged commit", () => {
+  const baseline = rolledBackReceipt();
+  assert.deepEqual(validateReceipt(baseline.receipt, baseline.packet), []);
+  baseline.receipt.git.mergeCommit = "5555555555555555555555555555555555555555";
+  assertReceiptRejected(baseline.receipt, "deployment.commit", "merge_commit_mismatch", baseline.packet);
+
+  const missingChecks = rolledBackReceipt();
+  missingChecks.receipt.checks = [];
+  assertReceiptRejected(missingChecks.receipt, "checks", "missing_required_check", missingChecks.packet);
+});
+
+test("actor IDs and normalized run URLs preserve independent verification", () => {
+  const padded = receiptForPacket(packetWithIdentity());
+  padded.implementer.id = " cursor-implementer-fixture ";
+  assertReceiptRejected(padded, "implementer.id", "not_trimmed");
+
+  const equivalentUrl = receiptForPacket(packetWithIdentity());
+  equivalentUrl.verifier.runUrl = "HTTPS://CURSOR.COM:443/runs/fixture-implementer#ignored";
+  assertReceiptRejected(equivalentUrl, "verifier.runUrl", "not_independent");
+});
+
+test("receipt actors use the packet executor and v1 verifier provider", () => {
+  const implementerMismatch = receiptForPacket(packetWithIdentity());
+  implementerMismatch.implementer.provider = "Claude";
+  assertReceiptRejected(implementerMismatch, "implementer.provider", "provider_mismatch");
+
+  const verifierMismatch = receiptForPacket(packetWithIdentity());
+  verifierMismatch.verifier.provider = "Claude";
+  assertReceiptRejected(verifierMismatch, "verifier.provider", "provider_mismatch");
+});
+
+test("receipt validation rejects proxies without invoking proxy traps", () => {
+  const receipt = receiptForPacket(packetWithIdentity());
+  let traps = 0;
+  receipt.deployment = new Proxy(receipt.deployment, {
+    get() { traps += 1; throw new Error("get trap must not run"); },
+    getOwnPropertyDescriptor() { traps += 1; throw new Error("descriptor trap must not run"); },
+    ownKeys() { traps += 1; throw new Error("ownKeys trap must not run"); },
+  });
+  const errors = validateReceipt(receipt, packetWithIdentity());
+  assert.equal(traps, 0);
+  assert.ok(errors.some(({ path, code }) => path === "deployment" && code === "proxy_value"));
+});
+
+test("early Failed and Blocked receipts retain packet identity but allow absent artifacts", () => {
+  for (const status of ["Failed", "Blocked"]) {
+    const baseline = earlyTerminalReceipt(status);
+    assert.deepEqual(validateReceipt(baseline.receipt, baseline.packet), [], status);
+    baseline.receipt.dispatchId = "PP-1:unapproved";
+    assertReceiptRejected(baseline.receipt, "dispatchId", "packet_mismatch", baseline.packet);
+  }
+});
+
+test("date-normalized but impossible timestamps are rejected", () => {
+  const receipt = receiptForPacket(packetWithIdentity());
+  receipt.startedAt = "2026-02-30T01:00:00.000Z";
+  assertReceiptRejected(receipt, "startedAt", "invalid_timestamp");
+});
+
+test("Local, Preview, Production, Rolled back, Failed, and Blocked receipt baselines validate", () => {
+  const localPacket = packetWithIdentity();
+  assert.deepEqual(validateReceipt(receiptForPacket(localPacket), localPacket), []);
+
+  const preview = previewPassedReceipt();
+  assert.deepEqual(validateReceipt(preview.receipt, preview.packet), []);
+
+  const production = productionPassedReceipt();
+  assert.deepEqual(validateReceipt(production.receipt, production.packet), []);
+
+  const rolledBack = rolledBackReceipt();
+  assert.deepEqual(validateReceipt(rolledBack.receipt, rolledBack.packet), []);
+
+  for (const status of ["Failed", "Blocked"]) {
+    const terminal = earlyTerminalReceipt(status);
+    assert.deepEqual(validateReceipt(terminal.receipt, terminal.packet), [], status);
+  }
 });

@@ -1,0 +1,35 @@
+{
+  "contractVersion": 1,
+  "dispatchId": "PP-1:2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4",
+  "ticket": {"id": "PP-1", "version": "2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4"},
+  "packetPath": "delivery/runs/2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4-attempt-1/work-packet.json",
+  "prUrl": "https://github.com/ch-leon/space-tracker/pull/1",
+  "repository": "https://github.com/ch-leon/space-tracker",
+  "baseCommit": "1111111111111111111111111111111111111111",
+  "implementationCommit": "2222222222222222222222222222222222222222",
+  "implementer": {"provider": "Cursor", "runId": "cursor-implementer-fixture", "runUrl": "https://cursor.com/runs/fixture-implementer"},
+  "verifier": {"provider": "Cursor", "runId": "cursor-verifier-fixture", "runUrl": "https://cursor.com/runs/fixture-verifier"},
+  "verdict": "FAIL",
+  "acceptanceCriteria": [{
+    "id": "AC-1", "verdict": "FAIL", "method": "Automated", "expectedEvidence": "Exit 0 and changed-file list",
+    "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-ac-1",
+    "evidence": {"Automated": {"command": "git diff --check", "exit": 1, "outputSummary": "Whitespace errors found in the changed-file list.", "artifactSha256": null}}
+  }],
+  "requiredChecks": [
+    {"name": "delivery:check", "status": "PASS", "command": "npm run delivery:check", "exit": 0, "outputSummary": "Delivery contract checks passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-delivery-check", "artifactSha256": null},
+    {"name": "typecheck", "status": "PASS", "command": "npm run typecheck", "exit": 0, "outputSummary": "TypeScript check passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-typecheck", "artifactSha256": null},
+    {"name": "lint", "status": "PASS", "command": "npm run lint", "exit": 0, "outputSummary": "Lint passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-lint", "artifactSha256": null},
+    {"name": "test", "status": "PASS", "command": "npm test", "exit": 0, "outputSummary": "Application tests passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-test", "artifactSha256": null},
+    {"name": "build", "status": "PASS", "command": "npm run build", "exit": 0, "outputSummary": "Production build passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-build", "artifactSha256": null}
+  ],
+  "riskReview": {"risk": "Low", "deepReview": "not-required", "evidenceUrl": null},
+  "environmentEvidence": {"environment": "Local", "deployment": "not-required", "smoke": "not-required"},
+  "findings": [{
+    "code": "acceptance-failed", "category": "acceptance", "subject": {"type": "acceptanceCriterion", "id": "AC-1"},
+    "summary": "Automated acceptance criterion did not pass.",
+    "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-ac-1"
+  }],
+  "failureFingerprint": "25f0221712e3d90102626e656f110635868a8189f70c68abe0014e3f86b9d804",
+  "nextAction": "Fix the whitespace failure and run independent verification again.",
+  "createdAt": "2026-09-05T02:00:00.000Z"
+}

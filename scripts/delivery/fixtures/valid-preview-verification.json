@@ -1,0 +1,27 @@
+{
+  "contractVersion": 1,
+  "dispatchId": "PP-1:19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e",
+  "ticket": {"id": "PP-1", "version": "19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e"},
+  "packetPath": "delivery/runs/19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e-attempt-1/work-packet.json",
+  "prUrl": "https://github.com/ch-leon/space-tracker/pull/2",
+  "repository": "https://github.com/ch-leon/space-tracker",
+  "baseCommit": "1111111111111111111111111111111111111111",
+  "implementationCommit": "2222222222222222222222222222222222222222",
+  "implementer": {"provider": "Cursor", "runId": "cursor-implementer-preview-fixture", "runUrl": "https://cursor.com/runs/fixture-preview-implementer"},
+  "verifier": {"provider": "Cursor", "runId": "cursor-verifier-preview-fixture", "runUrl": "https://cursor.com/runs/fixture-preview-verifier"},
+  "verdict": "PASS",
+  "acceptanceCriteria": [{"id": "AC-1", "verdict": "DEFERRED", "method": "Live", "expectedEvidence": "The deployed preview serves the approved routine journey.", "evidenceUrl": null, "evidence": {"Live": {"phase": "post-merge", "result": "DEFERRED", "journey": "Open the deployed preview and complete the approved routine journey.", "expected": "The routine journey renders and saves successfully.", "requiredEvidence": "Deployed commit and smoke evidence.", "receiptGate": "scripts/delivery/validate-receipt.mjs"}}}],
+  "requiredChecks": [
+    {"name": "delivery:check", "status": "PASS", "command": "npm run delivery:check", "exit": 0, "outputSummary": "Delivery contract checks passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-delivery-check", "artifactSha256": null},
+    {"name": "typecheck", "status": "PASS", "command": "npm run typecheck", "exit": 0, "outputSummary": "TypeScript check passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-typecheck", "artifactSha256": null},
+    {"name": "lint", "status": "PASS", "command": "npm run lint", "exit": 0, "outputSummary": "Lint passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-lint", "artifactSha256": null},
+    {"name": "test", "status": "PASS", "command": "npm test", "exit": 0, "outputSummary": "Application tests passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-test", "artifactSha256": null},
+    {"name": "build", "status": "PASS", "command": "npm run build", "exit": 0, "outputSummary": "Production build passed.", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-build", "artifactSha256": null}
+  ],
+  "riskReview": {"risk": "Low", "deepReview": "not-required", "evidenceUrl": null},
+  "environmentEvidence": {"environment": "Preview", "deployment": "post-merge-required", "smoke": "post-merge-required", "receiptGate": "scripts/delivery/validate-receipt.mjs"},
+  "findings": [],
+  "failureFingerprint": null,
+  "nextAction": null,
+  "createdAt": "2026-09-05T02:00:00.000Z"
+}

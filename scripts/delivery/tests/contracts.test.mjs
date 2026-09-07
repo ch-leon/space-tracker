@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -37,8 +37,8 @@ function temporaryJsonFiles(files) {
   };
 }
 
-function runNode(script, args) {
-  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+function runNode(script, args, options = {}) {
+  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8", ...options });
 }
 
 function parseSingleJsonLine(stdout) {
@@ -59,6 +59,34 @@ function assertNoLeakage(result, rawInput, sentinels) {
   assert.doesNotMatch(combinedOutput, new RegExp(escapeRegex(rawInput)));
   assert.doesNotMatch(combinedOutput, /(?:SyntaxError|TypeError|Error:|^\s*at\s)/m);
 }
+
+function assertFixedInputError(result, code) {
+  assert.equal(result.status, 2);
+  assert.equal(result.stderr, "");
+  const output = parseSingleJsonLine(result.stdout);
+  assert.deepEqual(output, {
+    valid: false,
+    errors: [{
+      path: "$",
+      code,
+      message: code === "input_too_large"
+        ? "Input file exceeds the 1 MiB limit."
+        : "Input path must name a regular file.",
+    }],
+  });
+  return output;
+}
+
+const fifoSupported = ["linux", "darwin"].includes(process.platform) && (() => {
+  try {
+    execFileSync("which", ["mkfifo"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+const MAX_INPUT_SIZE = 1_048_576;
 
 function packetWithIdentity() {
   const packet = clone(packetFixture);
@@ -537,7 +565,7 @@ test("malformed packets return diagnostics instead of throwing during identity c
   cyclicContext.self = cyclicContext;
   cyclic.intent.context = cyclicContext;
   assert.doesNotThrow(() => validateWorkPacket(cyclic));
-  assertRejected(cyclic, "intent.context.self", "cyclic_value");
+  assertRejected(cyclic, "intent.context", "cyclic_value");
 });
 
 test("uninspectable packet objects fail closed without throwing", () => {
@@ -572,8 +600,30 @@ test("extra array methods are rejected without executing input-owned callbacks",
   assert.equal(packet.delivery.executor, "Cursor");
   assert.equal(JSON.stringify(packet), before);
   assert.ok(errors.some(({ path, code }) =>
-    path === "intent.inScope.map" && code === "unexpected_property"
+    path === "intent.inScope" && code === "unexpected_property"
   ));
+});
+
+test("packet diagnostics do not reflect unknown key names, symbols, or control characters", () => {
+  const secret = "PACKET_DIAGNOSTIC_SECRET_5d90c1";
+  const body = "PACKET_DIAGNOSTIC_NOTION_BODY_4f8ab2";
+  const control = "\u0003";
+  const packet = packetWithIdentity();
+  packet[`unknown-${secret}-${control}`] = body;
+  packet.ticket[`nested-${secret}`] = { body };
+  const symbol = Symbol(`symbol-${secret}`);
+  packet[symbol] = body;
+
+  const symbolErrors = validateWorkPacket(packet);
+  assert.ok(symbolErrors.some(({ path, code }) => path === "" && code === "symbol_property"));
+  delete packet[symbol];
+  const errors = validateWorkPacket(packet);
+  const serialized = JSON.stringify(errors);
+  assert.doesNotMatch(serialized, new RegExp(escapeRegex(secret)));
+  assert.doesNotMatch(serialized, new RegExp(escapeRegex(body)));
+  assert.doesNotMatch(serialized, /\u0003/);
+  assert.ok(errors.some(({ path, code }) => path === "" && code === "unexpected_field"));
+  assert.ok(errors.some(({ path, code }) => path === "ticket" && code === "unexpected_field"));
 });
 
 test("non-enumerable accessors are rejected without executing getters", () => {
@@ -916,6 +966,28 @@ test("malformed direct JavaScript receipt inputs fail closed without executing a
   assertReceiptRejected(receipt, "implementer.id", "accessor_property");
 });
 
+test("receipt diagnostics do not reflect unknown key names, symbols, or control characters", () => {
+  const secret = "RECEIPT_DIAGNOSTIC_SECRET_8a21ef";
+  const body = "RECEIPT_DIAGNOSTIC_NOTION_BODY_7bc4d0";
+  const control = "\u0004";
+  const receipt = validReceipt();
+  receipt[`unknown-${secret}-${control}`] = body;
+  receipt.ticket[`nested-${secret}`] = { body };
+  const symbol = Symbol(`symbol-${secret}`);
+  receipt[symbol] = body;
+
+  const symbolErrors = validateReceipt(receipt, packetWithIdentity());
+  assert.ok(symbolErrors.some(({ path, code }) => path === "" && code === "symbol_property"));
+  delete receipt[symbol];
+  const errors = validateReceipt(receipt, packetWithIdentity());
+  const serialized = JSON.stringify(errors);
+  assert.doesNotMatch(serialized, new RegExp(escapeRegex(secret)));
+  assert.doesNotMatch(serialized, new RegExp(escapeRegex(body)));
+  assert.doesNotMatch(serialized, /\u0004/);
+  assert.ok(errors.some(({ path, code }) => path === "" && code === "unexpected_field"));
+  assert.ok(errors.some(({ path, code }) => path === "ticket" && code === "unexpected_field"));
+});
+
 test("receipt multi-error diagnostics are exact stable records ordered by path then code", () => {
   const receipt = validReceipt();
   receipt.contractVersion = 2;
@@ -1120,13 +1192,72 @@ test("work-packet CLI rejects invalid arguments with concise usage on stderr", (
   }
 });
 
+test("work-packet CLI rejects directories and oversized files before reading", () => {
+  const files = temporaryJsonFiles({ "packet.json": packetFixture });
+  const directoryPath = join(files.directory, "packet-directory");
+  const oversizedPath = join(files.directory, "packet-oversized.json");
+  try {
+    mkdirSync(directoryPath);
+    writeFileSync(oversizedPath, Buffer.alloc(MAX_INPUT_SIZE + 1, "x"));
+
+    assertFixedInputError(runNode(workPacketCli, [directoryPath]), "input_not_regular");
+    assertFixedInputError(runNode(workPacketCli, [oversizedPath]), "input_too_large");
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("work-packet CLI follows symlinks to regular files", () => {
+  const files = temporaryJsonFiles({ "packet.json": packetFixture });
+  const linkPath = join(files.directory, "packet-link.json");
+  try {
+    symlinkSync(files.paths["packet.json"], linkPath);
+    const result = runNode(workPacketCli, [linkPath]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    assert.deepEqual(parseSingleJsonLine(result.stdout), { valid: true });
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("work-packet CLI accepts a -- terminator before a dash-prefixed path", () => {
+  const files = temporaryJsonFiles({ "-packet.json": packetFixture });
+  try {
+    const withoutTerminator = runNode(workPacketCli, ["-packet.json"], { cwd: files.directory });
+    assert.equal(withoutTerminator.status, 2);
+    assert.equal(withoutTerminator.stdout, "");
+
+    const withTerminator = runNode(workPacketCli, ["--", "-packet.json"], { cwd: files.directory });
+    assert.equal(withTerminator.status, 0);
+    assert.equal(withTerminator.stderr, "");
+    assert.deepEqual(parseSingleJsonLine(withTerminator.stdout), { valid: true });
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("work-packet CLI rejects a FIFO without blocking", { skip: !fifoSupported }, () => {
+  const files = temporaryJsonFiles({ "packet.json": packetFixture });
+  const fifoPath = join(files.directory, "packet.fifo");
+  try {
+    execFileSync("mkfifo", [fifoPath]);
+    const result = runNode(workPacketCli, [fifoPath], { timeout: 1000 });
+    assert.equal(result.error, undefined);
+    assertFixedInputError(result, "input_not_regular");
+  } finally {
+    files.cleanup();
+  }
+});
+
 test("work-packet CLI contract errors never echo secrets or full Notion page bodies", () => {
   const secret = "PACKET_CONTRACT_SECRET_91e7d3";
   const notionBody = "PACKET_NOTION_BODY_7ab42e_full_page_contents_must_not_echo";
+  const control = "\u0001";
   const packet = clone(packetFixture);
   packet.ticket.status = "Draft";
   packet.intent.context = `${packet.intent.context} ${secret}`;
-  packet.leakage = { body: notionBody };
+  packet[`leakage-${secret}-${control}`] = { body: notionBody };
   const files = temporaryJsonFiles({ "packet.json": packet });
   try {
     const rawInput = readFileSync(files.paths["packet.json"], "utf8");
@@ -1135,7 +1266,7 @@ test("work-packet CLI contract errors never echo secrets or full Notion page bod
     const output = parseSingleJsonLine(result.stdout);
     assert.equal(output.valid, false);
     assert.ok(output.errors.some(({ path, code }) => path === "ticket.status" && code === "not_ready"));
-    assert.ok(output.errors.some(({ path, code }) => path === "leakage" && code === "unexpected_field"));
+    assert.ok(output.errors.some(({ path, code }) => path === "" && code === "unexpected_field"));
     assert.equal(result.stdout, `${JSON.stringify(output)}\n`);
     assertNoLeakage(result, rawInput, [secret, notionBody]);
   } finally {
@@ -1228,10 +1359,11 @@ test("receipt CLI reports malformed and unreadable inputs as compact exit-2 erro
 test("receipt CLI contract errors never echo secrets or full Notion page bodies", () => {
   const secret = "RECEIPT_CONTRACT_SECRET_63bf1a";
   const notionBody = "RECEIPT_NOTION_BODY_80c9d4_full_page_contents_must_not_echo";
+  const control = "\u0002";
   const receipt = clone(receiptFixture);
   receipt.status = "Complete";
   receipt.runId = secret;
-  receipt.leakage = { body: notionBody };
+  receipt[`leakage-${secret}-${control}`] = { body: notionBody };
   const files = temporaryJsonFiles({
     "receipt.json": receipt,
     "packet.json": packetFixture,
@@ -1246,9 +1378,100 @@ test("receipt CLI contract errors never echo secrets or full Notion page bodies"
     const output = parseSingleJsonLine(result.stdout);
     assert.equal(output.valid, false);
     assert.ok(output.errors.some(({ path, code }) => path === "status" && code === "unsupported_status"));
-    assert.ok(output.errors.some(({ path, code }) => path === "leakage" && code === "unexpected_field"));
+    assert.ok(output.errors.some(({ path, code }) => path === "" && code === "unexpected_field"));
     assert.equal(result.stdout, `${JSON.stringify(output)}\n`);
     assertNoLeakage(result, rawInput, [secret, notionBody]);
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI rejects directories and oversized files before reading", () => {
+  const files = temporaryJsonFiles({
+    "receipt.json": receiptFixture,
+    "packet.json": packetFixture,
+  });
+  const directoryPath = join(files.directory, "receipt-directory");
+  const oversizedPath = join(files.directory, "receipt-oversized.json");
+  try {
+    mkdirSync(directoryPath);
+    writeFileSync(oversizedPath, Buffer.alloc(MAX_INPUT_SIZE + 1, "x"));
+
+    assertFixedInputError(runNode(receiptCli, [
+      "--receipt", directoryPath,
+      "--packet", files.paths["packet.json"],
+    ]), "input_not_regular");
+    assertFixedInputError(runNode(receiptCli, [
+      "--receipt", oversizedPath,
+      "--packet", files.paths["packet.json"],
+    ]), "input_too_large");
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI follows symlinks to regular files", () => {
+  const files = temporaryJsonFiles({
+    "receipt.json": receiptFixture,
+    "packet.json": packetFixture,
+  });
+  const receiptLinkPath = join(files.directory, "receipt-link.json");
+  const packetLinkPath = join(files.directory, "packet-link.json");
+  try {
+    symlinkSync(files.paths["receipt.json"], receiptLinkPath);
+    symlinkSync(files.paths["packet.json"], packetLinkPath);
+    const result = runNode(receiptCli, [
+      "--receipt", receiptLinkPath,
+      "--packet", packetLinkPath,
+    ]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    assert.deepEqual(parseSingleJsonLine(result.stdout), { valid: true });
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI consumes dash-prefixed flag values and rejects equals-form flags", () => {
+  const files = temporaryJsonFiles({
+    "-receipt.json": receiptFixture,
+    "-packet.json": packetFixture,
+  });
+  try {
+    const result = runNode(receiptCli, [
+      "--receipt", "-receipt.json",
+      "--packet", "-packet.json",
+    ], { cwd: files.directory });
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    assert.deepEqual(parseSingleJsonLine(result.stdout), { valid: true });
+
+    const equalsForm = runNode(receiptCli, [
+      `--receipt=${files.paths["-receipt.json"]}`,
+      "--packet", files.paths["-packet.json"],
+    ]);
+    assert.equal(equalsForm.status, 2);
+    assert.equal(equalsForm.stdout, "");
+    assert.equal(equalsForm.stderr, "Usage: node scripts/delivery/validate-receipt.mjs --receipt RECEIPT_JSON --packet WORK_PACKET_JSON\n");
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI rejects a FIFO without blocking", { skip: !fifoSupported }, () => {
+  const files = temporaryJsonFiles({
+    "receipt.json": receiptFixture,
+    "packet.json": packetFixture,
+  });
+  const fifoPath = join(files.directory, "receipt.fifo");
+  try {
+    execFileSync("mkfifo", [fifoPath]);
+    const result = runNode(receiptCli, [
+      "--receipt", fifoPath,
+      "--packet", files.paths["packet.json"],
+    ], { timeout: 1000 });
+    assert.equal(result.error, undefined);
+    assertFixedInputError(result, "input_not_regular");
   } finally {
     files.cleanup();
   }

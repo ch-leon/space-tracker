@@ -35,6 +35,31 @@ const SHAPES = {
   failure: ["class", "summary"],
 };
 
+const SHAPE_CHILDREN = {
+  packet: { ticket: "ticket", project: "project", delivery: "delivery", intent: "intent", sources: "sources" },
+  intent: { acceptanceCriteria: "acceptanceCriterion" },
+  sources: { productDocuments: "productDocument" },
+  receipt: {
+    ticket: "receiptTicket",
+    implementer: "actor",
+    verifier: "actor",
+    git: "receiptGit",
+    deployment: "deployment",
+    smoke: "smoke",
+    rollback: "rollback",
+    failure: "failure",
+  },
+};
+
+const SHAPE_ITEMS = {
+  intent: { acceptanceCriteria: "acceptanceCriterion" },
+  sources: { productDocuments: "productDocument" },
+  receipt: {
+    checks: "check",
+    acceptanceCriteria: "receiptAcceptanceCriterion",
+  },
+};
+
 const RECEIPT_STATUSES = new Set(["Passed", "Rolled back", "Failed", "Blocked"]);
 const RESULT_STATUSES = new Set(["PASS", "FAIL", "BLOCKED", "NOT_RUN"]);
 const REQUIRED_CHECKS = new Set(["typecheck", "lint", "test", "build"]);
@@ -236,7 +261,7 @@ function sortedErrors(errors) {
   );
 }
 
-function inspectJsonValue(errors, value, path, ancestors = new Set()) {
+function inspectJsonValue(errors, value, path, ancestors = new Set(), shape = null, itemShape = null) {
   if (value === null || ["string", "boolean"].includes(typeof value)) return;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) {
@@ -280,7 +305,7 @@ function inspectJsonValue(errors, value, path, ancestors = new Set()) {
 
       const index = arrayIndexFromKey(key);
       if (index === null || index >= value.length) {
-        error(errors, `${path}.${key}`, "unexpected_property", "Only numeric indexes and length are allowed on arrays.");
+        error(errors, path, "unexpected_property", "Only numeric indexes and length are allowed on arrays.");
         continue;
       }
 
@@ -292,7 +317,7 @@ function inspectJsonValue(errors, value, path, ancestors = new Set()) {
       } else if (!descriptor.enumerable) {
         error(errors, itemPath, "non_enumerable_property", "Array entries must be enumerable.");
       } else {
-        inspectJsonValue(errors, descriptor.value, itemPath, ancestors);
+        inspectJsonValue(errors, descriptor.value, itemPath, ancestors, itemShape);
       }
     }
 
@@ -314,14 +339,17 @@ function inspectJsonValue(errors, value, path, ancestors = new Set()) {
         error(errors, path, "symbol_property", "Symbol properties are not supported.");
         continue;
       }
-      const fieldPath = path ? `${path}.${key}` : key;
+      const knownField = shape && SHAPES[shape]?.includes(key);
+      const fieldPath = knownField ? (path ? `${path}.${key}` : key) : path;
+      const childShape = knownField ? SHAPE_CHILDREN[shape]?.[key] ?? null : null;
+      const childItemShape = knownField ? SHAPE_ITEMS[shape]?.[key] ?? null : null;
       const descriptor = descriptors[key];
       if (!hasOwn(descriptor, "value")) {
         error(errors, fieldPath, "accessor_property", "Accessor properties are not supported.");
       } else if (!descriptor.enumerable) {
         error(errors, fieldPath, "non_enumerable_property", "Object fields must be enumerable.");
       } else {
-        inspectJsonValue(errors, descriptor.value, fieldPath, ancestors);
+        inspectJsonValue(errors, descriptor.value, fieldPath, ancestors, childShape, childItemShape);
       }
     }
   }
@@ -358,7 +386,7 @@ function objectAt(errors, value, path, allowedFields) {
 
   for (const key of Object.keys(value)) {
     if (!allowedFields.includes(key)) {
-      error(errors, path ? `${path}.${key}` : key, "unexpected_field", "Field is not part of contract version 1.");
+      error(errors, path, "unexpected_field", "Field is not part of contract version 1.");
     }
   }
 
@@ -648,7 +676,7 @@ function validateWorkPacketValue(packet, options) {
   const validatedOptions = validateOptions(errors, options);
   const optionErrorCount = errors.length;
 
-  inspectJsonValue(errors, packet, "");
+  inspectJsonValue(errors, packet, "", new Set(), "packet");
   if (errors.length > optionErrorCount) {
     return sortedErrors(errors);
   }
@@ -1081,7 +1109,7 @@ function validateFailure(errors, receipt, required) {
 
 function validateReceiptValue(receipt, packet) {
   const errors = [];
-  inspectJsonValue(errors, receipt, "");
+  inspectJsonValue(errors, receipt, "", new Set(), "receipt");
   if (errors.length > 0) return sortedErrors(errors);
 
   const packetErrors = validateWorkPacket(packet);

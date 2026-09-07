@@ -29,11 +29,16 @@ authorization step. Do not make unsupported claims about a platform or agent.
 2. **Prove independence.** Record verifier provider, run ID, and a stable
    nonblank HTTPS run URL. Compare them with the implementation evidence's
    implementer provider/run ID/run URL. For v1, both providers must be exactly
-   `Cursor`; run IDs and normalized HTTPS run URLs must be distinct. The
-   verifier must not have implemented code, authored or changed the
-   implementation evidence, changed product scope, merged, or deployed. It is
-   the sole author allowed to create or change its own `verification.json`.
-   If identity or independence cannot be proven, verdict `FAIL`.
+   `Cursor`; run IDs and normalized HTTPS run URLs must be distinct. Each
+   `runUrl` must match the configured Cursor adapter host/path allowlist, and
+   authenticated adapter or equivalent authenticated manual evidence must make
+   both run identities inspectable. The pure validator checks the configured
+   URL form and distinctness; if provenance cannot be inspected, fail closed
+   and document the limitation. The verifier must not have implemented code,
+   authored or changed the implementation evidence, changed product scope,
+   merged, or deployed. It is the sole author allowed to create or change its
+   own `verification.json`. If identity or independence cannot be proven,
+   verdict `FAIL`.
 
 3. **Resolve the exact change.** Confirm the exact PR URL, repository, base
    branch/SHA, head ref, and current head SHA. The PR repository, base branch,
@@ -88,19 +93,33 @@ authorization step. Do not make unsupported claims about a platform or agent.
    - `Automated`: exactly `command`, `exit`, `outputSummary`, and
      `artifactSha256`; `exit` is a safe integer and `artifactSha256` is either
      a 64-character lowercase SHA-256 hex string or `null` only when no
-     artifact applies.
+     artifact applies. An AC verdict of `PASS` requires `exit == 0`.
    - `Visual`: exactly `viewport`, `device`, `referenceUrl`, `beforeUrl`,
-     `captureUrl`, and `comparison`; `referenceUrl` and `beforeUrl` are safe
-     HTTPS URLs or `null`, at least one is non-null, `captureUrl` is a required
-     safe HTTPS URL, and `comparison` explicitly states the observed
-     comparison.
+     `captureUrl`, `comparison`, and `result`; `referenceUrl` and `beforeUrl`
+     are safe HTTPS URLs or `null`, at least one is non-null, `captureUrl` is
+     a required safe HTTPS URL, `comparison` explicitly states the observed
+     comparison, and `result` is exactly `MATCH` or `MISMATCH`. An AC verdict
+     of `PASS` requires `result == "MATCH"`.
    - `Live`: exactly `deployedUrl`, `deployedCommit`, `journey`, `expected`,
-     and `actual`; `deployedUrl` is a safe HTTPS URL and `deployedCommit` must
-     equal the exact merged/deployed commit.
+     `actual`, and `result`; `deployedUrl` is a safe HTTPS URL,
+     `deployedCommit` must equal the exact merged/deployed commit, and
+     `result` is exactly `PASS` or `FAIL`. An AC verdict of `PASS` requires
+     `result == "PASS"`.
 
    The declared v1 check schema is exactly
    `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactSha256}]`;
    every required check must include a nonblank stable safe HTTPS `evidenceUrl`.
+   The canonical base set is exactly these five name/command pairs, each once:
+   `delivery:check` / `npm run delivery:check`, `typecheck` / `npm run typecheck`,
+   `lint` / `npm run lint`, `test` / `npm test`, and `build` / `npm run build`.
+   No other check is permitted unless it is exactly `rls-test` / `npm run
+   test:rls` and the changed paths match `supabase/`, `migrations/`, or
+   case-insensitive `auth`/`rls`, or the packet explicitly requires RLS.
+   Other packet-specific deterministic commands belong in the matching AC's
+   evidence object, not in `requiredChecks`.
+   Task 8 must enforce this exact set, command pairing, one-for-one cardinality,
+   and the stated RLS exception; a verifier must not substitute a different
+   command or label.
    Re-run the declared deterministic command or journey in fresh context;
    do not accept “looks good”, “works”, a prompt response, or an unverifiable
    assertion. High-risk work also requires the declared deep review and
@@ -153,22 +172,35 @@ JSON and contain exactly the contract needed by the Task 8 validator:
   "verifier": {"provider": "Cursor", "runId": "...", "runUrl": "https://cursor.com/runs/verifier-456"},
   "verdict": "PASS",
   "acceptanceCriteria": [{"id": "AC-1", "verdict": "PASS", "method": "Automated", "expectedEvidence": "Exit 0 and changed-file list", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "evidence": {"Automated": {"command": "git diff --check", "exit": 0, "outputSummary": "clean", "artifactSha256": null}}}],
-  "requiredChecks": [{"name": "test", "status": "PASS", "command": "npm test", "exit": 0, "outputSummary": "419 tests passed", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null}],
+  "requiredChecks": [
+    {"name": "delivery:check", "status": "PASS", "command": "npm run delivery:check", "exit": 0, "outputSummary": "valid", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null},
+    {"name": "typecheck", "status": "PASS", "command": "npm run typecheck", "exit": 0, "outputSummary": "clean", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null},
+    {"name": "lint", "status": "PASS", "command": "npm run lint", "exit": 0, "outputSummary": "clean", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null},
+    {"name": "test", "status": "PASS", "command": "npm test", "exit": 0, "outputSummary": "all tests passed", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null},
+    {"name": "build", "status": "PASS", "command": "npm run build", "exit": 0, "outputSummary": "built", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null}
+  ],
   "riskReview": {"risk": "Low", "deepReview": "not-required", "evidenceUrl": null},
+  "environmentEvidence": {"environment": "Local", "deployment": "not-required", "smoke": "not-required"},
   "findings": [],
   "nextAction": null,
   "createdAt": "2026-01-01T00:00:00.000Z"
 }
 ```
 
+The top-level v1 field list is exactly
+`{contractVersion,dispatchId,ticket,packetPath,prUrl,repository,baseCommit,implementationCommit,implementer,verifier,verdict,acceptanceCriteria,requiredChecks,riskReview,environmentEvidence,findings,nextAction,createdAt}`.
 The JSON above is the declared v1 Task 8 schema: use these exact field names,
 including the two exact result-array shapes and method-discriminated evidence;
 do not add nested `pr`, head, base-branch, or evidence-commit fields. The
-minimal `riskReview` shape is exactly `risk`, `deepReview`, and `evidenceUrl`:
+HTTPS URLs shown for Cursor runs and GitHub evidence are illustrative fixture
+values only; production run URLs must come from the configured Cursor adapter
+host/path allowlist and authenticated provenance check.
+The minimal `riskReview` shape is exactly `risk`, `deepReview`, and `evidenceUrl`:
 use `deepReview: "not-required"` with `evidenceUrl: null` only for Low/Medium
 work, and require `deepReview: "PASS"` plus a nonblank stable safe HTTPS
 `evidenceUrl` for High work. When Task 8's repository validator lands, it
-becomes authoritative; until then this skill may be
+becomes authoritative for this schema, exact check set, method shapes, and
+environment shapes; until then this skill may be
 pressure-tested/document-reviewed, but live `PASS` publishing and the merge
 gate are blocked. `PASS` requires every AC and required check to pass,
 identity and ancestry to be proven, risk/deep-review requirements satisfied,
@@ -179,6 +211,17 @@ credentials, tokens, sensitive query strings, raw logs, or private data. An
 access-controlled URL is acceptable only when approved, stable, and
 non-sensitive. Never include secrets, credentials, tokens, raw logs, full
 Notion bodies, or sensitive data; use safe summaries, hashes, or opaque IDs.
+
+`environmentEvidence` is an exact top-level field. For `Local`, its only shape
+is `{environment:"Local",deployment:"not-required",smoke:"not-required"}`.
+For `Preview` or `Production`, its only shape is
+`{environment, deployment:{url,commit}, smoke:{status,journey,expected,actual,evidenceUrl}}`.
+The environment must equal the packet environment; deployment `commit` must
+equal the authoritative merged/deployed commit; deployment and smoke URLs must
+be stable safe HTTPS links; and `smoke.status` must be `PASS` for an overall
+`PASS`. Preview and Production therefore require deployment and smoke evidence
+even when no AC uses the Live method. Production always requires this live
+evidence path. A missing, extra, or relabelled environment field is a failure.
 
 At runtime, capture the pre-verifier PR head ref/SHA after checking the
 implementation evidence. The verifier may commit only the exact

@@ -89,10 +89,15 @@ authorization step. Do not make unsupported claims about a platform or agent.
    method or paraphrase its expected evidence. The declared v1 AC result schema
    is exactly
    `acceptanceCriteria[{id,verdict,method,expectedEvidence,evidenceUrl,evidence}]`.
-   `verdict` is exactly `PASS` or `FAIL`; `evidenceUrl` is a nonblank stable
-   safe HTTPS URL (an approved access-controlled link is allowed only when it
-   is stable and non-sensitive). `evidence` has exactly one key equal to the
-   method, and its value has the exact method-specific shape below:
+   `verdict` is exactly `PASS`, `FAIL`, or `DEFERRED`; `DEFERRED` is allowed
+   only when the packet AC method is `Live`, the packet environment is
+   `Preview` or `Production`, and the approved delivery sequence requires
+   post-merge deployment. `evidenceUrl` is a nonblank stable safe HTTPS URL
+   except for that one valid deferred Live case, where it is exactly `null`.
+   An Automated or Visual AC can never be deferred; a Local Live AC must
+   execute pre-merge/local and be `PASS` or `FAIL`. `evidence` has exactly one
+   key equal to the method, and its value has the exact method-specific shape
+   below:
 
    - `Automated`: exactly `command`, `exit`, `outputSummary`, and
      `artifactSha256`; `exit` is a safe integer and `artifactSha256` is either
@@ -104,11 +109,18 @@ authorization step. Do not make unsupported claims about a platform or agent.
      a required safe HTTPS URL, `comparison` explicitly states the observed
      comparison, and `result` is exactly `MATCH` or `MISMATCH`. An AC verdict
      of `PASS` requires `result == "MATCH"`.
-   - `Live`: exactly `deployedUrl`, `deployedCommit`, `journey`, `expected`,
-     `actual`, and `result`; `deployedUrl` is a safe HTTPS URL,
+   - `Live` when executed: exactly `deployedUrl`, `deployedCommit`, `journey`,
+     `expected`, `actual`, and `result`; `deployedUrl` is a safe HTTPS URL,
      `deployedCommit` must equal the exact merged/deployed commit, and
      `result` is exactly `PASS` or `FAIL`. An AC verdict of `PASS` requires
      `result == "PASS"`.
+   - `Live` when deferred: exactly `phase`, `result`, `journey`, `expected`,
+   `requiredEvidence`, and `receiptGate`; `phase` is exactly `post-merge`,
+   `result` is exactly `DEFERRED`, and `receiptGate` is exactly
+   `scripts/delivery/validate-receipt.mjs`; `journey`, `expected`, and
+   `requiredEvidence` are nonblank. This shape has no deployed URL or
+     commit and is valid only for the deferred case above. Its outer
+     `evidenceUrl` is exactly `null`.
 
    The declared v1 check schema is exactly
    `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactSha256}]`;
@@ -130,9 +142,13 @@ authorization step. Do not make unsupported claims about a platform or agent.
    command or label.
    Re-run the declared deterministic command or journey in fresh context;
    do not accept “looks good”, “works”, a prompt response, or an unverifiable
-   assertion. High-risk work also requires the declared deep review and
-   risk-specific checks. For visual/live evidence, absence of the required
-   observable proof is a failure, not a limitation that can be waved through.
+   assertion. High-risk work also requires the declared deep review. For
+   non-RLS High-risk work, any additional deterministic risk proof belongs in
+   an applicable AC evidence object or the deep-review evidence in
+   `riskReview`; it is not an undeclared extra required check. For executed
+   Visual/Live evidence, absence of the required observable proof is a failure,
+   not a limitation that can be waved through; a deferred Live result must
+   instead contain its exact post-merge receipt requirement.
 
 6. **Run all required checks.** Run the packet-specific checks and every
    repository-required command, including:
@@ -210,26 +226,38 @@ work, and require `deepReview: "PASS"` plus a nonblank stable safe HTTPS
 becomes authoritative for this schema, exact check set, method shapes, and
 environment shapes; until then this skill may be
 pressure-tested/document-reviewed, but live `PASS` publishing and the merge
-gate are blocked. `PASS` requires every AC and required check to pass,
-identity and ancestry to be proven, risk/deep-review requirements satisfied,
-and all required environment evidence present. `FAIL` requires non-empty
-findings and a concrete `nextAction`. All run, PR, and required AC/check
+gate are blocked. The overall verifier artifact remains strictly `PASS` or
+`FAIL` and is pre-merge: its `PASS` means merge-ready, not delivered or `Done`.
+Overall pre-merge `PASS` requires every Automated and Visual AC to be `PASS`
+and every Live AC to be either executed `PASS` with evidence or a valid
+post-merge `DEFERRED`; all required checks must pass, identity and ancestry
+must be proven, risk/deep-review requirements satisfied, and required
+environment evidence present. `FAIL` requires non-empty findings and a
+concrete `nextAction`. All run, PR, and non-deferred required AC/check
 evidence URLs must be stable HTTPS links; never use expiring signed URLs,
 credentials, tokens, sensitive query strings, raw logs, or private data. An
 access-controlled URL is acceptable only when approved, stable, and
 non-sensitive. Never include secrets, credentials, tokens, raw logs, full
 Notion bodies, or sensitive data; use safe summaries, hashes, or opaque IDs.
 
-`environmentEvidence` is an exact top-level field. For `Local`, its only shape
-is `{environment:"Local",deployment:"not-required",smoke:"not-required"}`.
+`environmentEvidence` is an exact top-level field for the pre-merge artifact.
+For `Local`, its only shape is
+`{environment:"Local",deployment:"not-required",smoke:"not-required"}`.
 For `Preview` or `Production`, its only shape is
-`{environment, deployment:{url,commit}, smoke:{status,journey,expected,actual,evidenceUrl}}`.
-The environment must equal the packet environment; deployment `commit` must
-equal the authoritative merged/deployed commit; deployment and smoke URLs must
-be stable safe HTTPS links; and `smoke.status` must be `PASS` for an overall
-`PASS`. Preview and Production therefore require deployment and smoke evidence
-even when no AC uses the Live method. Production always requires this live
-evidence path. A missing, extra, or relabelled environment field is a failure.
+`{environment, deployment:"post-merge-required", smoke:"post-merge-required", receiptGate:"scripts/delivery/validate-receipt.mjs"}`.
+There are no fake pre-merge deployment URLs or commits. The environment must
+equal the packet environment. Preview and Production therefore require the
+Delivery Manager to resolve the deferred Live evidence after merge; the later
+append-only receipt/delivery-run gate must contain the actual deployed URL,
+deployed commit, and passing smoke evidence. Production always requires this
+post-merge evidence path, even when no AC uses the Live method. A missing,
+extra, or relabelled environment field is a failure.
+
+The verifier never merges, deploys, performs Preview/Production smoke, or
+fabricates pre-merge Production evidence. It may record only the valid
+post-merge Live deferral described above; the Delivery Manager resolves it in
+the append-only receipt and cannot mark the item `Done` until actual deployment
+and smoke evidence validate.
 
 At runtime, capture the pre-verifier PR head ref/SHA after checking the
 implementation evidence. The verifier may commit only the exact

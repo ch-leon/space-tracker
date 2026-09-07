@@ -34,7 +34,7 @@ Draft/Ready -> Cancelled
 | State | Meaning and legal movement |
 |---|---|
 | `Inbox` | Captured but not shaped; move to `Draft` for authoring. |
-| `Draft` | Intent is being refined; move to `Needs input` for a missing decision/prerequisite, or to `Ready` only after Leon authorizes a complete validated snapshot. |
+| `Draft` | Intent is being refined; move to `Needs input` for a missing decision/prerequisite, or to `Ready` only after Leon authorizes a complete checklist-reviewed candidate snapshot; dispatch validation follows `Ready` against the exact current version. |
 | `Needs input` | A named decision or prerequisite is missing; when resolved, return to `Draft`, complete the authoring checklist, and obtain Leon’s authorization. |
 | `Ready` | Leon-authorized immutable snapshot awaiting one atomic claim; move to `In progress`, or back to `Draft` if revalidation finds stale inputs or changed scope. An authoritative-source conflict stops dispatch and moves to `Blocked` or `Needs input` as appropriate. |
 | `In progress` | A dispatch claim and active Delivery Run exist; move to `Verifying` when implementation produces its PR, or `Blocked` on a specific failure. |

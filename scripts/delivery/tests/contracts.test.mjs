@@ -48,6 +48,18 @@ test("canonical JSON sorts object keys recursively but preserves array order", (
   );
 });
 
+test("canonical JSON sorts integer-like object keys lexically", () => {
+  assert.equal(canonicalJson({ 10: "ten", 2: "two" }), '{"10":"ten","2":"two"}');
+});
+
+test("canonical JSON clearly rejects unsupported and cyclic values", () => {
+  assert.throws(() => canonicalJson({ value: 1n }), /unsupported JSON value/i);
+
+  const cyclic = {};
+  cyclic.self = cyclic;
+  assert.throws(() => canonicalJson(cyclic), /cyclic JSON value/i);
+});
+
 test("changing volatile fields does not change ticketVersion", () => {
   const packet = packetWithIdentity();
   const originalVersion = ticketVersion(packet);
@@ -180,6 +192,53 @@ test("the valid fixture returns no validation errors once generated identity is 
   assert.deepEqual(validateWorkPacket(packetWithIdentity()), []);
 });
 
+test("authorized-user options are omitted or matched explicitly", () => {
+  const packet = packetWithIdentity();
+  assert.deepEqual(validateWorkPacket(packet), []);
+  assert.deepEqual(validateWorkPacket(packet, {
+    authorizedUserId: packet.ticket.authorizedBy,
+  }), []);
+
+  const mismatch = validateWorkPacket(packet, { authorizedUserId: "another-user" });
+  assert.ok(mismatch.some(({ path, code }) =>
+    path === "ticket.authorizedBy" && code === "authorized_user_mismatch"
+  ));
+});
+
+test("present authorized-user options fail closed when blank or the wrong type", () => {
+  const packet = packetWithIdentity();
+  for (const authorizedUserId of ["", "   ", null, 42, false]) {
+    assert.deepEqual(validateWorkPacket(packet, { authorizedUserId }), [{
+      path: "options.authorizedUserId",
+      code: "invalid_option",
+      message: "authorizedUserId must be a nonblank string when supplied.",
+    }]);
+  }
+});
+
+test("invalid options containers return a stable diagnostic without throwing", () => {
+  const packet = packetWithIdentity();
+  for (const options of [null, [], new Date(), new (class Options {})()]) {
+    assert.doesNotThrow(() => validateWorkPacket(packet, options));
+    assert.deepEqual(validateWorkPacket(packet, options), [{
+      path: "options",
+      code: "invalid_type",
+      message: "Options must be a plain object.",
+    }]);
+  }
+});
+
+test("option diagnostics remain ordered with packet diagnostics", () => {
+  const packet = packetWithIdentity();
+  packet.ticket.status = "Draft";
+  refreshIdentity(packet);
+  const errors = validateWorkPacket(packet, { authorizedUserId: " " });
+  assert.deepEqual(errors.map(({ path, code }) => [path, code]), [
+    ["options.authorizedUserId", "invalid_option"],
+    ["ticket.status", "not_ready"],
+  ]);
+});
+
 test("validation errors have exactly stable fields and are ordered by path then code", () => {
   const packet = packetWithIdentity();
   packet.ticket.status = "Draft";
@@ -242,6 +301,27 @@ test("attempt greater than retry limit is rejected", () => {
   assertRejected(packet, "delivery.attempt", "retry_limit_exceeded");
 });
 
+test("attempt and retry limit must be safe integers", () => {
+  const packet = packetWithIdentity();
+  packet.delivery.attempt = Number.MAX_SAFE_INTEGER + 1;
+  packet.delivery.retryLimit = Number.MAX_SAFE_INTEGER + 1;
+  const errors = validateWorkPacket(packet);
+  assert.ok(errors.some(({ path, code }) =>
+    path === "delivery.attempt" && code === "invalid_integer"
+  ));
+  assert.ok(errors.some(({ path, code }) =>
+    path === "delivery.retryLimit" && code === "invalid_integer"
+  ));
+});
+
+test("the maximum safe attempt and retry limit are accepted", () => {
+  const packet = packetWithIdentity();
+  packet.delivery.attempt = Number.MAX_SAFE_INTEGER;
+  packet.delivery.retryLimit = Number.MAX_SAFE_INTEGER;
+  refreshIdentity(packet);
+  assert.deepEqual(validateWorkPacket(packet), []);
+});
+
 test("missing in-scope or out-of-scope entry is rejected", () => {
   const missingInScope = packetWithIdentity();
   missingInScope.intent.inScope = [];
@@ -252,6 +332,73 @@ test("missing in-scope or out-of-scope entry is rejected", () => {
   missingOutOfScope.intent.outOfScope = [];
   refreshIdentity(missingOutOfScope);
   assertRejected(missingOutOfScope, "intent.outOfScope", "required");
+});
+
+test("sparse required arrays are rejected at their missing indexes", () => {
+  const cases = [
+    ["in scope", (packet) => { packet.intent.inScope = new Array(1); }, "intent.inScope[0]"],
+    ["out of scope", (packet) => { packet.intent.outOfScope = new Array(1); }, "intent.outOfScope[0]"],
+    ["acceptance criteria", (packet) => { packet.intent.acceptanceCriteria = new Array(1); }, "intent.acceptanceCriteria[0]"],
+    ["product documents", (packet) => { packet.sources.productDocuments = new Array(1); }, "sources.productDocuments[0]"],
+  ];
+
+  for (const [name, change, expectedPath] of cases) {
+    const packet = packetWithIdentity();
+    change(packet);
+    const errors = validateWorkPacket(packet);
+    assert.ok(errors.some(({ path, code }) => path === expectedPath && code === "sparse_array"), name);
+  }
+});
+
+test("required sections and records must be plain own-property data objects", () => {
+  const inherited = packetWithIdentity();
+  inherited.ticket = Object.create(inherited.ticket);
+  assertRejected(inherited, "ticket", "invalid_type");
+
+  const dated = packetWithIdentity();
+  dated.project = Object.assign(new Date(0), dated.project);
+  assertRejected(dated, "project", "invalid_type");
+
+  const classRecord = packetWithIdentity();
+  class AcceptanceCriterion {
+    constructor(fields) {
+      Object.assign(this, fields);
+    }
+  }
+  classRecord.intent.acceptanceCriteria[0] = new AcceptanceCriterion(
+    classRecord.intent.acceptanceCriteria[0]
+  );
+  assertRejected(classRecord, "intent.acceptanceCriteria[0]", "invalid_type");
+});
+
+test("malformed packets return diagnostics instead of throwing during identity checks", () => {
+  const invalidId = packetWithIdentity();
+  invalidId.ticket.id = { toString: 5 };
+  assert.doesNotThrow(() => validateWorkPacket(invalidId));
+  assertRejected(invalidId, "ticket.id", "invalid_type");
+
+  const bigint = packetWithIdentity();
+  bigint.intent.outcome = 1n;
+  assert.doesNotThrow(() => validateWorkPacket(bigint));
+  assertRejected(bigint, "intent.outcome", "unsupported_value");
+
+  const cyclic = packetWithIdentity();
+  const cyclicContext = {};
+  cyclicContext.self = cyclicContext;
+  cyclic.intent.context = cyclicContext;
+  assert.doesNotThrow(() => validateWorkPacket(cyclic));
+  assertRejected(cyclic, "intent.context.self", "cyclic_value");
+});
+
+test("uninspectable packet objects fail closed without throwing", () => {
+  const { proxy, revoke } = Proxy.revocable({}, {});
+  revoke();
+  assert.doesNotThrow(() => validateWorkPacket(proxy));
+  assert.deepEqual(validateWorkPacket(proxy), [{
+    path: "",
+    code: "invalid_structure",
+    message: "Packet could not be safely inspected.",
+  }]);
 });
 
 test("missing, duplicate, or non-sequential AC IDs are rejected", () => {

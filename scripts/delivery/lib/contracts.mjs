@@ -21,28 +21,77 @@ const SHAPES = {
 };
 
 const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
-const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isPlainDataObject = (value) => {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
 const isNonBlankString = (value) => typeof value === "string" && value.trim().length > 0;
 
-function canonicalValue(value) {
-  if (Array.isArray(value)) {
-    return value.map(canonicalValue);
+function canonicalValue(value, path, ancestors) {
+  if (value === null) return "null";
+
+  switch (typeof value) {
+    case "string":
+      return JSON.stringify(value);
+    case "boolean":
+      return value ? "true" : "false";
+    case "number":
+      if (!Number.isFinite(value)) {
+        throw new TypeError(`Unsupported JSON value at ${path}: number must be finite.`);
+      }
+      return JSON.stringify(value);
+    case "undefined":
+    case "bigint":
+    case "function":
+    case "symbol":
+      throw new TypeError(`Unsupported JSON value at ${path}: ${typeof value}.`);
+    default:
+      break;
   }
 
-  if (isObject(value)) {
-    return Object.keys(value)
-      .sort()
-      .reduce((result, key) => {
-        result[key] = canonicalValue(value[key]);
-        return result;
-      }, Object.create(null));
+  if (ancestors.has(value)) {
+    throw new TypeError(`Cyclic JSON value at ${path}.`);
   }
+  ancestors.add(value);
 
-  return value;
+  try {
+    if (Array.isArray(value)) {
+      const entries = [];
+      for (let index = 0; index < value.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+        if (!descriptor) {
+          throw new TypeError(`Unsupported JSON value at ${path}[${index}]: sparse array entry.`);
+        }
+        if (!hasOwn(descriptor, "value")) {
+          throw new TypeError(`Unsupported JSON value at ${path}[${index}]: accessor property.`);
+        }
+        entries.push(canonicalValue(descriptor.value, `${path}[${index}]`, ancestors));
+      }
+      return `[${entries.join(",")}]`;
+    }
+
+    if (!isPlainDataObject(value)) {
+      throw new TypeError(`Unsupported JSON value at ${path}: expected a plain object.`);
+    }
+
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const entries = Object.keys(value).sort().flatMap((key) => {
+      const descriptor = descriptors[key];
+      if (!hasOwn(descriptor, "value")) {
+        throw new TypeError(`Unsupported JSON value at ${path}.${key}: accessor property.`);
+      }
+      if (descriptor.value === undefined) return [];
+      return [`${JSON.stringify(key)}:${canonicalValue(descriptor.value, `${path}.${key}`, ancestors)}`];
+    });
+    return `{${entries.join(",")}}`;
+  } finally {
+    ancestors.delete(value);
+  }
 }
 
 export function canonicalJson(value) {
-  return JSON.stringify(canonicalValue(value));
+  return canonicalValue(value, "$", new Set());
 }
 
 function snapshotArray(value, mapper) {
@@ -117,11 +166,87 @@ function error(errors, path, code, message) {
   errors.push({ path, code, message });
 }
 
+function sortedErrors(errors) {
+  return errors.sort((left, right) =>
+    compareText(left.path, right.path) || compareText(left.code, right.code)
+  );
+}
+
+function inspectJsonValue(errors, value, path, ancestors = new Set()) {
+  if (value === null || ["string", "boolean"].includes(typeof value)) return;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      error(errors, path, "unsupported_value", "JSON numbers must be finite.");
+    }
+    return;
+  }
+  if (typeof value !== "object") {
+    error(errors, path, "unsupported_value", `Unsupported JSON value type: ${typeof value}.`);
+    return;
+  }
+  if (ancestors.has(value)) {
+    error(errors, path, "cyclic_value", "Cyclic values are not supported.");
+    return;
+  }
+
+  if (!Array.isArray(value) && !isPlainDataObject(value)) {
+    error(errors, path, "invalid_type", "Expected a plain data object.");
+    return;
+  }
+
+  ancestors.add(value);
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      const itemPath = `${path}[${index}]`;
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor) {
+        error(errors, itemPath, "sparse_array", "Array entries must be present at every index.");
+      } else if (!hasOwn(descriptor, "value")) {
+        error(errors, itemPath, "invalid_type", "Array entries must be data properties.");
+      } else {
+        inspectJsonValue(errors, descriptor.value, itemPath, ancestors);
+      }
+    }
+  } else {
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    for (const key of Object.keys(value).sort()) {
+      const fieldPath = path ? `${path}.${key}` : key;
+      const descriptor = descriptors[key];
+      if (!hasOwn(descriptor, "value")) {
+        error(errors, fieldPath, "invalid_type", "Object fields must be data properties.");
+      } else {
+        inspectJsonValue(errors, descriptor.value, fieldPath, ancestors);
+      }
+    }
+  }
+  ancestors.delete(value);
+}
+
+function validateOptions(errors, options) {
+  if (!isPlainDataObject(options)) {
+    error(errors, "options", "invalid_type", "Options must be a plain object.");
+    return {};
+  }
+
+  const descriptor = Object.getOwnPropertyDescriptor(options, "authorizedUserId");
+  if (!descriptor) return {};
+  if (!hasOwn(descriptor, "value") || !isNonBlankString(descriptor.value)) {
+    error(
+      errors,
+      "options.authorizedUserId",
+      "invalid_option",
+      "authorizedUserId must be a nonblank string when supplied."
+    );
+    return {};
+  }
+  return { authorizedUserId: descriptor.value };
+}
+
 function objectAt(errors, value, path, allowedFields) {
-  if (!isObject(value)) {
+  if (!isPlainDataObject(value)) {
     error(errors, path, value === undefined ? "required" : "invalid_type", value === undefined
       ? "Value is required."
-      : "Expected an object.");
+      : "Expected a plain data object.");
     return false;
   }
 
@@ -167,8 +292,8 @@ function requiredInteger(errors, object, key, path, minimum) {
     error(errors, path, "required", "Value is required.");
     return false;
   }
-  if (!Number.isInteger(object[key])) {
-    error(errors, path, "invalid_type", "Expected an integer.");
+  if (!Number.isSafeInteger(object[key])) {
+    error(errors, path, "invalid_integer", "Expected a safe integer.");
     return false;
   }
   if (object[key] < minimum) {
@@ -214,14 +339,19 @@ function requireNonEmptyStringArray(errors, object, key, path) {
     return false;
   }
 
-  object[key].forEach((entry, index) => {
+  for (let index = 0; index < object[key].length; index += 1) {
     const entryPath = `${path}[${index}]`;
+    if (!hasOwn(object[key], index)) {
+      error(errors, entryPath, "sparse_array", "Array entries must be present at every index.");
+      continue;
+    }
+    const entry = object[key][index];
     if (typeof entry !== "string") {
       error(errors, entryPath, "invalid_type", "Expected a string.");
     } else if (!isNonBlankString(entry)) {
       error(errors, entryPath, "blank", "Value must not be blank.");
     }
-  });
+  }
   return true;
 }
 
@@ -331,9 +461,14 @@ function validateAcceptanceCriteria(errors, acceptanceCriteria) {
   }
 
   const seenIds = new Set();
-  acceptanceCriteria.forEach((criterion, index) => {
+  for (let index = 0; index < acceptanceCriteria.length; index += 1) {
     const criterionPath = `${path}[${index}]`;
-    if (!objectAt(errors, criterion, criterionPath, SHAPES.acceptanceCriterion)) return;
+    if (!hasOwn(acceptanceCriteria, index)) {
+      error(errors, criterionPath, "sparse_array", "Array entries must be present at every index.");
+      continue;
+    }
+    const criterion = acceptanceCriteria[index];
+    if (!objectAt(errors, criterion, criterionPath, SHAPES.acceptanceCriterion)) continue;
 
     const hasId = requiredString(errors, criterion, "id", `${criterionPath}.id`);
     if (hasId) {
@@ -353,7 +488,7 @@ function validateAcceptanceCriteria(errors, acceptanceCriteria) {
     }
     requiredString(errors, criterion, "verification", `${criterionPath}.verification`);
     requiredString(errors, criterion, "expectedEvidence", `${criterionPath}.expectedEvidence`);
-  });
+  }
 }
 
 function validateIntent(errors, intent) {
@@ -377,12 +512,17 @@ function validateSources(errors, sources) {
   } else if (sources.productDocuments.length === 0) {
     error(errors, documentsPath, "required", "At least one product document is required.");
   } else {
-    sources.productDocuments.forEach((document, index) => {
+    for (let index = 0; index < sources.productDocuments.length; index += 1) {
       const documentPath = `${documentsPath}[${index}]`;
-      if (!objectAt(errors, document, documentPath, SHAPES.productDocument)) return;
+      if (!hasOwn(sources.productDocuments, index)) {
+        error(errors, documentPath, "sparse_array", "Array entries must be present at every index.");
+        continue;
+      }
+      const document = sources.productDocuments[index];
+      if (!objectAt(errors, document, documentPath, SHAPES.productDocument)) continue;
       requireHttpsUrl(errors, document, "url", `${documentPath}.url`);
       requiredString(errors, document, "version", `${documentPath}.version`);
-    });
+    }
   }
 
   requireHttpsUrl(errors, sources, "technicalPlan", "sources.technicalPlan");
@@ -397,10 +537,18 @@ function validateSources(errors, sources) {
   );
 }
 
-export function validateWorkPacket(packet, options = {}) {
+function validateWorkPacketValue(packet, options) {
   const errors = [];
+  const validatedOptions = validateOptions(errors, options);
+  const optionErrorCount = errors.length;
+
+  inspectJsonValue(errors, packet, "");
+  if (errors.length > optionErrorCount) {
+    return sortedErrors(errors);
+  }
+
   if (!objectAt(errors, packet, "", SHAPES.packet)) {
-    return errors;
+    return sortedErrors(errors);
   }
 
   if (!hasOwn(packet, "contractVersion") || packet.contractVersion === undefined) {
@@ -410,22 +558,34 @@ export function validateWorkPacket(packet, options = {}) {
   }
 
   requiredString(errors, packet, "dispatchId", "dispatchId");
-  validateTicket(errors, packet.ticket, options);
+  validateTicket(errors, packet.ticket, validatedOptions);
   validateProject(errors, packet.project);
   validateDelivery(errors, packet.delivery);
   validateIntent(errors, packet.intent);
   validateSources(errors, packet.sources);
 
-  if (isObject(packet.ticket) && packet.ticket.version !== ticketVersion(packet)) {
-    error(errors, "ticket.version", "version_mismatch", "Ticket version does not match the approved packet snapshot.");
-  }
-  if (packet.dispatchId !== dispatchIdFor(packet)) {
-    error(errors, "dispatchId", "dispatch_id_mismatch", "Dispatch ID must match the ticket ID and ticket version.");
+  if (errors.length === optionErrorCount) {
+    if (packet.ticket.version !== ticketVersion(packet)) {
+      error(errors, "ticket.version", "version_mismatch", "Ticket version does not match the approved packet snapshot.");
+    }
+    if (packet.dispatchId !== dispatchIdFor(packet)) {
+      error(errors, "dispatchId", "dispatch_id_mismatch", "Dispatch ID must match the ticket ID and ticket version.");
+    }
   }
 
-  return errors.sort((left, right) =>
-    compareText(left.path, right.path) || compareText(left.code, right.code)
-  );
+  return sortedErrors(errors);
+}
+
+export function validateWorkPacket(packet, options = {}) {
+  try {
+    return validateWorkPacketValue(packet, options);
+  } catch {
+    return [{
+      path: "",
+      code: "invalid_structure",
+      message: "Packet could not be safely inspected.",
+    }];
+  }
 }
 
 export function validateReceipt(receipt, packet) {

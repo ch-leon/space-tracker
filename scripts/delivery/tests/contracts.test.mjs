@@ -47,6 +47,19 @@ function parseSingleJsonLine(stdout) {
   return JSON.parse(lines[0]);
 }
 
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function assertNoLeakage(result, rawInput, sentinels) {
+  const combinedOutput = `${result.stdout}${result.stderr}`;
+  for (const sentinel of sentinels) {
+    assert.doesNotMatch(combinedOutput, new RegExp(escapeRegex(sentinel)));
+  }
+  assert.doesNotMatch(combinedOutput, new RegExp(escapeRegex(rawInput)));
+  assert.doesNotMatch(combinedOutput, /(?:SyntaxError|TypeError|Error:|^\s*at\s)/m);
+}
+
 function packetWithIdentity() {
   const packet = clone(packetFixture);
   packet.ticket.version = ticketVersion(packet);
@@ -1072,7 +1085,9 @@ test("work-packet CLI returns stable contract errors with exit 1", () => {
 });
 
 test("work-packet CLI reports malformed and unreadable inputs as compact exit-2 errors", () => {
-  const malformed = temporaryJsonFiles({ "malformed.json": "{\n" });
+  const malformedSentinel = "PACKET_MALFORMED_JSON_SECRET_2f85c2";
+  const malformedInput = `{\"secret\":\"${malformedSentinel}`;
+  const malformed = temporaryJsonFiles({ "malformed.json": malformedInput });
   const missingPath = join(malformed.directory, "missing.json");
   try {
     const malformedResult = runNode(workPacketCli, [malformed.paths["malformed.json"]]);
@@ -1081,7 +1096,7 @@ test("work-packet CLI reports malformed and unreadable inputs as compact exit-2 
     const malformedOutput = parseSingleJsonLine(malformedResult.stdout);
     assert.equal(malformedOutput.valid, false);
     assert.equal(malformedOutput.errors[0].code, "invalid_json");
-    assert.doesNotMatch(malformedResult.stdout, /SyntaxError|at /);
+    assertNoLeakage(malformedResult, malformedInput, [malformedSentinel]);
 
     const missingResult = runNode(workPacketCli, [missingPath]);
     assert.equal(missingResult.status, 2);
@@ -1102,6 +1117,29 @@ test("work-packet CLI rejects invalid arguments with concise usage on stderr", (
     assert.equal(result.stdout, "");
     assert.equal(result.stderr, "Usage: node scripts/delivery/validate-work-packet.mjs WORK_PACKET_JSON\n");
     assert.doesNotMatch(result.stderr, /prompt|stdin/i);
+  }
+});
+
+test("work-packet CLI contract errors never echo secrets or full Notion page bodies", () => {
+  const secret = "PACKET_CONTRACT_SECRET_91e7d3";
+  const notionBody = "PACKET_NOTION_BODY_7ab42e_full_page_contents_must_not_echo";
+  const packet = clone(packetFixture);
+  packet.ticket.status = "Draft";
+  packet.intent.context = `${packet.intent.context} ${secret}`;
+  packet.leakage = { body: notionBody };
+  const files = temporaryJsonFiles({ "packet.json": packet });
+  try {
+    const rawInput = readFileSync(files.paths["packet.json"], "utf8");
+    const result = runNode(workPacketCli, [files.paths["packet.json"]]);
+    assert.equal(result.status, 1);
+    const output = parseSingleJsonLine(result.stdout);
+    assert.equal(output.valid, false);
+    assert.ok(output.errors.some(({ path, code }) => path === "ticket.status" && code === "not_ready"));
+    assert.ok(output.errors.some(({ path, code }) => path === "leakage" && code === "unexpected_field"));
+    assert.equal(result.stdout, `${JSON.stringify(output)}\n`);
+    assertNoLeakage(result, rawInput, [secret, notionBody]);
+  } finally {
+    files.cleanup();
   }
 });
 
@@ -1180,6 +1218,35 @@ test("receipt CLI reports malformed and unreadable inputs as compact exit-2 erro
     const missingOutput = parseSingleJsonLine(missingResult.stdout);
     assert.equal(missingOutput.valid, false);
     assert.equal(missingOutput.errors[0].code, "input_unreadable");
+  } finally {
+    files.cleanup();
+  }
+});
+
+test("receipt CLI contract errors never echo secrets or full Notion page bodies", () => {
+  const secret = "RECEIPT_CONTRACT_SECRET_63bf1a";
+  const notionBody = "RECEIPT_NOTION_BODY_80c9d4_full_page_contents_must_not_echo";
+  const receipt = clone(receiptFixture);
+  receipt.status = "Complete";
+  receipt.runId = secret;
+  receipt.leakage = { body: notionBody };
+  const files = temporaryJsonFiles({
+    "receipt.json": receipt,
+    "packet.json": packetFixture,
+  });
+  try {
+    const rawInput = readFileSync(files.paths["receipt.json"], "utf8");
+    const result = runNode(receiptCli, [
+      "--receipt", files.paths["receipt.json"],
+      "--packet", files.paths["packet.json"],
+    ]);
+    assert.equal(result.status, 1);
+    const output = parseSingleJsonLine(result.stdout);
+    assert.equal(output.valid, false);
+    assert.ok(output.errors.some(({ path, code }) => path === "status" && code === "unsupported_status"));
+    assert.ok(output.errors.some(({ path, code }) => path === "leakage" && code === "unexpected_field"));
+    assert.equal(result.stdout, `${JSON.stringify(output)}\n`);
+    assertNoLeakage(result, rawInput, [secret, notionBody]);
   } finally {
     files.cleanup();
   }

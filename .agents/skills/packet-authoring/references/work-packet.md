@@ -23,10 +23,12 @@ Non-goal identifiers are authoring metadata carried inside the `intent.outOfScop
 The canonical sequence is:
 
 ```text
-Inbox -> Draft -----------------------> Ready -> In progress -> Verifying -> Deploying -> Done
-             |                            |           |             |            |
-             v                            |           +-------------+------------+--> Blocked
-         Needs input -- resolved --------+
+Inbox -> Draft -- checklist + revalidation + Leon authorization --> Ready
+          |
+          `-> Needs input -- resolve --> Draft
+Ready -> In progress -> Verifying -> Deploying -> Done
+In progress/Verifying/Deploying -> Blocked
+Draft/Ready -> Cancelled
 ```
 
 | State | Meaning and legal movement |

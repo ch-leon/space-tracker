@@ -39,52 +39,68 @@ authorization step. Do not make unsupported claims about a platform or agent.
    branch/SHA, head ref, and current head SHA. The PR repository, base branch,
    and base SHA must equal `packet.project.repository`,
    `packet.project.baseBranch`, and `packet.project.baseCommit`. Distinguish
-   and record:
+   and record at runtime:
    `baseCommit` (packet base), `implementationCommit` (implementer's code
    commit), `evidenceCommit` (later implementation-evidence commit), and the
-   current pre-verifier PR head (normally `evidenceCommit`) as runtime values;
-   `evidenceCommit` and PR-head values are intentionally not fields in the v1
-   verifier artifact. Inspect the full
-   diff and commit ancestry from the packet base through the PR head. On the
-   every attempt, require `implementationCommit^ == packet.project.baseCommit`,
-   not merely ancestry. A retry must create a fresh direct-base implementation
-   commit in the new workspace required by `bounded-retry-and-debug`; otherwise
-   fail closed. Require the evidence commit's sole parent to be
+   current pre-verifier PR head (normally `evidenceCommit`); `evidenceCommit`
+   and PR-head values are intentionally not fields in the v1 verifier artifact.
+   Inspect the full diff and commit ancestry from the packet base through the
+   PR head. For every attempt, require
+   `implementationCommit^ == packet.project.baseCommit`, not merely ancestry.
+   A retry must create a fresh direct-base implementation commit in the new
+   workspace required by `bounded-retry-and-debug`; until that skill exists and
+   has produced immutable FAIL authorization, any attempt greater than `1` is
+   blocked. Require the evidence commit's sole parent to be
    `implementationCommit` and the current pre-verifier PR head to be that exact
-   evidence commit (or the explicitly declared equivalent stage). Require the
-   head ref/commit to match the verified evidence stage and the exact expected
-   path/parent set from `isolated-execution`; do not confuse an evidence commit
-   with the implementation commit.
+   evidence commit. Require the head ref/commit to match the verified evidence
+   stage and the exact expected path/parent set from `isolated-execution`; do
+   not confuse an evidence commit with the implementation commit.
 
-4. **Check committed evidence and scope.** In the same
+4. **Check committed evidence and scope.** Begin the review, and finish after
+   the verifier commit, with a clean worktree (`git status --porcelain` empty).
+   In the same
    `delivery/runs/<safe-dispatch-id>/` directory, require the exact paths
    `work-packet.json`, `implementation.json`, and
-   `implementation.json.sha256`. Extract the packet from the implementation
+   `implementation.json.sha256`; the verifier artifact must later be the exact
+   sibling path `verification.json`. Extract the packet from the implementation
    commit and byte/SHA-256 compare it with the approved source; validate that
    extracted blob. Recompute the canonical implementation JSON bytes and
    SHA-256, then compare the exact digest with `implementation.json.sha256`.
    Validate the implementation evidence and confirm its dispatch ID, attempt,
    packet digest, base, implementation commit, provider/run identity, and
    sorted changed-path list. Verify the PR contains only the expected packet,
-   implementation evidence/sidecar, explicitly permitted legacy summary paths,
-   and scoped implementation paths, with the expected commit parents. Reject
-   missing, rewritten, duplicated, unexpected, secret-bearing, or unrelated
-   paths.
+   implementation evidence/sidecar, the later verifier artifact, explicitly
+   permitted legacy summary paths, and scoped implementation paths, with the
+   exact commit parents. Reject missing, rewritten, duplicated, unexpected,
+   secret-bearing, or unrelated paths.
 
 5. **Map every acceptance criterion.** Create exactly one result for every
-   packet AC, with no missing, extra, duplicate, or renumbered IDs. Require an
-   objective `Automated`, `Visual`, or `Live` evidence record. The declared v1
-   AC result schema is exactly
-   `acceptanceCriteria[{id,verdict,method,evidence,evidenceUrl}]`; every
-   required AC evidence record must include a nonblank stable
-   HTTPS `evidenceUrl` (an approved access-controlled link is allowed only when
-   it is stable and non-sensitive). Automated evidence also needs command,
-   exit, and a concise artifact/hash; Visual evidence needs viewport/device,
-   reference or before/after comparison, and screenshot/video; Live evidence
-   needs deployed URL, journey/request, expected/actual result, and deployed
-   commit/version. The declared v1 check schema is exactly
-   `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactUrl}]`;
-   every required check must include a nonblank stable HTTPS `evidenceUrl`.
+   packet AC, with no missing, extra, duplicate, or renumbered IDs. Copy the
+   packet `id`, `method`, and `expectedEvidence` exactly; never relabel a
+   method or paraphrase its expected evidence. The declared v1 AC result schema
+   is exactly
+   `acceptanceCriteria[{id,verdict,method,expectedEvidence,evidenceUrl,evidence}]`.
+   `verdict` is exactly `PASS` or `FAIL`; `evidenceUrl` is a nonblank stable
+   safe HTTPS URL (an approved access-controlled link is allowed only when it
+   is stable and non-sensitive). `evidence` has exactly one key equal to the
+   method, and its value has the exact method-specific shape below:
+
+   - `Automated`: exactly `command`, `exit`, `outputSummary`, and
+     `artifactSha256`; `exit` is a safe integer and `artifactSha256` is either
+     a 64-character lowercase SHA-256 hex string or `null` only when no
+     artifact applies.
+   - `Visual`: exactly `viewport`, `device`, `referenceUrl`, `beforeUrl`,
+     `captureUrl`, and `comparison`; `referenceUrl` and `beforeUrl` are safe
+     HTTPS URLs or `null`, at least one is non-null, `captureUrl` is a required
+     safe HTTPS URL, and `comparison` explicitly states the observed
+     comparison.
+   - `Live`: exactly `deployedUrl`, `deployedCommit`, `journey`, `expected`,
+     and `actual`; `deployedUrl` is a safe HTTPS URL and `deployedCommit` must
+     equal the exact merged/deployed commit.
+
+   The declared v1 check schema is exactly
+   `requiredChecks[{name,status,command,exit,outputSummary,evidenceUrl,artifactSha256}]`;
+   every required check must include a nonblank stable safe HTTPS `evidenceUrl`.
    Re-run the declared deterministic command or journey in fresh context;
    do not accept “looks good”, “works”, a prompt response, or an unverifiable
    assertion. High-risk work also requires the declared deep review and
@@ -105,11 +121,10 @@ authorization step. Do not make unsupported claims about a platform or agent.
    The full `npm test` suite must pass; partial green, targeted green, a test
    command that did not run, warnings, existing failures, or a limitation is
    never `PASS`. Record each check's exact command, exit status, concise safe
-   output summary, and approved artifact reference. Make limitations explicit;
-   they do not satisfy a required check. An `artifactUrl` may be `null` only
-   where the Task 8 schema explicitly marks it optional and the required
-   `evidenceUrl` or safe artifact hash is present; never use `null` to avoid a
-   required evidence link.
+   output summary, and approved evidence URL. `artifactSha256` is a
+   64-character lowercase SHA-256 hex string when an artifact applies and is
+   `null` only when no artifact applies. Make limitations explicit; they do not
+   satisfy a required check.
 
 7. **Apply the review rubric and risk policy.** Review standards, specification,
    risk, and test quality using `.agent-loop/review-rubric.md`. Check labels and
@@ -137,9 +152,9 @@ JSON and contain exactly the contract needed by the Task 8 validator:
   "implementer": {"provider": "Cursor", "runId": "...", "runUrl": "https://cursor.com/runs/implementer-123"},
   "verifier": {"provider": "Cursor", "runId": "...", "runUrl": "https://cursor.com/runs/verifier-456"},
   "verdict": "PASS",
-  "acceptanceCriteria": [{"id": "AC-1", "verdict": "PASS", "method": "Automated", "evidence": "...", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789"}],
-  "requiredChecks": [{"name": "test", "status": "PASS", "command": "npm test", "exit": 0, "outputSummary": "...", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789"}],
-  "riskReview": {"risk": "Low", "deepReview": "not-required", "result": "PASS"},
+  "acceptanceCriteria": [{"id": "AC-1", "verdict": "PASS", "method": "Automated", "expectedEvidence": "Exit 0 and changed-file list", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "evidence": {"Automated": {"command": "git diff --check", "exit": 0, "outputSummary": "clean", "artifactSha256": null}}}],
+  "requiredChecks": [{"name": "test", "status": "PASS", "command": "npm test", "exit": 0, "outputSummary": "419 tests passed", "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/123456789", "artifactSha256": null}],
+  "riskReview": {"risk": "Low", "deepReview": "not-required", "evidenceUrl": null},
   "findings": [],
   "nextAction": null,
   "createdAt": "2026-01-01T00:00:00.000Z"
@@ -147,11 +162,15 @@ JSON and contain exactly the contract needed by the Task 8 validator:
 ```
 
 The JSON above is the declared v1 Task 8 schema: use these exact field names,
-including the two exact result-array shapes, and do not add nested `pr`, head,
-base-branch, or evidence-commit fields. When Task 8's repository validator
-lands, it becomes authoritative; until then this skill may be
-pressure-tested/document-reviewed, but live `PASS` publishing and the
-merge gate are blocked. `PASS` requires every AC and required check to pass,
+including the two exact result-array shapes and method-discriminated evidence;
+do not add nested `pr`, head, base-branch, or evidence-commit fields. The
+minimal `riskReview` shape is exactly `risk`, `deepReview`, and `evidenceUrl`:
+use `deepReview: "not-required"` with `evidenceUrl: null` only for Low/Medium
+work, and require `deepReview: "PASS"` plus a nonblank stable safe HTTPS
+`evidenceUrl` for High work. When Task 8's repository validator lands, it
+becomes authoritative; until then this skill may be
+pressure-tested/document-reviewed, but live `PASS` publishing and the merge
+gate are blocked. `PASS` requires every AC and required check to pass,
 identity and ancestry to be proven, risk/deep-review requirements satisfied,
 and all required environment evidence present. `FAIL` requires non-empty
 findings and a concrete `nextAction`. All run, PR, and required AC/check
@@ -166,19 +185,34 @@ implementation evidence. The verifier may commit only the exact
 `verification.json` path, in a later verifier commit whose sole parent is that
 captured pre-verifier PR head. Before committing, stage only that path and
 inspect `git diff --cached --name-only` and `git diff --cached --check`; reject
-any other staged path. Force-push is always forbidden. After the verifier commit
-exists, run the Task 8 CLI with the packet path, verification path,
-`--base-sha <packet.project.baseCommit>`, and `--head-sha <verifier-commit>`;
-the post-verifier head SHA is supplied by Git/CLI, not stored as an ambiguous
-artifact field. If that validator/CLI is unavailable, live `PASS` publishing
-remains blocked. Immediately before any non-force push, repeat the full
-identity, packet, ancestry, scope, risk, kill-switch, repository, and
-current-head fence; if it changed, stop and leave the artifact local. After a
-permitted non-force push, query the PR and remote ref and verify repository,
-base branch/SHA, head ref, head SHA, ancestry, parent, and exact path set: the
-new head must be the verifier commit whose sole parent is the captured
-pre-verifier head, not the earlier evidence commit. Do not modify code, product intent,
-implementation evidence, tests, packet, or other files. On `FAIL`, preserve the
-immutable artifact and stop; remediation uses a new bounded attempt. On
-`PASS`, stop before merge, deployment, smoke, status transition, or final
-receipt; the Delivery Manager performs those later gates.
+any other staged path. Force-push is always forbidden. Require a clean
+worktree, then extract `work-packet.json`, `implementation.json`,
+`implementation.json.sha256`, and `verification.json` from the `verifierCommit`
+into safe external temporary files and validate those exact committed bytes
+with the Task 8 CLI, using
+`--base-sha <packet.project.baseCommit>` and
+`--head-sha <verifier-commit>`. Verify the expected paths, commit parents,
+packet digest, implementation digest/sidecar, repository, and ancestry from
+those committed blobs; never use a mutable working-tree artifact as proof.
+If that validator/CLI is unavailable, live `PASS` publishing remains blocked.
+
+Immediately before the one permitted non-force push, mechanically require
+local `HEAD == verifierCommit`, `HEAD^ == capturedPreVerifierHead`, remote PR
+head still equals `capturedPreVerifierHead`, remote base ref still equals
+`packet.project.baseCommit`, the worktree is clean, and all packet, source,
+claim, authorization, attempt, budget, project-active, and kill-switch
+predicates are current. If any predicate changed, stop and leave the artifact
+local. After the push, query the PR and remote ref and verify repository, base
+branch/SHA, head ref, head SHA, ancestry, parent, and exact path set: the new
+head must be the verifier commit whose sole parent is the captured
+pre-verifier head, not the earlier evidence commit. Do not modify code, product
+intent, implementation evidence, tests, packet, or other files.
+
+A completed `FAIL` review must still create the immutable `FAIL`
+`verification.json` and, when the current authorized fence permits, commit and
+push it using the same exact-path protocol. If the fence blocks outward push,
+preserve the exact local artifact bytes and SHA-256 and require the Delivery
+Manager to append a `Blocked` record; never claim that the failure artifact was
+preserved remotely. On `FAIL`, stop after preservation; remediation uses a new
+bounded attempt. On `PASS`, stop before merge, deployment, smoke, status
+transition, or final receipt; the Delivery Manager performs those later gates.

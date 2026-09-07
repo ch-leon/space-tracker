@@ -1,0 +1,114 @@
+{
+  "contractVersion": 1,
+  "runId": "PP-1-preview-run-1",
+  "dispatchId": "PP-1:289c15dcad92453c4e25e6fb5d5cee49045db67658a6bc61b3f54f84b595ad19",
+  "attempt": 1,
+  "ticket": {
+    "id": "PP-1",
+    "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
+    "title": "Observable outcome",
+    "version": "289c15dcad92453c4e25e6fb5d5cee49045db67658a6bc61b3f54f84b595ad19"
+  },
+  "implementer": {
+    "id": "cursor-preview-implementer-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/fixture-preview-implementer"
+  },
+  "verifier": {
+    "id": "cursor-preview-verifier-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/fixture-preview-verifier"
+  },
+  "git": {
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "branch": "leon/pp-1-observable-outcome",
+    "baseCommit": "1111111111111111111111111111111111111111",
+    "headCommit": "4444444444444444444444444444444444444444",
+    "mergeCommit": "5555555555555555555555555555555555555555",
+    "prUrl": "https://github.com/ch-leon/space-tracker/pull/2"
+  },
+  "checks": [
+    {
+      "name": "delivery:check",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-delivery-check"
+    },
+    {
+      "name": "typecheck",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-typecheck"
+    },
+    {
+      "name": "lint",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-lint"
+    },
+    {
+      "name": "test",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-test"
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-build"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "status": "PASS",
+      "method": "Automated",
+      "expectedEvidence": "Exit 0 and changed-file list",
+      "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-test",
+      "evidence": {
+        "Automated": {
+          "command": "git diff --check",
+          "exit": 0,
+          "outputSummary": "Exit 0 and changed-file list",
+          "artifactSha256": null
+        }
+      }
+    },
+    {
+      "id": "AC-2",
+      "status": "PASS",
+      "method": "Live",
+      "expectedEvidence": "Deployed URL, commit, and smoke evidence",
+      "evidenceUrl": "https://preview.example.test/evidence/routine",
+      "evidence": {
+        "Live": {
+          "deployedUrl": "https://preview.example.test",
+          "deployedCommit": "5555555555555555555555555555555555555555",
+          "journey": "Open the deployed preview and complete the routine journey",
+          "expected": "The routine journey completes and reflects the approved outcome",
+          "actual": "The routine journey completed and reflected the approved outcome",
+          "result": "PASS"
+        }
+      }
+    }
+  ],
+  "deployment": {
+    "environment": "Preview",
+    "status": "PASS",
+    "url": "https://preview.example.test/deployments/555",
+    "commit": "5555555555555555555555555555555555555555"
+  },
+  "smoke": {
+    "environment": "Preview",
+    "status": "PASS",
+    "url": "https://preview.example.test",
+    "evidence": "HTTP 200 and approved routine journey passed",
+    "commit": "5555555555555555555555555555555555555555"
+  },
+  "rollback": {
+    "status": "not-required",
+    "undoPath": "Revert the documentation commit",
+    "evidence": null
+  },
+  "failureFingerprint": null,
+  "failure": null,
+  "status": "Passed",
+  "startedAt": "2026-09-05T01:00:00.000Z",
+  "finishedAt": "2026-09-05T01:45:00.000Z"
+}

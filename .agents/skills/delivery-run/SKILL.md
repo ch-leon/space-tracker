@@ -19,8 +19,10 @@ The adapter must prove that its GitHub, hosting, and Notion integrations can
 read immutable evidence, perform revision-checked compare-and-set (CAS)
 updates, enforce one active Space Tracker run, and retain append-only records.
 Notion views, prompts, delays, or a mutable checkout are not transactions. If
-the adapter cannot prove those properties, leave the run `Blocked` and do not
-claim delivery.
+the adapter cannot prove those properties, do not create or claim a run; if a
+run is already active, leave it active only under an explicit recoverable-state
+policy or terminalize it `Failed` with evidence and CAS the Work Item to
+`Blocked`. `Blocked` is a Work Item state, not a Delivery Run status.
 
 ## Immutable evidence gate
 
@@ -44,8 +46,25 @@ Reconcile exactly one attempt, never a convenient collection of latest files:
    the verifier. Confirm the verifier artifact is extracted from that exact
    committed head, the verifier is a fresh Cursor context distinct from the
    implementer, and the report overall verdict is `PASS` before any success
-   path. Validate the packet and verifier using their deterministic contracts.
-4. When the post-merge receipt bridge is available, invoke this exact command
+   path. The GitHub `delivery-verification` check must also have succeeded at
+   that exact `verifierHead`.
+4. In a clean detached temporary worktree or immutable blob context at
+   `verifierHead`, independently run the pre-merge verifier gate:
+
+   ```bash
+   node scripts/delivery/validate-verification.mjs \
+     --packet delivery/runs/<ticket.version>-attempt-<attempt>/work-packet.json \
+     --verification delivery/runs/<ticket.version>-attempt-<attempt>/verification.json \
+     --base-sha <packet.project.baseCommit> \
+     --head-sha <verifierHead>
+   ```
+
+   The command must validate the re-extracted committed blobs and exit exactly
+   `0` (valid), `1` (contract/evidence failure), or `2` (usage/input error).
+   Never substitute mutable checkout files, a local-only command, or a different
+   head. Until this verifier exists and passes, no operational terminal
+   `Passed` or `Done` is permitted; the old aggregate fixture is test-only.
+5. When the post-merge receipt bridge is available, invoke this exact command
    with the immutable sibling paths:
 
    ```bash
@@ -58,9 +77,10 @@ Reconcile exactly one attempt, never a convenient collection of latest files:
 
    Exit `0` is the only valid terminal PASS gate; exit `1` is contract or
    evidence failure and exit `2` is usage/input failure. Until the verifier and
-   this receipt bridge exist and pass, do not publish Preview/Production live
-   PASS or set the Work Item to `Done`. Never substitute an older two-argument
-   compatibility check for a terminal receipt.
+   this receipt bridge exist and pass, do not publish any operational terminal
+   `Passed` or set the Work Item to `Done` (including Local). The old
+   two-argument compatibility path is test-only and can never create a terminal
+   receipt.
 
 ## Reconciliation
 
@@ -75,57 +95,82 @@ Before writing a terminal record, independently read back and reconcile:
   live smoke URL/evidence and commit, plus rollback failed/restored versions
   and restore smoke where applicable.
 
-The PR base must equal the packet base. The PR head must equal the reviewed
-implementation/evidence head; the merged commit must be the actual merge
-commit and must contain that head as an ancestor. Preview and Production
-deployment and smoke commits must equal the merged commit. A URL, green local
-command, PR title, or bot assertion is not proof of any of these facts.
+The PR base must equal the packet base. The PR head must equal the exact
+verifier-only `verifierHead` reviewed by the fresh verifier. After merge,
+`receipt.git.headCommit` must equal `verifierHead`, the post-merge checkout
+`HEAD` must equal `receipt.git.mergeCommit`, and `verifierHead` must be a strict
+ancestor of (not equal to) that merge commit. Reconcile the exact PR base,
+head, and merge identity; do not accept a different head, an implementation
+commit mislabeled as verifier head, or a mutable branch tip. Preview and
+Production deployment and smoke commits must equal the merged commit. A URL,
+green local command, PR title, or bot assertion is not proof of any of these
+facts.
 
-For each packet AC, copy its stable ID, method, and expected evidence exactly
-and record the verifier result plus receipt evidence. `Automated` requires the
-command, exit code, output summary, and artifact digest. `Visual` requires the
-viewport/device, reference or before state, capture, comparison, and result.
-`Live` requires deployed URL, deployed commit, journey, expected, actual, and
-result. No AC may remain deferred in a terminal receipt. Local uses exactly
-`deployment: not-required` and `smoke: not-required`; it must not invent a URL
-or commit. Preview/Production require actual deployment and smoke PASS before
-Passed.
+For each packet AC, the receipt acceptance-criteria array must have exactly
+`{id,status,method,expectedEvidence,evidenceUrl,evidence}`. Copy `id`,
+`method`, and `expectedEvidence` byte-for-byte from both packet and verifier;
+reject missing, extra, duplicate, renamed, or paraphrased criteria. Every
+verifier `DEFERRED` Live AC must become receipt `status: PASS` with non-deferred
+Live evidence `{deployedUrl,deployedCommit,journey,expected,actual,result}` and
+`result: PASS`. There must be no `DEFERRED` in a terminal receipt, and
+`deployedCommit` must equal `deployment.commit`, `smoke.commit`, and
+`git.mergeCommit`. `Automated` requires command, exit code, output summary, and
+artifact digest. `Visual` requires viewport/device, reference or before state,
+capture, comparison, and result. Local uses exactly `deployment:
+not-required` and `smoke: not-required`; it must not invent a URL or commit.
+Preview requires deployment PASS and smoke PASS too; Production additionally
+requires the live smoke evidence before Passed.
 
 ## Append-only Delivery Run state machine
 
 There is one Delivery Run per `(dispatchId, attempt)`. Use CAS against the
 current run revision, fencing/owner token, run ID, packet version, dispatch ID,
-and attempt. The normal run states are:
+and attempt. The only Delivery Run statuses are:
 
 ```text
 Queued -> Implementing -> Verifying -> Deploying -> Passed
                                       |             |-> Failed
                                       |             |-> Rolled back
-                                      |             `-> Blocked
-                                      `----------------> Failed/Blocked
+                                      `----------------> Failed
 ```
 
-`Cancelled` is allowed only through an explicit Leon cancellation. `Blocked`
-may be used from any active state when the schema supports it. Local still
-passes through the delivery reconciliation gate; deployment and smoke are
-`not-required`. Every transition and event is a new append-only record with a
-monotonic `revision`, immutable UTC timestamp, actor/provider, fencing token,
-run/dispatch IDs, attempt, packet hash, and evidence or failure reference.
-Never delete, rewrite, truncate, or replace an event, receipt, artifact, or
-prior attempt.
+The enum is exactly `Queued`, `Implementing`, `Verifying`, `Deploying`,
+`Passed`, `Failed`, `Rolled back`, or `Cancelled`. `Blocked` is never a run
+status: a blocker either leaves an active run state only when the adapter's
+explicit recovery policy says it is recoverable, or terminalizes the run
+`Failed` and CASes the Work Item to `Blocked`. `Cancelled` is allowed only
+through an explicit Leon cancellation. Local still passes through the delivery
+reconciliation gate; deployment and smoke are `not-required`. Every transition
+and event is a new append-only record with a monotonic `revision`, immutable
+UTC timestamp, actor/provider, fencing token, run/dispatch IDs, attempt, packet
+hash, and evidence or failure reference. Never delete, rewrite, truncate, or
+replace an event, receipt, artifact, or prior attempt.
 
 The terminal ledger record is the retry anchor. Bind it to the attempt,
 `verifierCommit`, verification blob SHA, controlled `failureFingerprint` (when
 failed), PR URL/head, run ID, terminal revision/status, dispatch ID, and the
 original Leon `Ready` authorizer, authorization time, and ticket version.
+Before a bounded retry, consume only the immediate prior terminal verifier
+`FAIL`: re-extract its committed verification blob and recheck every one of
+those ledger anchors, including attempt, verifier commit/blob digest, failure
+fingerprint, PR/head, terminal run/revision/status, dispatch ID, and original
+Ready authorization. A missing, rewritten, stale, or mismatched anchor blocks
+the retry. A valid retry uses `retryAuthorization` and CAS-transitions the
+current Work Item from `Blocked` to `In progress` without marking `Ready`
+again; the retained Ready packet is unchanged. Any hashed packet/scope/source
+change returns the item to `Draft` and requires fresh Leon authorization.
 Retry only through `bounded-retry-and-debug`; create a new attempt/run,
 workspace, branch, artifacts, and PR while preserving the old terminal bytes.
 
-Same-terminal invocation is idempotent: return the existing receipt only when
-its bytes, digest, terminal state, and identity anchors match. Any mismatch,
-concurrent writer, lost fencing token, or ambiguous external result blocks the
-run and leaves prior records unchanged. Do not use idempotency as permission to
-rewrite a conflicting receipt.
+An active duplicate invocation with the same `(dispatchId, attempt)` returns
+or resumes the existing run. It creates no new run, agent, PR, claim, or status
+rewrite. A different packet/hash, run identity, owner, or other conflicting
+claim terminalizes the new operation `Failed` (or leaves the existing run
+active under its recovery policy), CASes the Work Item `Blocked`, and preserves
+the original run. Same-terminal invocation is idempotent: return the existing
+receipt only when its bytes, digest, terminal state, and identity anchors match.
+Any mismatch, concurrent writer, lost fencing token, or ambiguous external
+result is a blocker, not permission to rewrite a conflicting receipt.
 
 ## Ticket transitions and terminal rules
 
@@ -134,27 +179,33 @@ then CAS the item to `In progress`. Move it to `Verifying` only after the PR
 and implementation evidence exist, and to `Deploying` only after required CI
 and independent verifier PASS. Read the item back after every CAS.
 
-Only a receipt-validator exit `0` and terminal run `Passed` may CAS the Work
-Item to `Done`; read it back and verify the final revision, run, and packet
-version. `Done` is forbidden when any applicable merge commit, exact deployed
-commit/version, AC result/evidence, required check, distinct verifier PASS,
-smoke result, rollback/undo path, or receipt-validation proof is absent. The
-Local exception is only its declared not-required deployment/smoke shape;
-rollback policy and undo path remain required.
+Only the full post-merge receipt-validator exit `0` and terminal run `Passed`
+may CAS the Work Item to `Done`; read it back and verify the final revision,
+run, and packet version. This remains forbidden for Local until the verifier
+and receipt bridge exist and pass. `Done` is forbidden when any applicable
+merge commit, exact deployed commit/version, AC result/evidence, required
+check, distinct verifier PASS, smoke result, rollback/undo path, or
+receipt-validation proof is absent. The Local exception is only its declared
+not-required deployment/smoke shape; rollback policy and undo path remain
+required.
 
 Never report deployment or smoke failure as Passed. For an authorized rollback
 pipeline, the Delivery Manager observes and reconciles it but does not itself
 deploy, merge, or roll back. Verify the restored version and restore smoke,
 record both failed and restored versions, write terminal `Rolled back`, and
 CAS the Work Item to `Blocked`. If rollback is unavailable, fails, or cannot
-be verified, write `Blocked` or `Failed` with the exact actionable evidence and
-preserve the failed release record.
+be verified, terminalize the run `Failed` with the exact actionable evidence,
+CAS the Work Item to `Blocked`, and preserve the failed release record.
 
 Verifier FAIL, invalid evidence, missing CI, adapter failure, source conflict,
 kill switch, budget exhaustion, or unknown dispatch/deployment outcome blocks
-the current attempt. Route eligible implementation/verification failures to a
-bounded fresh retry; otherwise escalate to Leon with the smallest decision and
-the preserved evidence. Never make a changed packet Ready again, widen scope,
+the current attempt. Keep a run active only for an explicitly recoverable
+condition; otherwise terminalize it `Failed` and CAS the Work Item to
+`Blocked`. Route eligible implementation/verification failures to a bounded
+fresh retry; otherwise escalate to Leon with the smallest decision and the
+preserved evidence. The Delivery Manager cannot change scope or ACs, mark
+`Ready`, accept its own unsupported assertion, write code, self-verify, merge,
+deploy, or roll back. Never make a changed packet Ready again, widen scope,
 raise limits, silently retry, or overwrite a failed run.
 
 ## Non-developer receipt

@@ -81,6 +81,7 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 ## Evidence and receipts
 
 - For `leon/pp-*` pull requests, the authoritative committed portable packet and verifier artifacts are `delivery/runs/<safe-dispatch-id>/work-packet.json` and `delivery/runs/<safe-dispatch-id>/verification.json`, exactly as the future pull-request gate expects.
+- For contract v1, `<safe-dispatch-id>` is `<ticket.version>-attempt-<delivery.attempt>`, derived from the validated packet: `<ticket.version>` is a 64-character lowercase hexadecimal version and `<delivery.attempt>` is a safe integer. Use this value as the directory component, never raw ticket or user path text; each retry attempt therefore has its own directory.
 - `.agent-loop/runs/<run-id>/` remains the linked legacy/orchestration summary and evidence record. It must reference the authoritative portable artifacts rather than replace them; artifacts do not need to be duplicated across both locations.
 - Record the exact packet version, run, branch, base and head commits, checks, acceptance-criteria results, verifier identity and verdict, deployment/smoke evidence, known limitations, and rollback or undo path.
 - The receipt is an append-only Delivery Run in Notion with links to authoritative GitHub, run, and hosting evidence. If a repository receipt is created, keep it under `.agent-loop/runs/` and link it. Receipts describe the observable product or operational outcome in plain language and are not a substitute for the authoritative Notion intent or Git artifacts.

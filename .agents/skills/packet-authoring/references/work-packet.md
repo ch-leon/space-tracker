@@ -35,7 +35,7 @@ Inbox -> Draft -> Needs input -> Ready -> In progress -> Verifying -> Deploying 
 | `Inbox` | Captured but not shaped; move to `Draft` for authoring. |
 | `Draft` | Intent is being refined; move to `Needs input` for a missing decision/prerequisite, or to `Ready` only after Leon authorizes a complete validated snapshot. |
 | `Needs input` | A named decision or prerequisite is missing; when resolved, return to `Draft`, then revalidate and obtain Leon’s authorization. |
-| `Ready` | Leon-authorized immutable snapshot awaiting one atomic claim; move to `In progress`, or back to `Draft` if revalidation finds a stale hash/source or changed scope. |
+| `Ready` | Leon-authorized immutable snapshot awaiting one atomic claim; move to `In progress`, or back to `Draft` if revalidation finds stale inputs or changed scope. An authoritative-source conflict stops dispatch and moves to `Blocked` or `Needs input` as appropriate. |
 | `In progress` | A dispatch claim and active Delivery Run exist; move to `Verifying` when implementation produces its PR, or `Blocked` on a specific failure. |
 | `Verifying` | A fresh verifier is checking the exact implementation; move to `Deploying` only after required checks and review pass, otherwise `Blocked`. |
 | `Deploying` | The approved merged commit is being released; move to `Done` only after required smoke and receipt evidence pass, otherwise `Blocked`. |
@@ -43,7 +43,11 @@ Inbox -> Draft -> Needs input -> Ready -> In progress -> Verifying -> Deploying 
 | `Done` | Terminal successful outcome with a complete receipt. |
 | `Cancelled` | Terminal Leon decision not to deliver; `Draft` or `Ready` may be cancelled, while active work is blocked first. |
 
-Only Leon may move a Work Item to `Ready`. A Product Manager or Delivery Manager may prepare, validate, or report a proposed state but may not create the human authorization. A changed hashed field, source conflict, or stale base/source check clears prior authorization and dispatch identity and returns the item to `Draft`; it never silently updates the approved packet.
+Only Leon may move a Work Item to `Ready`. A Product Manager or Delivery Manager may prepare, validate, or report a proposed state but may not create the human authorization.
+
+**Stale-input rule:** a changed ticket hash, base commit, source version, or scope clears prior authorization and dispatch identity and returns the item to `Draft`; it never silently updates the approved packet. Leon must authorize the newly validated snapshot.
+
+**Conflict rule:** an actual disagreement between authoritative sources (for example, Notion product intent versus a Git technical plan) stops dispatch. Move to `Needs input` when a specific product decision is required, or `Blocked` when the conflict prevents safe progress for another reason. Link both conflicting sources, preserve the evidence, and ask Leon for the smallest decision needed; never choose a source by convenience.
 
 ### Ready invariants
 

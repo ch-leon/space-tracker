@@ -1,0 +1,80 @@
+{
+  "contractVersion": 1,
+  "runId": "PP-1-run-1",
+  "dispatchId": "",
+  "attempt": 1,
+  "ticket": {
+    "id": "PP-1",
+    "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
+    "title": "Observable outcome",
+    "version": ""
+  },
+  "implementer": {
+    "id": "cursor-implementer-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/fixture-implementer"
+  },
+  "verifier": {
+    "id": "cursor-verifier-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/fixture-verifier"
+  },
+  "git": {
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "branch": "leon/pp-1-observable-outcome",
+    "baseCommit": "1111111111111111111111111111111111111111",
+    "headCommit": "2222222222222222222222222222222222222222",
+    "mergeCommit": "3333333333333333333333333333333333333333",
+    "prUrl": "https://github.com/ch-leon/space-tracker/pull/1"
+  },
+  "checks": [
+    {
+      "name": "typecheck",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-typecheck"
+    },
+    {
+      "name": "lint",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-lint"
+    },
+    {
+      "name": "test",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-test"
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-build"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "status": "PASS",
+      "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-test",
+      "evidence": "Exit 0 and changed-file list"
+    }
+  ],
+  "deployment": {
+    "environment": "Local",
+    "status": "not-required",
+    "url": null,
+    "commit": null
+  },
+  "smoke": {
+    "environment": "Local",
+    "status": "not-required",
+    "url": null,
+    "evidence": null
+  },
+  "rollback": {
+    "status": "not-required",
+    "undoPath": "Revert the documentation commit",
+    "evidence": null
+  },
+  "status": "Passed",
+  "startedAt": "2026-09-05T01:00:00.000Z",
+  "finishedAt": "2026-09-05T01:30:00.000Z"
+}

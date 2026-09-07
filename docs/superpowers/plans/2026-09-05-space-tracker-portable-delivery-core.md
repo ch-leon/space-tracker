@@ -4,13 +4,15 @@
 
 **Goal:** Give Grok, Cursor, Claude, and GPT one repository-owned delivery contract that deterministically rejects stale, incomplete, duplicate, or unsupported work and evidence.
 
-**Architecture:** Platform-neutral guidance lives in `AGENTS.md` and three project skills. Plain Node.js ESM modules canonicalize and validate immutable JSON work packets and append-only delivery receipts. The new layer maps to existing `.agent-loop/` policy by reference and does not replace `CLAUDE.md`.
+**Architecture:** Platform-neutral guidance lives in `AGENTS.md` and six narrowly scoped project skills. Plain Node.js ESM modules canonicalize and validate immutable JSON work packets, claims, verification artifacts, and append-only delivery receipts. Thin Grok and Cursor adapters consume this repository-owned contract; the new layer maps to existing `.agent-loop/` policy by reference and does not replace `CLAUDE.md`.
 
 **Tech Stack:** Node.js built-in `node:test`, ES modules, JSON fixtures, Markdown skills, Git/GitHub, existing npm/Vitest/TypeScript quality checks.
 
 **Spec:** [`docs/superpowers/specs/2026-09-05-grok-portfolio-delivery-system-design.md`](../specs/2026-09-05-grok-portfolio-delivery-system-design.md)
 
 **2026-09-06 operating amendment — USER DECISION / USER-CONFIRMED, not new account observations:** Follow the [dated operating decision](../specs/2026-09-05-grok-portfolio-delivery-system-design.md#2026-09-06-operating-decision-and-evidence-classes). Repository: `ch-leon/space-tracker`; clean setup branch: `leon/pp-delivery-system` from `origin/main` at `b29fc370a86dab84148e56677a56bbeb9e3510ab`. Future ticket branches use `leon/pp-<ticket-id>-<slug>` unless the integration requires an exact generated name. The old feature branch is only an import source. Shared Grok computing is an accepted operational constraint, not a security/isolation boundary. Use explicit Bot identity/remit, exact Space Tracker Notion/repo starting locations, and allowlists; never access or reuse unrelated projects. Leon confirms Grok Notion/Git access, but exact scoped routing and native Grok-to-Cursor delegation remain **UNKNOWN**. Plan 1 is **CONDITIONAL**; Plan 2 remains held until one safe documentation-only handoff proves those capabilities. This amendment authorizes no product-code edits, merge, deployment, secrets changes, or other irreversible actions; later plan steps remain gated.
+
+**2026-09-07 topology amendment — USER APPROVED:** Build six portable skills: `packet-authoring`, `claim-and-dispatch`, `isolated-execution`, `verify-and-review`, `bounded-retry-and-debug`, and `delivery-run`. `Space Tracker Product Manager` may use only the authoring/context path. `Space Tracker Delivery Manager` may validate, claim, dispatch, orchestrate verification, enforce retry limits, and publish receipts. Fresh Cursor agents implement and verify. Neither Grok Bot may mark `Ready`, implement code, approve its own evidence, merge, or deploy.
 
 ---
 
@@ -19,11 +21,14 @@
 | File | Responsibility |
 |---|---|
 | `AGENTS.md` | Platform-neutral repository entrypoint and precedence rules |
-| `.agents/skills/deliver-ready-ticket/SKILL.md` | Implement one authorized immutable packet |
-| `.agents/skills/deliver-ready-ticket/references/work-packet.md` | JSON field contract and lifecycle |
-| `.agents/skills/deliver-ready-ticket/references/evidence-contract.md` | Evidence requirements by AC method/risk/environment |
-| `.agents/skills/verify-delivery/SKILL.md` | Fresh-context independent PASS/FAIL review |
-| `.agents/skills/publish-delivery-receipt/SKILL.md` | Reconcile GitHub/deploy evidence and close a run |
+| `.agents/skills/packet-authoring/SKILL.md` | Convert product intent into a complete versionable work packet |
+| `.agents/skills/packet-authoring/references/work-packet.md` | JSON field contract, hashed fields, and lifecycle |
+| `.agents/skills/packet-authoring/references/evidence-contract.md` | Evidence requirements by AC method/risk/environment |
+| `.agents/skills/claim-and-dispatch/SKILL.md` | Validate Ready authority, kill switch, hash, budget, and atomic claim |
+| `.agents/skills/isolated-execution/SKILL.md` | Implement one validated packet in an isolated Cursor workspace and open a PR |
+| `.agents/skills/verify-and-review/SKILL.md` | Fresh-context exact-commit PASS/FAIL review |
+| `.agents/skills/bounded-retry-and-debug/SKILL.md` | Diagnose verification failures within attempt, time, and cost limits |
+| `.agents/skills/delivery-run/SKILL.md` | Reconcile evidence and maintain append-only run/receipt records |
 | `scripts/delivery/lib/contracts.mjs` | Canonicalization, hashing, work-packet and receipt validation |
 | `scripts/delivery/validate-work-packet.mjs` | CLI validator for dispatch input |
 | `scripts/delivery/validate-receipt.mjs` | CLI validator for terminal evidence |
@@ -392,27 +397,30 @@ git add AGENTS.md
 git commit -m "docs(agents): add portable Space Tracker contract"
 ```
 
-### Task 6: Add the three portable skills
+### Task 6: Add the six portable skills
 
 **Files:**
-- Create: `.agents/skills/deliver-ready-ticket/SKILL.md`
-- Create: `.agents/skills/deliver-ready-ticket/references/work-packet.md`
-- Create: `.agents/skills/deliver-ready-ticket/references/evidence-contract.md`
-- Create: `.agents/skills/verify-delivery/SKILL.md`
-- Create: `.agents/skills/publish-delivery-receipt/SKILL.md`
+- Create: `.agents/skills/packet-authoring/SKILL.md`
+- Create: `.agents/skills/packet-authoring/references/work-packet.md`
+- Create: `.agents/skills/packet-authoring/references/evidence-contract.md`
+- Create: `.agents/skills/claim-and-dispatch/SKILL.md`
+- Create: `.agents/skills/isolated-execution/SKILL.md`
+- Create: `.agents/skills/verify-and-review/SKILL.md`
+- Create: `.agents/skills/bounded-retry-and-debug/SKILL.md`
+- Create: `.agents/skills/delivery-run/SKILL.md`
 
-- [ ] **Step 1: Write `deliver-ready-ticket`**
+- [ ] **Step 1: Write `packet-authoring` and its references**
 
 Frontmatter:
 
 ```yaml
 ---
-name: deliver-ready-ticket
-description: Implement one validated Space Tracker work packet on an isolated branch and open a PR with complete evidence.
+name: packet-authoring
+description: Convert Space Tracker product intent into a complete, objectively verifiable, versionable work packet without authorizing or dispatching it.
 ---
 ```
 
-The procedure must require: read `AGENTS.md`; run the packet CLI before any edit; verify exact base commit; inspect dirty state; create isolation; follow the linked plan; demonstrate red-first behavior for code changes; run required checks; write an implementation evidence JSON artifact; open a PR; stop before self-verification or merge.
+Require stable `AC-N` and `NG-N` identifiers, observable results, a verification method and expected evidence for each AC, explicit scope/non-scope, dependencies, decisions, risk, environment, executor, retry/cost limits, rollback policy, repository/base/workflow commits, and authoritative source versions. Output remains `Draft`; the skill must not set `Ready`, create a run, or dispatch an executor.
 
 - [ ] **Step 2: Write the work-packet and evidence references**
 
@@ -424,7 +432,24 @@ The procedure must require: read `AGENTS.md`; run the packet CLI before any edit
 - High risk → deep review plus risk-specific checks;
 - rollback → failed/restored versions and restore verification.
 
-- [ ] **Step 3: Write `verify-delivery`**
+- [ ] **Step 3: Write `claim-and-dispatch`**
+
+Frontmatter description must state that it runs only for a Leon-authorized `Ready` packet. Require: kill switch off; exact authorizer and authorization timestamp; recomputed packet hash; current source versions; supported risk/environment/executor; retry and cost budget; no unresolved dependency; no other active Space Tracker run; and an atomic `ticket ID + packet hash` claim. A matching active claim returns the existing run without creating another. A changed hash returns the ticket to `Draft` and clears the stale authorization. The skill creates a unique run ID and immutable packet snapshot but never implements code.
+
+- [ ] **Step 4: Write `isolated-execution`**
+
+Frontmatter:
+
+```yaml
+---
+name: isolated-execution
+description: Implement one validated Space Tracker work packet in an isolated workspace and open a scoped PR with complete implementation evidence.
+---
+```
+
+Require: read `AGENTS.md`; run the packet CLI before edits; verify the exact base commit; inspect dirty state; create an isolated branch/worktree/Cloud Agent; follow the linked plan; demonstrate red-first behavior for behavioral code changes; run the required checks; write an implementation evidence artifact; open a PR; and stop before self-verification, merge, or deployment.
+
+- [ ] **Step 5: Write `verify-and-review`**
 
 Frontmatter description must say it is for a fresh context that did not implement the change. Require:
 
@@ -438,11 +463,15 @@ Frontmatter description must say it is for a fresh context that did not implemen
 8. emit strict PASS or FAIL JSON;
 9. make no code fixes in the verifier run.
 
-- [ ] **Step 4: Write `publish-delivery-receipt`**
+- [ ] **Step 6: Write `bounded-retry-and-debug`**
+
+Require: consume one immutable FAIL artifact; reproduce/minimise the failure; state falsifiable hypotheses; fix the root cause in a fresh implementation attempt; add a regression test when applicable; preserve all previous runs; and stop when the ticket's attempt, time, or cost limit is reached. Product ambiguity, source conflict, security risk, unsupported access, and repeated failure escalate to Leon rather than being guessed around.
+
+- [ ] **Step 7: Write `delivery-run`**
 
 Require immutable input evidence, reconciliation against GitHub and hosting, `validate-receipt.mjs`, append-only Delivery Run creation/update rules, and ticket transition rules. Explicitly forbid `Done` when merge, deployed commit, required AC, smoke, or rollback evidence is missing.
 
-- [ ] **Step 5: Validate skill structure**
+- [ ] **Step 8: Validate skill structure**
 
 Run:
 
@@ -451,13 +480,13 @@ find .agents/skills -type f -maxdepth 4 -print | sort
 rg -n "^name:|^description:|validate-work-packet|validate-receipt|fresh|PASS|FAIL|Code Heroes" .agents/skills
 ```
 
-Expected: five files exist; all three `SKILL.md` files have frontmatter and the required gates are findable.
+Expected: eight files exist; all six `SKILL.md` files have frontmatter and the required gates are findable.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
 git add .agents/skills
-git commit -m "feat(agents): add portable delivery skills"
+git commit -m "feat(agents): add focused portable delivery skills"
 ```
 
 ### Task 7: Map the existing agent loop to the contract

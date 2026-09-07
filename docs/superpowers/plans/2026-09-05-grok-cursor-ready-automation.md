@@ -4,13 +4,15 @@
 
 **Goal:** Prove that Leon can authorize one valid Space Tracker ticket in Notion and Grok can coordinate Cursor implementation, fresh verification, gated merge, deployment, live smoke, rollback when needed, and a non-technical receipt.
 
-**Architecture:** One narrowly scoped Grok Personal Projects Coordinator creates deterministic dispatch IDs and immutable work packets. Cursor performs implementation and verification in separate Cloud Agent runs. A repository validator and GitHub check block delivery branches until a valid verifier artifact exists. Manual/on-demand dispatch is proven through four rungs before a quiet Ready-scanning routine is enabled.
+**Architecture:** `Space Tracker Product Manager` prepares product context and Draft work packets; `Space Tracker Delivery Manager` alone validates Leon-authorized Ready packets, claims them, and coordinates delivery. Cursor performs implementation and verification in separate fresh Cloud Agent runs. Repository validators and GitHub checks block delivery branches until the required independent evidence exists. Manual/on-demand dispatch is proven through four rungs before a quiet Ready-scanning routine is enabled for the Delivery Manager.
 
 **Tech Stack:** Grok Bot, Grok skills/routines, Notion, Cursor Cloud Agents, GitHub Actions/API, Node.js ESM, repository `.agents/skills/`, Vercel, JSON evidence.
 
 **Spec:** [`docs/superpowers/specs/2026-09-05-grok-portfolio-delivery-system-design.md`](../specs/2026-09-05-grok-portfolio-delivery-system-design.md)
 
 **2026-09-06 operating amendment — USER DECISION / USER-CONFIRMED, not new account observations:** Follow the [dated operating decision](../specs/2026-09-05-grok-portfolio-delivery-system-design.md#2026-09-06-operating-decision-and-evidence-classes). Repository: `ch-leon/space-tracker`; clean setup branch: `leon/pp-delivery-system` from `origin/main` at `b29fc370a86dab84148e56677a56bbeb9e3510ab`. Future ticket branches use `leon/pp-<ticket-id>-<slug>` unless the integration requires an exact generated name. The old feature branch is only an import source. Shared Grok computing is an accepted operational constraint, not a security/isolation boundary. Use explicit Bot identity/remit, exact Space Tracker Notion/repo starting locations, and allowlists; never access or reuse unrelated projects. Leon confirms Grok Notion/Git access, but exact scoped routing and native Grok-to-Cursor delegation remain **UNKNOWN**. Plan 1 is **CONDITIONAL**; Plan 2 remains held until one safe documentation-only handoff proves those capabilities. This amendment authorizes no product-code edits, merge, deployment, secrets changes, or other irreversible actions; later plan steps remain gated.
+
+**2026-09-07 topology amendment — USER APPROVED:** The pilot uses two persistent Grok Bots with different stable jobs. The Product Manager owns intent and Draft quality. The Delivery Manager owns Ready validation, locking, Cursor delegation, verification orchestration, retries, and receipts. Fresh Cursor agents implement and verify. Bot separation is for role/context clarity, not security; both Bots share Leon's Grok computer.
 
 ---
 
@@ -43,49 +45,55 @@ Expected: all commands exit `0`, and the workflow exposes the stable `delivery-v
 
 Inspect the production branch's required checks and confirm both the existing CI suite and `delivery-verification` are enforced before autonomous merge. If either is absent, stop before creating the Grok Bot.
 
-### Task 2: Create the thin Grok coordinator skill
+### Task 2: Configure the two Grok Bots and thin adapters
 
-**External changes:** one Grok Bot and one saved skill; no routine yet.
+**External changes:** reconfigure the existing Space Tracker Bot, create one additional Bot, and save two thin adapter skills; no routine yet.
 
-- [ ] **Step 1: Create one personal-project Bot**
+- [ ] **Step 1: Reconfigure the existing Delivery Bot**
 
-Name: `Personal Projects Coordinator`.
+Rename `Space Tracker Delivery` to `Space Tracker Delivery Manager`. Its profile must state the single outcome: deliver only Leon-authorized Ready Space Tracker work through immutable packets and independent evidence. Enable only the audited personal Notion control-plane pages, `ch-leon/space-tracker`, Cursor Cloud Agent delegation, and the selected Space Tracker hosting project when later required. It must not prepare product scope, mark `Ready`, implement code, accept its own unsupported claims, merge, deploy, or access/reuse unrelated projects.
 
-Define the Bot's explicit identity/remit and exact starting locations: Space Tracker Notion page `3a70870d-4c44-81ad-818d-f915d7c0f4ac` and `ch-leon/space-tracker` on the declared branch/base. Use least-privilege grants where available and an operational allowlist containing only:
+Record its Bot ID/URL, exact remit, starting locations, enabled skills, allowlists, and observed connector scopes in `docs/operations/grok-portfolio/grok-cursor-verification.md`.
 
-- the audited personal Notion project/control-plane pages;
-- `ch-leon/space-tracker` GitHub repository;
-- Cursor delegation required for Cloud Agent runs;
-- the selected Space Tracker hosting project when deployment monitoring requires it.
+- [ ] **Step 2: Create the Product Manager Bot**
 
-Do not connect to or reuse Code Heroes accounts, repositories, Notion roots, email, Slack, or unrelated cloud drives for the pilot. Shared-environment visibility alone is not a blocker. Stop if the Bot accesses, reuses, writes to, or routes pilot work through unrelated Code Heroes data or credentials. Record the Bot ID/URL, remit, starting locations, allowlists, and observed connection scopes in `docs/operations/grok-portfolio/grok-cursor-verification.md`.
+Name: `Space Tracker Product Manager`.
 
-- [ ] **Step 2: Create the saved skill**
+Its profile must state the single outcome: keep Space Tracker product context and Draft work ready for Leon's decisions. It may read/write only the audited Space Tracker Product Documents, Work Items in `Inbox`, `Draft`, or `Needs input`, and the registered `ch-leon/space-tracker` product/technical sources. It may turn Leon's rough ideas into Draft tickets and propose ACs, non-goals, dependencies, risks, and verification methods. It must not mark `Ready`, create a Delivery Run, dispatch Cursor, edit product code, merge, deploy, or access/reuse unrelated projects.
 
-Name: `Deliver a Ready personal-project ticket`.
+Record the same identity, remit, starting-location, skill, allowlist, and scope evidence as for the Delivery Manager.
+
+- [ ] **Step 3: Save the Product Manager adapter**
+
+Name: `Prepare Space Tracker work packet`.
+
+The adapter must read the versioned `AGENTS.md`, `.agents/skills/packet-authoring/SKILL.md`, its two references, and the current workflow commit. It fetches the exact Space Tracker Project, Product Documents, decisions, dependencies, and Work Item; creates or refines only Draft-state content; labels every AC and non-goal; proposes the smallest question when intent is ambiguous; and returns a linked summary to Leon. It never computes authorization, sets `Ready`, claims work, creates a run, or delegates Cursor.
+
+- [ ] **Step 4: Save the Delivery Manager adapter**
+
+Name: `Deliver a Ready Space Tracker ticket`.
 
 Its instructions must be a thin adapter with this ordered procedure:
 
-1. Read the versioned `AGENTS.md`, `.agents/skills/deliver-ready-ticket/SKILL.md`, work-packet reference, and current workflow commit from the target repository.
+1. Read the versioned `AGENTS.md`, `.agents/skills/claim-and-dispatch/SKILL.md`, `isolated-execution`, `verify-and-review`, `bounded-retry-and-debug`, `delivery-run`, packet/evidence references, and current workflow commit.
 2. Fetch the exact Notion Work Item, Project, linked Product Documents, dependencies, and Active Run.
 3. Exit silently if no item was explicitly supplied or no Ready item exists.
-4. Reject Code Heroes scope, an active kill switch, non-Ready state, authorizer other than Leon's audited Notion user ID, missing authorization time, invalid AC readiness, incomplete fields, unresolved dependencies/decisions, unsupported executor/environment, or another active Space Tracker run.
+4. Reject unrelated-project scope, an active kill switch, non-Ready state, authorizer other than Leon's audited Notion user ID, missing authorization time, invalid AC readiness, incomplete fields, unresolved dependencies/decisions, unsupported executor/environment, or another active Space Tracker run.
 5. Build canonical work-packet JSON and run `validate-work-packet.mjs` in a clean checkout at the declared workflow commit.
-6. Query Delivery Runs for the deterministic dispatch ID. If one exists, link/report it and exit without creating another run.
+6. Atomically claim `ticket ID + packet hash`. If a matching run exists, link/report it and exit without creating another run.
 7. Re-fetch the ticket. If source values differ, return it to Draft, clear authorization/dispatch fields, and explain the stale field.
-8. Write the deterministic dispatch ID to the ticket, re-fetch, and confirm it remains exact.
-9. Create one Queued Delivery Run and relate it as Active Run; then change the ticket to In progress.
-10. Start one Cursor implementer run with the immutable packet, exact base commit, `deliver-ready-ticket` skill, and `leon/pp-<ticket-id>-<slug>` branch unless the ticketing integration requires an exact generated name.
-11. Store the Cursor run identity/link; monitor until PR/evidence or failure.
-12. Start a distinct fresh Cursor verifier run with the packet, PR, diff, and `verify-delivery` skill.
-13. On FAIL, preserve the artifact, create a new attempt/run within the retry limit, and return findings to a fresh implementer attempt. Never overwrite the failed run.
-14. On PASS, require CI and `delivery-verification`, then merge using the configured squash path.
-15. Monitor deployment, run HTTP and browser smoke, invoke authorized rollback on live failure, validate the receipt, update the append-only run, and transition the ticket.
-16. Never move a ticket to Ready. Never mark Done when required evidence is missing.
+8. Create one Queued Delivery Run and relate it as Active Run; then change the ticket to In progress.
+9. Start one Cursor implementer run with the immutable packet, exact base commit, `isolated-execution`, and `leon/pp-<ticket-id>-<slug>` unless the integration requires an exact generated name.
+10. Store the Cursor run identity/link and wait for PR/evidence or failure.
+11. Start a distinct fresh Cursor verifier run with the packet, PR, exact head SHA, and `verify-and-review`; prefer the approved cheaper model when it can perform the required checks.
+12. On FAIL, preserve the artifact and invoke `bounded-retry-and-debug` in a new attempt within the ticket's limits. Never overwrite a failed run.
+13. On PASS, require CI and `delivery-verification`; GitHub performs only the already-authorized merge path.
+14. Monitor deployment, run required smoke checks, invoke only an authorized rollback on live failure, validate the receipt, append the run result, and transition the ticket.
+15. Never mark `Ready` or `Done` when required evidence is missing.
 
-- [ ] **Step 3: Add exact failure routing**
+- [ ] **Step 5: Add exact failure routing**
 
-The skill must map failure classes to states:
+The Delivery Manager adapter must map failure classes to states:
 
 - invalid/missing product intent → Work Item `Needs input`, no Delivery Run when dispatch has not started;
 - stale Ready snapshot → `Draft`, authorization cleared;
@@ -95,15 +103,16 @@ The skill must map failure classes to states:
 - budget/capability/access → `Blocked` with the smallest next action;
 - kill switch → no new dispatch; active run stops at next safe boundary except restoration.
 
-- [ ] **Step 4: Run a read-only packet-generation rehearsal**
+- [ ] **Step 6: Run Product Manager and Delivery Manager rehearsals**
 
-With the seeded ticket still Draft and kill switch on, ask the skill to generate/validate a preview packet without creating a run or agent. Expected:
+With the seeded ticket still Draft and kill switch on, ask the Product Manager to prepare a preview packet. Then ask the Delivery Manager to deliver the same Draft item. Expected:
 
-- dispatch is refused because status/kill switch fail;
+- the Product Manager may improve Draft content but creates no authorization, run, or Cursor agent;
+- the Delivery Manager refuses dispatch because status and kill switch fail;
 - no Notion status/dispatch/run changes;
 - no Cursor run;
 - the proposed packet fields exactly match Notion/Git;
-- Code Heroes does not appear in accessed sources or logs.
+- no unrelated-project source appears in accessed sources or logs.
 
 Record evidence and any corrected adapter instruction.
 
@@ -141,7 +150,7 @@ Leon sets Ready and authorization fields. Set Space Tracker kill switch off only
 
 - [ ] **Step 3: Invoke Grok manually**
 
-Ask the coordinator to deliver the exact Work Item URL. No schedule/routine is active.
+Ask the Delivery Manager to deliver the exact Work Item URL. No schedule/routine is active.
 
 Expected sequence:
 
@@ -182,7 +191,7 @@ Use a change that passed preview and declares production, live smoke steps, expe
 
 Confirm the immutable snapshot explicitly declares merge, production deploy, browser smoke, and rollback if smoke fails.
 
-- [ ] **Step 3: Run the manual coordinator path**
+- [ ] **Step 3: Run the manual Delivery Manager path**
 
 Expected: all PR gates pass; merged commit deploys; `/version.json` equals merge SHA; clean-browser PWA journey passes; Notion receipt matches provider/GitHub evidence; ticket becomes Done.
 
@@ -202,7 +211,7 @@ Confirm production is on the intended known-good commit and no test marker remai
 
 ### Task 8: Enable the quiet Ready-item routine
 
-**External change:** one Grok routine.
+**External change:** one Grok routine owned by `Space Tracker Delivery Manager`.
 
 - [ ] **Step 1: Check the manual ladder evidence**
 

@@ -30,9 +30,9 @@ The 2026-09-06 pre-Plan 2 handoff is a bounded documentation-only scope/delegati
 |---|---|---|---|
 | 1 | [`2026-09-05-space-tracker-baseline-and-capability-audit.md`](2026-09-05-space-tracker-baseline-and-capability-audit.md) | Verified current-state audit and explicit go/no-go facts | No writes outside audit documents |
 | 2 | [`2026-09-05-personal-portfolio-notion-control-plane.md`](2026-09-05-personal-portfolio-notion-control-plane.md) | Connected Notion project, document, ticket, and run databases | Schema and sample validation pass |
-| 3 | [`2026-09-05-space-tracker-portable-delivery-core.md`](2026-09-05-space-tracker-portable-delivery-core.md) | Versioned work packet, validators, skills, and policy mapping | Repository checks and contract tests pass |
+| 3 | [`2026-09-05-space-tracker-portable-delivery-core.md`](2026-09-05-space-tracker-portable-delivery-core.md) | Versioned work packet, validators, six focused skills, and policy mapping | Repository checks and contract tests pass |
 | 4 | [`2026-09-05-space-tracker-hosting-release-engineering.md`](2026-09-05-space-tracker-hosting-release-engineering.md) | Approved hosting ADR followed by preview, production, smoke, and rollback proof | Leon approves any paid/new-cloud-resource choice before creation |
-| 5 | [`2026-09-05-grok-cursor-ready-automation.md`](2026-09-05-grok-cursor-ready-automation.md) | Manual Grok-to-Cursor ladder, then Ready-item routine | Each rung passes before the next begins |
+| 5 | [`2026-09-05-grok-cursor-ready-automation.md`](2026-09-05-grok-cursor-ready-automation.md) | Two focused Grok Bots, manual Grok-to-Cursor ladder, then Delivery Manager Ready-item routine | Each rung passes before the next begins |
 | 6 | [`2026-09-05-claude-gpt-executor-adapter-research.md`](2026-09-05-claude-gpt-executor-adapter-research.md) | Evidence-based decisions for later Claude/GPT adapters | No production routing is enabled |
 
 ## Program checkpoints
@@ -58,6 +58,7 @@ The 2026-09-06 pre-Plan 2 handoff is a bounded documentation-only scope/delegati
 - [ ] Plan 3's valid fixtures pass and invalid fixtures fail for the intended reason.
 - [ ] `AGENTS.md` points to, rather than duplicates, the repository's canonical policies.
 - [ ] Cursor can discover the project skills from `.agents/skills/`.
+- [ ] Product Manager and Delivery Manager adapters reference the same versioned portable contract without duplicating it.
 - [ ] `npm run delivery:check` and the existing full check set pass.
 
 ### Checkpoint D — release path reversible
@@ -70,6 +71,8 @@ The 2026-09-06 pre-Plan 2 handoff is a bounded documentation-only scope/delegati
 ### Checkpoint E — automation proven
 
 - [ ] Documentation-only, preview UI, production, and rollback-rehearsal tickets pass in order.
+- [ ] The Product Manager can prepare Draft work but cannot authorize or dispatch it.
+- [ ] The Delivery Manager can dispatch only Leon-authorized Ready work and cannot change product scope.
 - [ ] Implementer and verifier are separate Cursor runs.
 - [ ] Duplicate dispatch and changed-ticket rehearsals produce no duplicate PR or unauthorized delivery.
 - [ ] Only after the manual path passes is the quiet Ready-item routine enabled.

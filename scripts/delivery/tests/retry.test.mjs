@@ -4,6 +4,8 @@ import { retryHistory } from "./retry-fixture.mjs";
 import { history } from "./git-fixture.mjs";
 import { failureFingerprint, recurringFindings } from "../lib/verification.mjs";
 import { validateCommittedVerification } from "../lib/provenance.mjs";
+import { artifactPath } from "../lib/evidence.mjs";
+import { canonicalJson } from "../lib/contracts.mjs";
 
 test("a fresh retry binds immutable prior FAIL and append-only ledger/authorization without changing prior bytes", () => {
   const f = retryHistory();
@@ -48,11 +50,42 @@ test("retry rejects PASS prior evidence and mutable/uncommitted anchors", () => 
 
 test("retry workspace assertions cannot point to an unrelated real repository", () => {
   const foreign = history();
-  const f = retryHistory({ authorizationMutation(authorization) { authorization.priorWorkspaceId = foreign.cwd; } });
+  const f = retryHistory({ authorizationMutation(authorization) { authorization.priorWorkspaceId = foreign.cwd; }, contextWrite(state, retry) { retry.priorExpected.workspaceId = foreign.cwd; state.write(artifactPath(state.packet, "retry-context.json"), retry); } });
   try {
-    f.options.retry.priorExpected.workspaceId = foreign.cwd;
     assert.ok(validateCommittedVerification(f.options).errors.some((e) => e.code === "workspace_mismatch"));
   } finally { f.cleanup(); foreign.cleanup(); }
+});
+
+test("retry context is committed canonically only at the exact evidence-stage sibling", () => {
+  const f = retryHistory();
+  try {
+    const path = artifactPath(f.current.packet, "retry-context.json");
+    assert.equal(f.current.git("show", `${f.current.headSha}:${path}`), canonicalJson(f.options.retry));
+    assert.equal(f.current.git("ls-tree", f.current.implementationCommit, "--", path), "");
+    assert.equal(f.current.git("show", `${f.current.evidenceCommit}:${path}`), canonicalJson(f.options.retry));
+    assert.deepEqual(validateCommittedVerification(f.options).errors, []);
+  } finally { f.cleanup(); }
+});
+
+for (const kind of ["missing", "wrong-path", "noncanonical", "mismatched", "early", "rewritten"]) test(`retry context rejects ${kind} evidence topology`, () => {
+  const f = retryHistory({
+    contextWrite(state, retry) {
+      const path = artifactPath(state.packet, "retry-context.json");
+      if (kind === "missing") return;
+      if (kind === "wrong-path") { state.write(".agent-loop/runs/retry-context.json", retry); return; }
+      state.write(path, kind === "noncanonical" ? JSON.stringify(retry, null, 2) : kind === "mismatched" ? { ...retry, ledgerSha256: "0".repeat(64) } : retry);
+    },
+    stageMutation(stage, state) {
+      if (kind === "early" && stage === "implementation") state.write(artifactPath(state.packet, "retry-context.json"), {});
+      if (kind === "rewritten" && stage === "verifier") state.write(artifactPath(state.packet, "retry-context.json"), {});
+    },
+  });
+  try { assert.ok(validateCommittedVerification(f.options).errors.length); } finally { f.cleanup(); }
+});
+
+test("retry context cannot point to unavailable prior Git objects", () => {
+  const f = retryHistory({ contextWrite(state, retry) { retry.ledgerCommit = "0".repeat(40); state.write(artifactPath(state.packet, "retry-context.json"), retry); } });
+  try { assert.ok(validateCommittedVerification(f.options).errors.length); } finally { f.cleanup(); }
 });
 
 test("recurrence detects canonical individual tuples when aggregate finding sets differ", () => {

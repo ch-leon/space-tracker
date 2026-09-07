@@ -181,3 +181,19 @@ test("terminal receipt requires canonical bytes with an explicit exact digest", 
     }
   } finally { f.cleanup(); }
 });
+
+for (const kind of ["verification", "receipt"]) test(`${kind} checks the final worktree state after immutable reconciliation`, (t) => {
+  const f = history();
+  try {
+    const merge = kind === "receipt" ? f.squash() : {};
+    const execute = childProcess.execFileSync; let changed = false;
+    t.mock.method(childProcess, "execFileSync", (command, args, options) => {
+      const result = execute(command, args, options);
+      if (!changed && (kind === "verification" ? args.includes("merge-base") : args.includes("--binary"))) { changed = true; f.write("late-untracked.txt", "late mutation"); }
+      return result;
+    });
+    syncBuiltinESMExports();
+    const result = kind === "verification" ? validateCommittedVerification(f.options) : validateCommittedReceipt({ ...f.options, ...merge });
+    assert.equal(changed, true); assert.ok(result.errors.some((e) => e.code === "dirty_worktree"));
+  } finally { t.mock.restoreAll(); syncBuiltinESMExports(); f.cleanup(); }
+});

@@ -1,7 +1,7 @@
 import { validateWorkPacket } from "./lib/contracts.mjs";
 import { validateVerification } from "./lib/verification.mjs";
 import { SHA, issue } from "./lib/evidence.mjs";
-import { assertedPath, committedContext, validateCommittedVerification, validateRetryContext, capabilityUnavailable } from "./lib/provenance.mjs";
+import { assertedPath, retryContextPathMatches, committedContext, validateCommittedVerification, validateRetryContext, capabilityUnavailable } from "./lib/provenance.mjs";
 import { execute, parseArgs, readJson, writeResult, inputError } from "./lib/cli.mjs";
 
 const USAGE = "Usage: node scripts/delivery/validate-verification.mjs --packet WORK_PACKET_JSON --verification VERIFICATION_JSON --base-sha BASE_SHA --head-sha HEAD_SHA [--retry-context RETRY_JSON]";
@@ -23,9 +23,12 @@ execute(async () => {
   if (!errors.length) {
     try {
       const options = { cwd: process.cwd(), packetPath: assertedPath(process.cwd(), args["--packet"]), verificationPath: assertedPath(process.cwd(), args["--verification"]), baseSha: args["--base-sha"], headSha: args["--head-sha"] };
-      const result = validateCommittedVerification({ ...options, expected: committedContext(options), ...(retry !== undefined ? { retry } : {}) });
-      errors.push(...result.errors);
-      if (result.verification?.verdict === "FAIL") issue(errors, "verdict", "verifier_failed");
+      if (retry !== undefined && !retryContextPathMatches(process.cwd(), args["--retry-context"], packet.value)) issue(errors, "retry", "retry_path_mismatch");
+      if (!errors.length) {
+        const result = validateCommittedVerification({ ...options, expected: committedContext(options), ...(retry !== undefined ? { retry } : {}) });
+        errors.push(...result.errors);
+        if (result.verification?.verdict === "FAIL") issue(errors, "verdict", "verifier_failed");
+      }
     } catch { issue(errors, "git", "immutable_evidence_invalid"); }
   }
   if (!errors.length) errors.push(...capabilityUnavailable());

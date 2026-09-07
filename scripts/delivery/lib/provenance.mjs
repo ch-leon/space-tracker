@@ -74,6 +74,18 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     const implementationCommit = verification.implementationCommit;
     const headParents = parents(git, headSha);
     const evidenceCommit = headParents[0];
+    const retryPath = artifactPath(packet, "retry-context.json");
+    const retryPaths = packet.delivery.attempt > 1 ? [retryPath] : [];
+    if (retryPaths.length) {
+      const retryBytes = blob(git, headSha, retryPath);
+      const committedRetry = canonicalBlob(retryBytes);
+      errors.push(...validateRetryContext(committedRetry, packet.delivery.attempt - 1));
+      if (options.retry === undefined) issue(errors, "retry", "prior_failure_required");
+      else if (!same(committedRetry, options.retry)) issue(errors, "retry", "retry_binding_mismatch");
+      if (!historical) exactWorkingBytes(cwd, retryPath, retryBytes);
+      if (git("ls-tree", implementationCommit, "--", retryPath) || !blob(git, evidenceCommit, retryPath).equals(retryBytes)) issue(errors, "retry", "invalid_retry_stage");
+    } else if (git("ls-tree", headSha, "--", retryPath)) issue(errors, "retry", "unexpected_retry_context");
+    if (errors.length) return resultFor(errors);
     if (headParents.length !== 1 || !same(parents(git, evidenceCommit), [implementationCommit]) || !same(parents(git, implementationCommit), [baseSha])) issue(errors, "git", "invalid_parent_chain");
     if (!same(changed(git, evidenceCommit, headSha), [verificationPath])) issue(errors, "verification", "invalid_stage_paths");
     const implementationPaths = changed(git, baseSha, implementationCommit);
@@ -92,7 +104,7 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     if (approved.some((path) => !safePath(path)) || !same(approved, scoped) || !expected || !Array.isArray(expected.approvedPaths) || expected.approvedPaths.some((path) => !safePath(path)) || !same([...expected.approvedPaths].sort(), approved)) issue(errors, "scope", "scope_mismatch");
     const legacyPaths = expected?.legacyPaths ?? [];
     if (!Array.isArray(legacyPaths) || legacyPaths.some((path) => !safePath(path) || !path.startsWith(".agent-loop/runs/"))) issue(errors, "scope", "invalid_legacy_paths");
-    if (!same(changed(git, implementationCommit, evidenceCommit), [implementationPath, sidecarPath, ...legacyPaths].sort())) issue(errors, "implementation", "invalid_stage_paths");
+    if (!same(changed(git, implementationCommit, evidenceCommit), [implementationPath, sidecarPath, ...retryPaths, ...legacyPaths].sort())) issue(errors, "implementation", "invalid_stage_paths");
     if (!blob(git, implementationCommit, packetPath).equals(packetBytes) || !blob(git, evidenceCommit, implementationPath).equals(implementationBytes) || !blob(git, evidenceCommit, sidecarPath).equals(sidecar)) issue(errors, "artifacts", "rewritten_evidence");
     // Delivery siblings must have been created in their designated stage, never overwritten.
     for (const [commit, path] of [[baseSha, packetPath], [implementationCommit, implementationPath], [implementationCommit, sidecarPath], [evidenceCommit, verificationPath]]) if (git("ls-tree", commit, "--", path)) issue(errors, "artifacts", "existing_artifact");
@@ -119,6 +131,7 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     }
     errors.push(...validateVerification(verification, packet, { changedPaths: scoped }));
     git("merge-base", "--is-ancestor", baseSha, headSha);
+    if (git("status", "--porcelain=v1", "--untracked-files=all")) issue(errors, "git", "dirty_worktree");
     return resultFor(errors, { packet, verification, implementation, packetBytes, verificationBytes, implementationBytes, evidenceCommit, verificationHead: headSha, scopedPaths: scoped });
   } catch { issue(errors, "git", "immutable_evidence_invalid"); return resultFor(errors); }
 }
@@ -236,6 +249,7 @@ export function validateCommittedReceipt(options) {
     if (git("rev-parse", `${merge}^{tree}`) !== git("rev-parse", `${headSha}^{tree}`)
       || !same(changed(git, base, merge), changed(git, base, headSha))
       || git("diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, merge, "--") !== git("diff", "--no-ext-diff", "--no-textconv", "--binary", "--no-renames", base, headSha, "--")) issue(errors, "git", "squash_equivalence_mismatch");
+    if (git("status", "--porcelain=v1", "--untracked-files=all")) issue(errors, "git", "dirty_worktree");
     return resultFor(errors);
   } catch { issue(errors, "git", "immutable_evidence_invalid"); return resultFor(errors); }
 }
@@ -246,6 +260,11 @@ export function assertedPath(cwd, path) {
   const value = relative(resolve(cwd), resolve(cwd, path));
   if (!safePath(value)) throw new Error("Invalid path assertion");
   return value;
+}
+
+export function retryContextPathMatches(cwd, path, packet) {
+  try { return assertedPath(cwd, path) === artifactPath(packet, "retry-context.json"); }
+  catch { return false; }
 }
 
 // Extract claims for structural CLI comparison only. The CLI always rejects absent

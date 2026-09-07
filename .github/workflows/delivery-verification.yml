@@ -51,6 +51,14 @@ jobs:
           if (packets.length !== 1 || verifications.length !== 1 || !safePacket.test(packets[0]) || verifications[0] !== packets[0].replace(/work-packet\.json$/, 'verification.json')) {
             console.error('Expected exactly one attempt-aware packet and matching verifier sibling.'); process.exit(1);
           }
-          const result = spawnSync(process.execPath, ['scripts/delivery/validate-verification.mjs', '--packet', packets[0], '--verification', verifications[0], '--base-sha', base, '--head-sha', head], {stdio: 'inherit'});
+          const attempt = Number(packets[0].match(/-attempt-([1-9][0-9]*)\//)[1]);
+          const retryPath = packets[0].replace(/work-packet\.json$/, 'retry-context.json');
+          const retryContexts = changed.filter(path => path.endsWith('/retry-context.json'));
+          if (!Number.isSafeInteger(attempt) || (attempt > 1 ? retryContexts.length !== 1 || retryContexts[0] !== retryPath : retryContexts.length !== 0)) {
+            console.error('Expected only the exact current attempt retry context.'); process.exit(1);
+          }
+          // Full history is fetched above. Missing prior Git objects fail closed in immutable validation.
+          const retryArgs = attempt > 1 ? ['--retry-context', retryPath] : [];
+          const result = spawnSync(process.execPath, ['scripts/delivery/validate-verification.mjs', '--packet', packets[0], '--verification', verifications[0], '--base-sha', base, '--head-sha', head, ...retryArgs], {stdio: 'inherit'});
           process.exit(result.status ?? 1);
           NODE

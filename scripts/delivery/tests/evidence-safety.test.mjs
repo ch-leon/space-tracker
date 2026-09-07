@@ -18,3 +18,9 @@ test("malformed and nested percent escapes fail closed without rejecting ordinar
   assert.equal(safeText("Proof HTTPS://EXAMPLE.TEST/evidence/check"), true);
   assert.equal(safeUrl("https://example.test/evidence/check%20passed"), true);
 });
+
+for (const secret of ["AWS_SECRET_ACCESS_KEY=synthetic", "AWS_SESSION_TOKEN=synthetic", "SERVICE_CLIENT_SECRET=synthetic", "DATABASE_URL=postgresql://user:password@host/db", "redis://user:password@host", "mongodb+srv://user:password@host/db", "amqp://user:password@host", "ftp://user:password@host"]) test(`namespaced credentials reject ${secret.split(/[=:]/)[0]} evidence`, () => {
+  for (const value of [secret, secret.toUpperCase(), [...secret].map((char) => `%${char.charCodeAt(0).toString(16)}`).join("")]) {
+    assert.equal(safeText(value), false); assert.equal(safeUrl(`https://example.test/${value}`), false);
+  }
+});

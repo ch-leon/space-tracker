@@ -29,7 +29,8 @@ Perform these checks in order, rereading the authoritative current state when
 specified. Do not skip ahead because a later check would be convenient.
 
 1. **Scope:** confirm the project, ticket, repository, branch, and base commit
-   are the allowlisted Space Tracker targets. Reject any cross-project input.
+   are the allowlisted Space Tracker targets, and that the project lifecycle is
+   active (not paused or archived). Reject any cross-project input.
 2. **Kill switch:** confirm the project kill switch is exactly `false`. If it is
    on or unavailable, do not create a claim or run; report `Blocked`.
 3. **Human authority:** reread the current Work Item. It must still be
@@ -59,6 +60,12 @@ specified. Do not skip ahead because a later check would be convenient.
    ceiling**, not an unknown or unbounded permission. If this work can incur
    cost and no explicit finite budget is present, stop and request one; never
    infer a budget from habit or account balance.
+   Apply the `AGENTS.md` outward-action exceptions even when a packet has a
+   budget: a new or undeclared cloud resource or cost, credential-scope change,
+   destructive remote action, production data migration, or anything outside
+   the packet requires separate explicit Leon approval and, where applicable,
+   a new/current packet. `Ready` covers only the declared delivery path and
+   never weakens CI, risk, evidence, smoke, or rollback gates.
 8. **Readiness relations:** confirm every dependency is complete and every
    related product decision is resolved and consistent. Missing or unresolved
    prerequisites go to `Needs input`; do not edit scope to make them pass.
@@ -67,10 +74,15 @@ specified. Do not skip ahead because a later check would be convenient.
    ticket. A different active run blocks this dispatch and leaves prior runs
    intact.
 10. **Atomic claim:** claim the tuple `(ticket.id, packet hash)` with a
-    transactional compare-and-set against the reread ticket/version and active
-    run state. The store must enforce uniqueness and reread/resolve races; a
-    read-then-write convention, best-effort lock, or model promise is not
-    sufficient. If the store cannot enforce this, stop without dispatching.
+    transactional compare-and-set whose expected predicates include the project
+    lifecycle still active, `killSwitch: false`, the current ticket still
+    `Ready` with the exact Leon authorizer and authorization timestamp, the
+    current packet hash and source-version set, and no active conflicting run.
+    The transaction may instead perform an equivalent atomic revalidation, but
+    any changed predicate must lose/fail the claim and cause no dispatch. The
+    store must enforce uniqueness and reread/resolve races; a read-then-write
+    convention, best-effort lock, or model promise is not sufficient. If the
+    store cannot enforce this, stop without dispatching.
 
 ## Winner, duplicate, and stale-race semantics
 
@@ -78,10 +90,14 @@ The first transaction that matches every expected value is the sole winner. It
 may reserve the claim and, only after winning, create one unique run ID and one
 immutable packet snapshot in the same transaction or in an idempotent,
 claim-owned completion. Never create a run before winning, overwrite an
-existing run, delete evidence, or create a second run for a retry trigger.
+existing run, delete evidence, or create a second run for a duplicate
+reinvocation or race for the same attempt. A legitimate bounded remediation
+after an implementation or verification failure may create a new append-only
+run/attempt under `bounded-retry-and-debug`, its retry/cost/time limits, and a
+fresh current validation.
 
-- A matching active claim `(ticket.id, packet hash)` returns its existing run
-  unchanged: no new ID, snapshot, agent, PR, or status rewrite.
+- A matching active claim `(ticket.id, packet hash)` for the same attempt returns
+  its existing run unchanged: no new ID, snapshot, agent, PR, or status rewrite.
 - A race loser rereads once. If the winner has the same key, return that run;
   if it has a different/stale hash, clear the stale authorization and return
   `Draft`; if another ticket's run won, return `Blocked`.

@@ -20,10 +20,14 @@ function packetWithIdentity() {
   return packet;
 }
 
-function assertRejected(packet) {
+function assertRejected(packet, expectedPath, expectedCode) {
   const errors = validateWorkPacket(packet);
   assert.ok(Array.isArray(errors), "validation should return an error array");
   assert.ok(errors.length > 0, "invalid packet should have at least one error");
+  assert.ok(
+    errors.some(({ path, code }) => path === expectedPath && code === expectedCode),
+    `expected ${expectedPath} to have code ${expectedCode}`
+  );
   return errors;
 }
 
@@ -145,7 +149,7 @@ test("ticketSnapshot contains the approved fields and excludes volatile identity
   });
   assert.equal(
     ticketVersion(packet),
-    "787dc7d2059aa765813f9a096e47a227e4090143468043a11110b4a1d95f81b6"
+    "2aa365d361c4f504561d5015376d423f6f45328a61ba7a0c085d7d88f1ae9cc4"
   );
 });
 
@@ -176,98 +180,118 @@ test("the valid fixture returns no validation errors once generated identity is 
   assert.deepEqual(validateWorkPacket(packetWithIdentity()), []);
 });
 
+test("validation errors have exactly stable fields and are ordered by path then code", () => {
+  const packet = packetWithIdentity();
+  packet.ticket.status = "Draft";
+  packet.project.killSwitch = true;
+  packet.delivery.executor = "Claude";
+  packet.delivery.attempt = packet.delivery.retryLimit + 1;
+  refreshIdentity(packet);
+
+  const errors = validateWorkPacket(packet);
+  assert.ok(errors.length >= 4, "multi-error packet should expose each violation");
+  for (const error of errors) {
+    assert.deepEqual(Object.keys(error).sort(), ["code", "message", "path"]);
+    assert.equal(typeof error.path, "string");
+    assert.equal(typeof error.code, "string");
+    assert.equal(typeof error.message, "string");
+  }
+  const sortedErrors = [...errors].sort((left, right) =>
+    left.path.localeCompare(right.path) || left.code.localeCompare(right.code)
+  );
+  assert.deepEqual(errors, sortedErrors);
+});
+
 test("non-Ready status is rejected", () => {
   const packet = packetWithIdentity();
   packet.ticket.status = "Draft";
   refreshIdentity(packet);
-  assertRejected(packet);
+  assertRejected(packet, "ticket.status", "not_ready");
 });
 
 test("kill switch on is rejected", () => {
   const packet = packetWithIdentity();
   packet.project.killSwitch = true;
   refreshIdentity(packet);
-  assertRejected(packet);
+  assertRejected(packet, "project.killSwitch", "kill_switch_on");
 });
 
 test("wrong repository or missing base commit is rejected", () => {
   const wrongRepository = packetWithIdentity();
   wrongRepository.project.repository = "https://github.com/example/other-project";
   refreshIdentity(wrongRepository);
-  assertRejected(wrongRepository);
+  assertRejected(wrongRepository, "project.repository", "repository_not_allowed");
 
   const missingBaseCommit = packetWithIdentity();
   delete missingBaseCommit.project.baseCommit;
   refreshIdentity(missingBaseCommit);
-  assertRejected(missingBaseCommit);
+  assertRejected(missingBaseCommit, "project.baseCommit", "required");
 });
 
 test("executor other than Cursor is rejected for v1 pilot", () => {
   const packet = packetWithIdentity();
   packet.delivery.executor = "Claude";
   refreshIdentity(packet);
-  assertRejected(packet);
+  assertRejected(packet, "delivery.executor", "executor_not_allowed");
 });
 
 test("attempt greater than retry limit is rejected", () => {
   const packet = packetWithIdentity();
   packet.delivery.attempt = packet.delivery.retryLimit + 1;
   refreshIdentity(packet);
-  assertRejected(packet);
+  assertRejected(packet, "delivery.attempt", "retry_limit_exceeded");
 });
 
 test("missing in-scope or out-of-scope entry is rejected", () => {
   const missingInScope = packetWithIdentity();
   missingInScope.intent.inScope = [];
   refreshIdentity(missingInScope);
-  assertRejected(missingInScope);
+  assertRejected(missingInScope, "intent.inScope", "required");
 
   const missingOutOfScope = packetWithIdentity();
   missingOutOfScope.intent.outOfScope = [];
   refreshIdentity(missingOutOfScope);
-  assertRejected(missingOutOfScope);
+  assertRejected(missingOutOfScope, "intent.outOfScope", "required");
 });
 
 test("missing, duplicate, or non-sequential AC IDs are rejected", () => {
   const missingId = packetWithIdentity();
   delete missingId.intent.acceptanceCriteria[0].id;
   refreshIdentity(missingId);
-  assertRejected(missingId);
+  assertRejected(missingId, "intent.acceptanceCriteria[0].id", "required");
 
   const duplicateIds = packetWithIdentity();
   duplicateIds.intent.acceptanceCriteria.push(clone(duplicateIds.intent.acceptanceCriteria[0]));
   refreshIdentity(duplicateIds);
-  assertRejected(duplicateIds);
+  assertRejected(duplicateIds, "intent.acceptanceCriteria[1].id", "duplicate");
 
   const nonSequentialId = packetWithIdentity();
   nonSequentialId.intent.acceptanceCriteria[0].id = "AC-2";
   refreshIdentity(nonSequentialId);
-  assertRejected(nonSequentialId);
+  assertRejected(nonSequentialId, "intent.acceptanceCriteria[0].id", "invalid_sequence");
 });
 
 test("invalid AC method or blank expected evidence is rejected", () => {
   const invalidMethod = packetWithIdentity();
   invalidMethod.intent.acceptanceCriteria[0].method = "Unrecognized";
   refreshIdentity(invalidMethod);
-  assertRejected(invalidMethod);
+  assertRejected(invalidMethod, "intent.acceptanceCriteria[0].method", "invalid_method");
 
   const blankEvidence = packetWithIdentity();
   blankEvidence.intent.acceptanceCriteria[0].expectedEvidence = "   ";
   refreshIdentity(blankEvidence);
-  assertRejected(blankEvidence);
+  assertRejected(blankEvidence, "intent.acceptanceCriteria[0].expectedEvidence", "blank");
 });
 
 test("mismatched ticket hash is rejected", () => {
   const packet = packetWithIdentity();
   packet.ticket.version = "0000000000000000000000000000000000000000000000000000000000000000";
   packet.dispatchId = dispatchIdFor(packet);
-  const errors = assertRejected(packet);
-  assert.ok(errors.some(({ path }) => path === "ticket.version"));
+  assertRejected(packet, "ticket.version", "version_mismatch");
 });
 
 test("mismatched dispatch ID is rejected", () => {
   const packet = packetWithIdentity();
   packet.dispatchId = "PP-1:wrong-ticket-version";
-  const errors = assertRejected(packet);
-  assert.ok(errors.some(({ path }) => path === "dispatchId"));
+  assertRejected(packet, "dispatchId", "dispatch_id_mismatch");
 });

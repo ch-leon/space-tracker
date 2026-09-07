@@ -8,9 +8,18 @@ This is not a live delivery result. Autonomy remains **OFF** (`.agent-loop/proje
 
 The approved two-bot authority model is represented as repository guidance only: **Space Tracker Product Manager** prepares/refines Draft intent and cannot authorize or dispatch; **Space Tracker Delivery Manager** validates Leon-authorized Ready packets, claims/dispatches, coordinates fresh verification, bounded retries, and receipts. Fresh Cursor runs are the intended distinct implementer/verifier identities. Neither Grok Bot may mark Ready, implement, self-verify, merge, or deploy. Shared Grok computing is not a security boundary.
 
+## Active rollout prerequisites
+
+This report proves the local Plan 3 structural gate only. The rollout sequence still gates the next plans:
+
+1. **Plan 1 remains CONDITIONAL.** The operating amendment records that exact scoped routing and native Grok-to-Cursor delegation are still unknown (`docs/superpowers/plans/2026-09-05-grok-portfolio-rollout-index.md:13`); Checkpoint A still requires the scoped source/repository handoff (`docs/superpowers/plans/2026-09-05-grok-portfolio-rollout-index.md:40-46`).
+2. **Plan 2 remains held** pending one safe documentation-only handoff proving native Grok-to-Cursor delegation, correct Space Tracker source/repository/branch routing, and no Code Heroes access or reuse (`docs/superpowers/plans/2026-09-05-grok-portfolio-rollout-index.md:13` and `docs/superpowers/plans/2026-09-05-grok-portfolio-rollout-index.md:45`). Its schema and sample validation remains a separate hard gate (`docs/superpowers/plans/2026-09-05-grok-portfolio-rollout-index.md:29-35`).
+3. **Before Plan 4 hosting work**, the hosting plan requires Leon's explicit approval of the provider, visibility, cost, repository permissions, and secrets after current account facts are inspected (`docs/superpowers/plans/2026-09-05-space-tracker-hosting-release-engineering.md:19-28` and `docs/superpowers/plans/2026-09-05-space-tracker-hosting-release-engineering.md:32-84`); this local report authorizes no provider resource or secret.
+4. **Plan 5 requires Plans 1–4 to pass first.** Its preconditions explicitly require that sequence (`docs/superpowers/plans/2026-09-05-grok-cursor-ready-automation.md:19-28`), and the rollout index gives Plan 5 the two-bot/automation hard gate only after Plan 4 (`docs/superpowers/plans/2026-09-05-grok-portfolio-rollout-index.md:29-35`). Do not infer Plan 5 readiness from this structural PASS.
+
 ## Plan 3 / Tasks 1–8 requirement map
 
-Plan 3 is `docs/superpowers/plans/2026-09-05-space-tracker-portable-delivery-core.md`; the rollout index calls it the repository contract plan. The implementation is cumulative; later hardening commits refine the same files.
+Plan 3 is `docs/superpowers/plans/2026-09-05-space-tracker-portable-delivery-core.md`: it delivers versioned work packets, validators, six focused skills, and policy mapping. The implementation is cumulative; later hardening commits refine the same files.
 
 | Task | Requirement proven | Exact files | Key commits |
 |---|---|---|---|
@@ -24,6 +33,17 @@ Plan 3 is `docs/superpowers/plans/2026-09-05-space-tracker-portable-delivery-cor
 | 8 | Independent verifier artifact, immutable Git/provenance checks, receipt bridge, cancellation/merge capability boundaries, CI gate, and Vitest exclusion | `scripts/delivery/lib/verification.mjs`; `scripts/delivery/lib/provenance.mjs`; `scripts/delivery/lib/cancellation.mjs`; `scripts/delivery/lib/evidence.mjs`; `scripts/delivery/lib/cli.mjs`; `scripts/delivery/validate-verification.mjs`; `scripts/delivery/validate-receipt.mjs`; `scripts/delivery/validate-cancellation.mjs`; `scripts/delivery/check-fixtures.mjs`; `.github/workflows/delivery-verification.yml`; `vite.config.ts`; all `scripts/delivery/tests/*.test.mjs`; all delivery fixtures | `c67cb9f`, `5258ce9`, `b8022c3`, `39c6db4`, `4f75ca7`, `dda919c`, `8ed8677`, `c38b91c` |
 
 Task 9 adds this report only; it does not alter code, configuration, fixtures, workflows, or policy.
+
+### Six portable skills in plain language
+
+| Skill | Purpose |
+|---|---|
+| `packet-authoring` (`.agents/skills/packet-authoring/SKILL.md`) | Turn product intent into a complete, objectively testable **Draft** packet with scope, ACs, risk, dependencies, and evidence expectations; it cannot authorize or dispatch. |
+| `claim-and-dispatch` (`.agents/skills/claim-and-dispatch/SKILL.md`) | Check Ready authority, hash, kill switch, source freshness, budget, and conflicts, then atomically claim and dispatch one packet without implementing code. |
+| `isolated-execution` (`.agents/skills/isolated-execution/SKILL.md`) | Implement one validated packet in an isolated Cursor workspace, preserve scope, run checks, and prepare implementation evidence/PR; it stops before self-verification, merge, or deploy. |
+| `verify-and-review` (`.agents/skills/verify-and-review/SKILL.md`) | Give a fresh context a strict exact-commit review: inspect provenance, ACs, checks, risk, and required evidence, then emit PASS or FAIL without fixing its own findings. |
+| `bounded-retry-and-debug` (`.agents/skills/bounded-retry-and-debug/SKILL.md`) | Consume an immutable FAIL, diagnose and fix it in a fresh bounded attempt, add regression coverage where applicable, and preserve prior attempts. |
+| `delivery-run` (`.agents/skills/delivery-run/SKILL.md`) | Reconcile immutable packet/implementation/verification/deployment/smoke/rollback evidence into an append-only receipt and prevent Done when required evidence is missing. |
 
 ## Fresh required checks
 
@@ -97,7 +117,7 @@ git rev-list --all --objects | awk '$2 ~ /(^|\/)Archive\.zip$/ {print}'
 # no output
 ```
 
-`Archive.zip` is absent from this worktree and from every reachable branch commit/object scan. It was not staged, read, modified, or copied; the original checkout was not touched.
+`Archive.zip` is absent from the current worktree and from the reachable tracked Git objects/refs scanned above. This report makes no claim about whether it was read or copied elsewhere, and does not treat the original checkout as observed evidence.
 
 ## Remaining gates and limitations
 

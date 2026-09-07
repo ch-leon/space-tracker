@@ -542,22 +542,33 @@ git commit -m "chore(delivery): map agent loop to shared contract"
 - Create: `.github/workflows/delivery-verification.yml`
 - Modify: `package.json`
 
+**Exact v1 artifact and provenance contract:**
+
+- Derive `safeDispatchId` only as `${packet.ticket.version}-attempt-${packet.delivery.attempt}`. The ticket version is 64-character lowercase SHA-256 and the attempt is a safe integer; never derive a directory from raw ticket, user, or path text. The authoritative siblings are exactly `delivery/runs/<safeDispatchId>/work-packet.json`, `implementation.json`, `implementation.json.sha256`, and (written by the verifier) `verification.json`.
+- `verification.json` has exactly these top-level fields and no nested `pr`, head, base-branch, or evidence-commit fields: `contractVersion`, `dispatchId`, `ticket`, `packetPath`, `prUrl`, `repository`, `baseCommit`, `implementationCommit`, `implementer`, `verifier`, `verdict`, `acceptanceCriteria`, `requiredChecks`, `riskReview`, `findings`, `nextAction`, and `createdAt`. `ticket` is exactly `{id,version}`; each identity is exactly `{provider,runId,runUrl}`; commits are lowercase 40-character SHAs; `verdict` is exactly `PASS` or `FAIL`.
+- `acceptanceCriteria` is exactly `[{id,verdict,method,expectedEvidence,evidenceUrl,evidence}]`, with exactly one result for each packet AC. Copy each packet AC's `id`, `method`, and `expectedEvidence` byte-for-byte; reject missing, extra, duplicate, renamed, relabelled, or paraphrased values. `evidenceUrl` is a nonblank stable safe HTTPS URL. `evidence` has exactly one key equal to `method`: `Automated` is exactly `{command,exit,outputSummary,artifactSha256}` (`exit` safe integer; digest lowercase 64-hex or `null`); `Visual` is exactly `{viewport,device,referenceUrl,beforeUrl,captureUrl,comparison}` (reference/before safe HTTPS or `null`, at least one non-null, capture required safe HTTPS, comparison explicit); `Live` is exactly `{deployedUrl,deployedCommit,journey,expected,actual}` (safe HTTPS deployed URL and exact merged/deployed commit).
+- `requiredChecks` is exactly `[{name,status,command,exit,outputSummary,evidenceUrl,artifactSha256}]`; `status` is exactly `PASS` or `FAIL`, `exit` is a safe integer (and must be `0` for a PASS check), every `evidenceUrl` is nonblank stable safe HTTPS, and each digest is lowercase 64-hex or `null`. A PASS verdict requires every required check to be PASS, including declared High-risk deep-review and risk-specific checks. `riskReview` is exactly `{risk,deepReview,evidenceUrl}`: Low/Medium use `deepReview: "not-required"` and `evidenceUrl: null`; High requires `deepReview: "PASS"` and a nonblank stable safe HTTPS URL. All URL fields reject expiring/signed URLs, credentials, tokens, sensitive query strings, raw logs, and private data; an access-controlled URL is allowed only when stable and non-sensitive. `findings` is empty and `nextAction` is `null` for PASS; FAIL requires non-empty concrete findings and a nonblank actionable `nextAction`.
+- v1 requires `implementer.provider === "Cursor"` and `verifier.provider === "Cursor"`; provider, run ID, and normalized stable HTTPS run URL prove independence, so implementer/verifier run IDs and run URLs must all be distinct. The verifier alone writes `verification.json` and must not implement, alter implementation evidence, change scope, merge, or deploy.
+- Validate the committed topology, not just ancestry: `implementationCommit^ == packet.project.baseCommit`; the evidence commit's sole parent is `implementationCommit`; the captured pre-verifier PR head is that exact evidence commit; and the verifier commit's sole parent is that captured head. Reject intervening commits, merge commits, non-evidence parents, a mismatched head, or any alternate parent/path set. The implementation diff must have the exact packet plus sorted scoped implementation paths; the evidence diff must have only `implementation.json`, its sidecar, and explicitly permitted legacy summary paths; the verifier diff must have only the exact sibling `verification.json`.
+- The validator must require a clean worktree, resolve packet/implementation/sidecar/verification bytes from the specified committed blobs and head (`git show`/equivalent), and validate those bytes and their SHA-256 sidecar. It must reject dirty working-tree copies, symlinks, alternate or uncommitted bytes, a path outside the exact attempt-aware directory, and a head other than the committed verifier head. It must verify repository, packet digest, implementation digest, attempt, changed paths, direct-base ancestry, exact parent chain, and all packet/risk/kill-switch predicates without changing Git state.
+- Attempt `1` is the initial branch/workspace. Any attempt greater than `1` requires a fresh branch and workspace plus an immutable, committed prior-attempt `FAIL` artifact and its Delivery Manager authorization; reject branch/workspace reuse, missing/rewritten/non-FAIL authorization, or a retry that overwrites a prior run. Preserve every previous run and exact FAIL bytes/SHA even when the outward push is blocked.
+
 - [ ] **Step 1: Write failing tests for the v1 verifier artifact**
 
-The artifact contains: contract version, dispatch/ticket versions, work-packet path, PR URL, base and implementation commits, implementer/provider/run URL, verifier/provider/run URL, strict verdict, one result per AC, required-check results, risk review, findings/next action when FAIL, and creation time.
+The fixture contains the exact artifact above, and the tests use temporary committed Git histories so provenance cannot be represented by a mutable JSON fixture alone. Cover these cases:
 
-Cover these cases:
-
-1. valid artifact and matching packet pass;
-2. equal implementer/verifier run IDs fail;
-3. wrong dispatch/ticket version or repository fails;
-4. implementation commit not descended from packet base fails when ancestry is checked;
-5. missing, extra, duplicate, or non-PASS AC fails a PASS verdict;
-6. missing/non-PASS required check fails;
-7. risk mismatch, or High risk without deep-review evidence, fails;
-8. blank run/evidence URLs fail;
-9. artifact created by the implementation commit rather than a later verifier commit fails when commit evidence is supplied;
-10. FAIL is valid only with findings and a concrete next action.
+1. a valid attempt-aware packet, implementation evidence/sidecar, evidence commit, verifier commit, and matching PASS artifact pass;
+2. each AC method accepts only its exact `Automated`, `Visual`, or `Live` evidence shape, and rejects missing/extra keys, wrong discriminator, unsafe URL, missing Visual reference/before proof, or a Live deployed commit mismatch;
+3. missing, extra, duplicate, renumbered, relabelled, paraphrased, or method/expected-evidence-mismatched AC results fail; exact required-check keys, PASS status, exit `0`, URL, and digest rules are enforced;
+4. risk mismatch fails; High without `deepReview: "PASS"` and a stable HTTPS evidence URL fails; Low/Medium with any other risk-review shape fails;
+5. blank, non-HTTPS, signed/expiring, credential-bearing, token-bearing, sensitive-query, raw-log, or private-data URLs fail;
+6. wrong contract/dispatch/ticket/repository/packet path, unsafe or non-attempt-aware directory, wrong attempt, missing sibling, packet digest, implementation sidecar, or changed-path mismatch fails;
+7. `implementationCommit^ != packet.project.baseCommit`, an intervening commit, merge/non-evidence parent, evidence commit whose sole parent is not `implementationCommit`, verification written in the implementation/evidence commit instead of a later verifier-only commit, verifier commit whose sole parent is not the captured evidence head, or any changed path outside the exact stage fails;
+8. equal implementer/verifier provider/run identity or duplicate normalized run URL fails; non-`Cursor` v1 providers fail;
+9. mutating a checked-out artifact, supplying alternate/uncommitted bytes, or running with a dirty worktree fails even when the committed blob is valid; the validator must read and validate committed blobs/head instead;
+10. retry attempt greater than `1` fails when its branch/workspace is reused or when no immutable committed prior `FAIL` authorization exists, and a valid fresh retry preserves the prior run/artifact without replacement;
+11. a PASS with any failed/missing AC, required check, risk/deep-review proof, ancestry, or environment evidence fails;
+12. FAIL is accepted only with non-empty concrete findings and `nextAction`, and the exact FAIL artifact remains committed/preserved when push is blocked; missing, rewritten, or overwritten prior FAIL evidence fails.
 
 Run: `npm run delivery:test`
 
@@ -569,13 +580,13 @@ CLI usage:
 
 ```bash
 node scripts/delivery/validate-verification.mjs \
-  --packet delivery/runs/<safe-dispatch-id>/work-packet.json \
-  --verification delivery/runs/<safe-dispatch-id>/verification.json \
+  --packet delivery/runs/<ticket.version>-attempt-<delivery.attempt>/work-packet.json \
+  --verification delivery/runs/<ticket.version>-attempt-<delivery.attempt>/verification.json \
   --base-sha <base-sha> \
   --head-sha <pr-head-sha>
 ```
 
-Use `git merge-base --is-ancestor` without modifying Git state. Stable exits: `0` valid PASS, `1` FAIL/contract invalid, `2` usage/input error. Stable error objects must never include secrets or full Notion page bodies.
+The two paths are exact attempt-aware path assertions, not permission to read mutable working-tree evidence. Resolve and validate the packet, implementation evidence, sidecar, and verifier artifact from committed blobs at the supplied base/head SHAs; require `HEAD == head-sha`, a clean worktree, exact path/parent sets, packet and sidecar byte/SHA matches, and the topology above. Use `git merge-base --is-ancestor` only as a supplementary ancestry check and never modify Git state. Stable exits: `0` valid PASS, `1` FAIL/contract invalid, `2` usage/input error. Stable error objects must never include secrets or full Notion page bodies.
 
 - [ ] **Step 3: Add the GitHub workflow**
 
@@ -586,7 +597,7 @@ The workflow must:
 - use the trusted self-hosted labels and existing fork-denial rule;
 - check out full history;
 - return a clear no-op PASS for branches not beginning `leon/pp-`;
-- for `leon/pp-` branches, require exactly one changed `delivery/runs/*/work-packet.json` and matching `verification.json`;
+- for `leon/pp-` branches, search the changed tree for exactly one attempt-aware `delivery/runs/*/work-packet.json`, derive its sibling directory, and require exactly one matching `verification.json` in that same directory (never pair artifacts across runs or accept a non-attempt-aware directory);
 - run `npm ci` and the verification CLI with PR base/head SHAs;
 - expose the stable job/check name `delivery-verification`.
 

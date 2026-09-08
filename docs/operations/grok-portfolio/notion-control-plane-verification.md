@@ -93,7 +93,7 @@ The existing Space Tracker page content and prior properties were preserved. The
 - Title: `Prove documentation-only delivery through Grok and Cursor`
 - Status: Draft
 - AC readiness: Valid
-- Ticket version: `CONTROL-PLANE-REHEARSAL-NOT-DISPATCHABLE`
+- Ticket version: final/current value empty; `CONTROL-PLANE-REHEARSAL-NOT-DISPATCHABLE` was the dated pre-reset rehearsal label.
 - Base: `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f`
 - Four objective acceptance criteria with named evidence requirements
 - Project and Product Document relations present

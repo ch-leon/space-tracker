@@ -16,7 +16,7 @@ The unproven remit/allowlist wording in the immediately following dated status p
 
 > **2026-09-08 reconciliation/status amendment — current canonical status:** Plan 1 baseline audit work is complete and its original verdict remains **CONDITIONAL** as a historical audit conclusion. The bounded pre-Plan-2 documentation-only handoff is **operational PASS only for narrow routing facts**, based on proof commits `b21fce64cbe8511c3377969b41dd0381cad76ca0` and `55bcc926419ca65a87b2d95a1866ae02935b07eb` plus draft PR [#26](https://github.com/ch-leon/space-tracker/pull/26). The proof identifies the historical Bot name `Space Tracker Delivery`, exact Space Tracker Notion source page `3a70870d-4c44-81ad-818d-f915d7c0f4ac`, repository `ch-leon/space-tracker`, base `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f`, Cursor run `bc-4b7756b2-167a-4470-8b92-b079ce084e35`, and one documentation-only changed file. Provider grants, account isolation, unrelated-project exclusion, retained Bot remit, and explicit allowlist retention remain unproven beyond the recorded operational evidence, so **Checkpoint A remains incomplete**.
 >
-> Plan 2 Notion schema/control-plane implementation and verification are **PASS with dispatch disabled**: the kill switch is on, `PP-1` is Draft, there are zero Ready items, and there are zero Delivery Runs. This narrow artifact result does not complete **Checkpoint B** or the program exit: the Ready/version-invalidation rehearsal and the normal Delivery Run path are not proven, and the retrospective record is not a normal dispatch.
+> Plan 2 Notion schema/control-plane implementation and verification are **PASS with dispatch disabled**: the kill switch is on, `PP-1` is Draft after the completed fail-safe rehearsal, there are zero Ready items, and there are zero Delivery Runs. The 2026-09-08 live rehearsal proves Leon-only Ready authorization and changed-Ready-ticket invalidation, but does not complete **Checkpoint B** or the program exit because the normal Delivery Run path is not proven and the retrospective record is not a normal dispatch.
 >
 > Reconciliation of the preceding historical handoff wording: the statement that retained Bot remit and explicit allowlist retention were unproven applied before the 2026-09-08 live settings review. Those settings now prove the operational remit and allowlists; provider grants, account isolation, retention, secrets, product decisions and later enforcement remain unresolved, so Checkpoint A remains incomplete.
 >
@@ -31,7 +31,7 @@ The rows below report bounded artifact results; a narrow PASS does not mark the 
 | Current item | Status | Gate or boundary |
 |---|---|---|
 | Plan 1 — baseline audit and bounded pre-Plan-2 handoff | **Narrow PASS — audit deliverable and routing facts**; original audit verdict **CONDITIONAL** remains historical | **Checkpoint A incomplete:** live settings prove operational Bot remit/allowlists, but provider grants, account isolation, retention, secrets, product decisions and later enforcement remain open. |
-| Plan 2 — Notion schema/control plane | **Narrow PASS — implementation/verification with dispatch disabled** | **Checkpoint B/program exit incomplete:** kill switch on; `PP-1` Draft; zero Ready items; zero Delivery Runs; Ready/version-invalidation rehearsal and normal Delivery Run path are not proven. |
+| Plan 2 — Notion schema/control plane | **Narrow PASS — implementation/verification and readiness/invalidation rehearsal with dispatch disabled** | **Checkpoint B/program exit incomplete:** kill switch on; `PP-1` Draft after fail-safe reset; zero Ready items; zero Delivery Runs; normal Delivery Run path remains unproven. |
 | Plan 3 — portable delivery core | **Narrow PASS — structural/offline verification only** | **Checkpoint C/program exit incomplete:** live adapters/discovery and other unchecked C items remain; autonomy **OFF** and authenticated operational authority is not proven. |
 | Plan 4 — hosting and release engineering | **NEXT PLANNED STAGE — NOT ACTIVE/AUTHORIZED** | Cannot begin live hosting until remaining preceding program gates pass and Leon explicitly approves provider, visibility, cost, repository permissions, and secrets. |
 | Plan 5 — Grok/Cursor automation | **GATED** | Requires Plan 4 and live enforcement; canonical future Bot name is `Space Tracker Delivery Manager`. |
@@ -76,8 +76,8 @@ The 2026-09-06 pre-Plan 2 handoff is a bounded documentation-only scope/delegati
 
 - [x] Plan 2 creates no duplicate Personal Projects database within the scoped `Projects & Ideas` parent; global uniqueness is not claimed.
 - [ ] The Space Tracker project relates to seeded Product Document, Work Item, and Delivery Run records. Product Document and Work Item relations are present; Delivery Runs has zero rows, so this item remains unchecked.
-- [ ] Only Leon can satisfy the documented Ready-authorization rule.
-- [ ] A changed Ready ticket visibly invalidates its previous version in the rehearsal.
+- [x] Only Leon can satisfy the documented Ready-authorization rule, as verified in the 2026-09-08 PP-1 rehearsal against the authenticated user identity.
+- [x] A changed Ready ticket visibly invalidates its previous version in the 2026-09-08 rehearsal; the result was reset to Draft and no dispatch occurred.
 - [x] Database and template verification is captured in `docs/operations/grok-portfolio/notion-control-plane-verification.md`, with the 2026-09-08 live audit reconciliation and its explicit limits.
 
 ### Checkpoint C — repository contract enforceable

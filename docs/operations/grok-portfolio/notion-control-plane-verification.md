@@ -10,7 +10,17 @@ The Space Tracker Active Project links one Product Document and one Work Item, h
 
 At 13:09 AEST, one scoped PP-1 content update added an explicit `## Rollback policy` section: an unintended change restores Draft, clears Ready authorization, ticket-version and dispatch fields, creates no Delivery Run, and reverts only the rehearsal wording change while the kill switch remains on. Re-fetch confirmed the section, AC readiness Valid, Status Draft, empty Active dispatch ID and the unchanged rehearsal ticket version. This completes the Draft-ticket prerequisite only; it is not the Leon-only Ready/version-invalidation rehearsal.
 
-This proves no duplicate pilot databases within the scoped parent and the required current relations/seed records that exist. It does not prove Leon-only Ready authorization, changed-ticket invalidation, a normal Delivery Run, or authenticated provenance. The retrospective record remains non-dispatch evidence; dispatch remains disabled. Accordingly, only the corresponding narrow Checkpoint B items are eligible to be checked.
+This 13:09 AEST pre-rehearsal audit proves no duplicate pilot databases within the scoped parent and the required current relations/seed records that exist. At that point it did not yet prove Leon-only Ready authorization or changed-ticket invalidation; the later 14:45–14:49 AEST rehearsal below supplies those proofs. It still does not prove a normal Delivery Run or authenticated provenance. The retrospective record remains non-dispatch evidence; dispatch remains disabled.
+
+## 2026-09-08 PP-1 readiness and invalidation rehearsal (AEST)
+
+Live browser capture and structured fetch verified the PP-1 ticket at <https://app.notion.com/p/3d30870d4c4481738feac2185050034a> in workspace `Code Heroes' Notion`, person `Leon Creed-Baker`, authenticated user id `2bcd872b-594c-8194-b178-000244937be2`. At approximately 14:45 AEST, Leon set Status `Ready`; Ready authorized by matched Leon's authenticated user id; Ready authorized at was the Notion date-only value `2026-09-08` (not a strict packet timestamp); AC readiness was `Valid`; ticket version remained `CONTROL-PLANE-REHEARSAL-NOT-DISPATCHABLE`; Active dispatch was empty; the project kill switch was ON; and Delivery Runs SQL count was 0.
+
+At approximately 14:49 AEST, the exact in-scope line changed from `One documentation-only change` to `One bounded documentation-only change`. Immediate fetch showed Status still `Ready` and the old rehearsal label unchanged, so current content no longer matched the Leon-authorized snapshot. This visibly demonstrated stale authorization/version invalidation. It was not a production hash and no executable packet was claimed.
+
+The fail-safe reset then set Status `Draft` and cleared Ready authorized by, Ready authorized at, Ticket version and Active dispatch ID. Re-fetch at page last edited `2026-09-08T04:49:50.433Z` verified Draft, empty/absent authorization fields, empty ticket version and active dispatch, with the bounded wording retained. The kill switch remained ON and Delivery Runs remained 0; a live browser after-capture showed the same empty auth fields and Draft status. No packet was materialized and no dispatch, claim, Delivery Run, PR, merge or deploy occurred.
+
+This completes the Leon-only Ready-authorization and changed-Ready-ticket invalidation rehearsal only. It does not prove a normal Delivery Run, production hash, executable validator PASS, or later delivery authority.
 
 ## Verdict
 

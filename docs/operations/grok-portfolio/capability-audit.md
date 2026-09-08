@@ -94,7 +94,7 @@ The amended passing condition is observed pilot behavior limited to the exact Sp
 
 ## Historical matrix and current resolution
 
-The capability-matrix observations and next actions below are dated pre-proof findings from 2026-09-05/06. They are retained for audit history and are not current instructions where they say to create `AGENTS.md` or `.agents/skills/`, or to prove the documentation-only handoff. Current resolution as of 2026-09-08: the bounded handoff is complete; `AGENTS.md` and all six project skills are on `main` and were live-discovered/read by Cursor; Plan 2 implementation and verification are complete with dispatch disabled. Provider grants, retention, secrets, live Product/Delivery adapters, Leon-only Ready/version invalidation, a normal Delivery Run, Plan 4/5 gates and autonomy remain open.
+The capability-matrix observations and next actions below are dated pre-proof findings from 2026-09-05/06. They are retained for audit history and are not current instructions where they say to create `AGENTS.md` or `.agents/skills/`, or to prove the documentation-only handoff. Current resolution as of 2026-09-08: the bounded handoff is complete; `AGENTS.md` and all six project skills are on `main` and were live-discovered/read by Cursor; Plan 2 implementation and the Leon-only Ready/invalidation rehearsal are complete with dispatch disabled. Provider grants, retention, secrets, live Product/Delivery adapters, a normal Delivery Run, Plan 4/5 gates and autonomy remain open.
 
 ## Capability matrix — dated 2026-09-05/06 snapshot with current resolution
 
@@ -122,7 +122,7 @@ The capability-matrix observations and next actions below are dated pre-proof fi
 
 ## Historical blockers and current resolution
 
-Items 2–5 below are historical pre-proof blockers. The exact Space Tracker source/repository routing and bounded handoff are now evidenced, and repository readiness is resolved by the current `AGENTS.md`/six-skill installation and Cursor discovery. Keep the remaining provider-grant, retention, secret, live-adapter, Ready/invalidation, normal Delivery Run, hosting/automation and autonomy limits in force; no item below authorizes dispatch or external mutation.
+Items 2–5 below are historical pre-proof blockers. The exact Space Tracker source/repository routing and bounded handoff are now evidenced, and repository readiness is resolved by the current `AGENTS.md`/six-skill installation and Cursor discovery. The Leon-only Ready/invalidation rehearsal is also complete. Keep the remaining provider-grant, retention, secret, live-adapter, normal Delivery Run, hosting/automation and autonomy limits in force; no item below authorizes dispatch or external mutation.
 
 ## Blockers
 
@@ -134,7 +134,7 @@ Items 2–5 below are historical pre-proof blockers. The exact Space Tracker sou
 6. **Secret-handling blocker:** the existing secret's type and environment attachment are unverified. Ordinary environment variables are visible to the agent; only the documented Runtime/Build Secret paths meet the intended non-exposure boundary.
 7. **Dated baseline findings, not re-verified here:** the baseline's [GitHub enforcement](baseline-audit.md#github-enforcement) and [hosting](baseline-audit.md#hosting-and-production-state) findings, using observations from 2026-09-05 14:47:20–14:50:46 AEST, recorded missing required-check and independent-verifier enforcement plus no GitHub-observable deployment, production-version, or rollback evidence. This capability audit neither re-tested nor changed those findings.
 
-As of 2026-09-08, the current verdict remains **CONDITIONAL**. Plan 2 implementation and verification are complete with dispatch disabled, and its earlier documentation-only handoff precondition is satisfied. Stop if the Bot accesses, reuses, writes to, or routes work through unrelated Code Heroes data or credentials. Provider grants, retention, secret handling, live Product/Delivery adapters, Leon-only Ready/invalidation, a normal Delivery Run, Plan 4/5 gates and autonomy remain unresolved; this audit authorizes no Plan 4/5 work, dispatch, merge, deployment, secrets change or other irreversible action.
+As of 2026-09-08, the current verdict remains **CONDITIONAL**. Plan 2 implementation and verification, including the Leon-only Ready/invalidation rehearsal, are complete with dispatch disabled, and its earlier documentation-only handoff precondition is satisfied. The live rehearsal left Work Items with zero Ready items and Delivery Runs with count 0. Stop if the Bot accesses, reuses, writes to, or routes work through unrelated Code Heroes data or credentials. Provider grants, retention, secret handling, live Product/Delivery adapters, a normal Delivery Run, Plan 4/5 gates and autonomy remain unresolved; this audit authorizes no Plan 4/5 work, dispatch, merge, deployment, secrets change or other irreversible action.
 
 ## Evidence
 

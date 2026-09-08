@@ -4,7 +4,7 @@
 
 At 13:00 AEST, the retained Grok Bot settings were read-only verified for the existing Bot `Space Tracker Delivery`. Its description explicitly limits it to the personal Space Tracker project and records the exact Notion start page `https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac`, the sole GitHub repository `ch-leon/space-tracker`, and the immutable handoff base `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f` unless Leon supplies a newer immutable SHA. The settings exclude Code Heroes and all unrelated projects, data, credentials, files and conversations; prohibit Notion, product-code, repository, settings, secrets, workflow, deploy, hosting and PR-merge changes unless Leon explicitly asks; and limit the role to delivery operations and Grok-to-Cursor handoffs.
 
-This is evidence that the retained Bot remit and explicit operational allowlists exist. It is not evidence of provider-level grants, authenticated provenance, or account isolation. The shared computer remains an accepted operational constraint, not a security boundary. Checkpoint A's retained-remit/allowlist item is therefore proven, while retention, secret, account and product decisions remain unresolved and Checkpoint A overall remains incomplete. No external state was changed and dispatch remains disabled.
+This is evidence that the retained Bot remit and explicit operational allowlists exist. It is not evidence of provider-level grants, authenticated provenance, or account isolation. The shared computer remains an accepted operational constraint, not a security boundary. Checkpoint A's retained-remit/allowlist item is therefore proven, while retention, secret, account and product decisions remain unresolved and Checkpoint A overall remains incomplete. No external state was changed by this Grok Bot settings inspection; the separately recorded PP-1 Notion rollback-policy update did change Notion. Dispatch remains disabled.
 
 ## 2026-09-08 post-audit reconciliation
 
@@ -92,6 +92,10 @@ The Plan 1 capability/baseline audit work is complete; its original verdict was 
 
 The amended passing condition is observed pilot behavior limited to the exact Space Tracker Notion source and repository/branch through explicit Bot identity/remit, starting locations, and allowlists. The 2026-09-08 live settings provide the retained remit/allowlist evidence; provider grants and account/security isolation remain unproven. This is operational isolation, not account/security isolation. Stop if the Bot accesses, reuses, writes to, or routes pilot work through unrelated Code Heroes data or credentials; mere visibility is not a blocker. No private Code Heroes object names or content were retained in this report.
 
+## Historical matrix and current resolution
+
+The capability-matrix observations and next actions below are dated pre-proof findings from 2026-09-05/06. They are retained for audit history and are not current instructions where they say to create `AGENTS.md` or `.agents/skills/`, or to prove the documentation-only handoff. Current resolution as of 2026-09-08: the bounded handoff is complete; `AGENTS.md` and all six project skills are on `main` and were live-discovered/read by Cursor; Plan 2 implementation and verification are complete with dispatch disabled. Provider grants, retention, secrets, live Product/Delivery adapters, Leon-only Ready/version invalidation, a normal Delivery Run, Plan 4/5 gates and autonomy remain open.
+
 ## Capability matrix
 
 | Capability | Required for | Observed state | Evidence | Verdict | Next action |
@@ -115,6 +119,10 @@ The amended passing condition is observed pilot behavior limited to the exact Sp
 | `AGENTS.md` support | Repository policy | Officially supported; no project file exists yet | Repository scan at 2026-09-05 15:18:54 AEST; [Rules](https://cursor.com/docs/rules) | **PASS** | Add the portable policy file in a future implementation plan. |
 | Scoped/redacted secrets | Safe builds and tests | One personal secret exists; type/environment attachment not inspected | Cursor Cloud Agent Security at 2026-09-05 15:13 AEST; [Secrets & Network](https://cursor.com/docs/cloud-agent/security-network) | **UNKNOWN** | Verify type/scope without reading values; require Runtime/Build Secret as appropriate. |
 | Personal-scope operational isolation | Entire pilot | Shared computer/Team ownership observed; other-member visibility and provider grants unobserved; Leon accepts shared computing on 2026-09-06 | Signed-in scope controls 2026-09-05; USER-ACCEPTED RISK 2026-09-06 | **CONDITIONAL; handoff routing UNKNOWN** | Prove exact Notion/repo/branch routing with Bot identity/remit and allowlists in one safe documentation-only handoff before Plan 2. |
+
+## Historical blockers and current resolution
+
+Items 2–5 below are historical pre-proof blockers. The exact Space Tracker source/repository routing and bounded handoff are now evidenced, and repository readiness is resolved by the current `AGENTS.md`/six-skill installation and Cursor discovery. Keep the remaining provider-grant, retention, secret, live-adapter, Ready/invalidation, normal Delivery Run, hosting/automation and autonomy limits in force; no item below authorizes dispatch or external mutation.
 
 ## Blockers
 

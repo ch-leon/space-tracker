@@ -1,0 +1,99 @@
+{
+  "contractVersion": 1,
+  "runId": "PP-1-preview-run-1",
+  "dispatchId": "PP-1:19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e",
+  "attempt": 1,
+  "ticket": {
+    "id": "PP-1",
+    "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
+    "title": "Observable outcome",
+    "version": "19ba8f56e91e11a0e3173f5129575d5aa389a354045c78f08cf35cff52a0641e"
+  },
+  "implementer": {
+    "id": "cursor-implementer-preview-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/cursor-implementer-preview-fixture"
+  },
+  "verifier": {
+    "id": "cursor-verifier-preview-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/cursor-verifier-preview-fixture"
+  },
+  "git": {
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "branch": "leon/pp-1-observable-outcome",
+    "baseCommit": "1111111111111111111111111111111111111111",
+    "headCommit": "4444444444444444444444444444444444444444",
+    "mergeCommit": "5555555555555555555555555555555555555555",
+    "prUrl": "https://github.com/ch-leon/space-tracker/pull/2"
+  },
+  "checks": [
+    {
+      "name": "delivery:check",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-delivery-check"
+    },
+    {
+      "name": "typecheck",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-typecheck"
+    },
+    {
+      "name": "lint",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-lint"
+    },
+    {
+      "name": "test",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-test"
+    },
+    {
+      "name": "build",
+      "status": "PASS",
+      "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-preview-build"
+    }
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "status": "PASS",
+      "method": "Live",
+      "expectedEvidence": "The deployed preview serves the approved routine journey.",
+      "evidenceUrl": "https://preview.example.test/evidence/routine",
+      "evidence": {
+        "Live": {
+          "deployedUrl": "https://preview.example.test",
+          "deployedCommit": "5555555555555555555555555555555555555555",
+          "journey": "Open the deployed preview and complete the routine journey",
+          "expected": "The routine journey completes and reflects the approved outcome",
+          "actual": "The routine journey completed and reflected the approved outcome",
+          "result": "PASS"
+        }
+      }
+    }
+  ],
+  "deployment": {
+    "environment": "Preview",
+    "status": "PASS",
+    "url": "https://preview.example.test/deployments/555",
+    "commit": "5555555555555555555555555555555555555555"
+  },
+  "smoke": {
+    "environment": "Preview",
+    "status": "PASS",
+    "url": "https://preview.example.test",
+    "evidence": "HTTP 200 and approved routine journey passed",
+    "commit": "5555555555555555555555555555555555555555"
+  },
+  "rollback": {
+    "status": "not-required",
+    "undoPath": "Revert the documentation commit",
+    "evidence": null
+  },
+  "failureFingerprint": null,
+  "failure": null,
+  "status": "Passed",
+  "startedAt": "2026-09-05T01:00:00.000Z",
+  "finishedAt": "2026-09-05T01:45:00.000Z"
+}

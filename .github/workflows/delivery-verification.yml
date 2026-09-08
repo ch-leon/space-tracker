@@ -1,0 +1,64 @@
+name: Delivery verification
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  delivery-verification:
+    name: delivery-verification
+    # Self-hosted execution is restricted to branches in this repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, space-tracker]
+    timeout-minutes: 15
+    steps:
+      - name: Non-portable branch
+        if: ${{ !startsWith(github.head_ref, 'leon/pp-') }}
+        run: echo 'PASS — portable delivery verification does not apply to this branch.'
+      - uses: actions/checkout@v4
+        if: startsWith(github.head_ref, 'leon/pp-')
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: startsWith(github.head_ref, 'leon/pp-')
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        if: startsWith(github.head_ref, 'leon/pp-')
+        run: npm ci
+      - name: Validate exact committed siblings
+        if: startsWith(github.head_ref, 'leon/pp-')
+        env:
+          DELIVERY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          DELIVERY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { execFileSync, spawnSync } from 'node:child_process';
+          const base = process.env.DELIVERY_BASE_SHA;
+          const head = process.env.DELIVERY_HEAD_SHA;
+          if (![base, head].every(value => /^[0-9a-f]{40}$/.test(value))) {
+            console.error('Invalid immutable PR commit input.'); process.exit(1);
+          }
+          const changed = execFileSync('git', ['--no-replace-objects', 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', base, head], {encoding: 'utf8'}).split('\0').filter(Boolean);
+          const packets = changed.filter(path => /^delivery\/runs\/[^/]+\/work-packet\.json$/.test(path));
+          const verifications = changed.filter(path => /^delivery\/runs\/[^/]+\/verification\.json$/.test(path));
+          const safePacket = /^delivery\/runs\/[0-9a-f]{64}-attempt-[1-9][0-9]*\/work-packet\.json$/;
+          if (packets.length !== 1 || verifications.length !== 1 || !safePacket.test(packets[0]) || verifications[0] !== packets[0].replace(/work-packet\.json$/, 'verification.json')) {
+            console.error('Expected exactly one attempt-aware packet and matching verifier sibling.'); process.exit(1);
+          }
+          const attempt = Number(packets[0].match(/-attempt-([1-9][0-9]*)\//)[1]);
+          const retryPath = packets[0].replace(/work-packet\.json$/, 'retry-context.json');
+          const retryContexts = changed.filter(path => path.endsWith('/retry-context.json'));
+          if (!Number.isSafeInteger(attempt) || (attempt > 1 ? retryContexts.length !== 1 || retryContexts[0] !== retryPath : retryContexts.length !== 0)) {
+            console.error('Expected only the exact current attempt retry context.'); process.exit(1);
+          }
+          // Full history is fetched above. Missing prior Git objects fail closed in immutable validation.
+          const retryArgs = attempt > 1 ? ['--retry-context', retryPath] : [];
+          const result = spawnSync(process.execPath, ['scripts/delivery/validate-verification.mjs', '--packet', packets[0], '--verification', verifications[0], '--base-sha', base, '--head-sha', head, ...retryArgs], {stdio: 'inherit'});
+          process.exit(result.status ?? 1);
+          NODE

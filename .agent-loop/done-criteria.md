@@ -12,3 +12,9 @@ A task is done only when all applicable items are complete.
 - [ ] High-risk work passed the adversarial `deep-review` panel.
 - [ ] Any irreversible outward action was explicitly confirmed by Leon.
 - [ ] PR body and digest entry record summary, checks, risk, review result, and known limitations.
+
+## Ready authorization and outward-action mapping
+
+- A validated packet whose Notion authorization is Leon and whose ticket version matches is the recorded human approval for the packet's declared merge/deploy/smoke path.
+- Any new cloud resource, cost, credential scope, destructive remote action, production data migration, or action outside that packet still requires a separate explicit approval.
+- This mapping does not weaken CI, fresh review, risk, evidence, or rollback gates.

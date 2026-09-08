@@ -65,24 +65,24 @@ The 2026-09-06 pre-Plan 2 handoff is a bounded documentation-only scope/delegati
 - [x] Plan 1 records GitHub permissions, runner health, and current required-check behavior, including the historical enforcement and runner gaps; this is audit completion, not a claim that those controls now pass.
 - [x] Plan 1 records the Grok and Cursor capabilities observed for Leon's accounts.
 - [x] The bounded documentation-only handoff proves the exact Space Tracker Notion source page `3a70870d-4c44-81ad-818d-f915d7c0f4ac`, repository `ch-leon/space-tracker`, base `leon/pp-delivery-system@fa0db6a07da7d64a4257000e14398933b9c8569f`, Cursor run `bc-4b7756b2-167a-4470-8b92-b079ce084e35`, and one allowed documentation-only changed file. It is **PASS for bounded operational routing evidence**, without claiming provider grants, account isolation, or unrelated-project exclusion.
-- [ ] Retained Bot remit and explicit allowlist evidence remain pending for Plan 5 configuration or a supplemental proof; the historical Bot name alone does not satisfy this control.
+- [x] Retained Bot remit and explicit allowlist evidence are proven by the 2026-09-08 live settings reconciliation; this remains operational evidence only, not provider-grant or account-isolation proof.
 - [ ] Product/account decisions remain unresolved where applicable, including live enforcement, runner health, hosting, dependency handling, and Notion scope/retention; the bounded handoff does not close these later gates.
 
 ### Checkpoint B — control plane trustworthy
 
-- [ ] Plan 2 creates no duplicate Personal Projects database.
-- [ ] The Space Tracker project relates to seeded Product Document, Work Item, and Delivery Run records.
+- [x] Plan 2 creates no duplicate Personal Projects database within the scoped `Projects & Ideas` parent; global uniqueness is not claimed.
+- [ ] The Space Tracker project relates to seeded Product Document, Work Item, and Delivery Run records. Product Document and Work Item relations are present; Delivery Runs has zero rows, so this item remains unchecked.
 - [ ] Only Leon can satisfy the documented Ready-authorization rule.
 - [ ] A changed Ready ticket visibly invalidates its previous version in the rehearsal.
-- [ ] Database and template verification is captured in `docs/operations/grok-portfolio/notion-control-plane-verification.md`.
+- [x] Database and template verification is captured in `docs/operations/grok-portfolio/notion-control-plane-verification.md`, with the 2026-09-08 live audit reconciliation and its explicit limits.
 
 ### Checkpoint C — repository contract enforceable
 
-- [ ] Plan 3's valid fixtures pass and invalid fixtures fail for the intended reason.
-- [ ] `AGENTS.md` points to, rather than duplicates, the repository's canonical policies.
-- [ ] Cursor can discover the project skills from `.agents/skills/`.
+- [x] Plan 3's valid fixtures pass and invalid fixtures fail for the intended reason, as shown by the structural contract-test evidence in the portable-core verification.
+- [x] `AGENTS.md` points to, rather than duplicates, the repository's canonical policies.
+- [x] Cursor can discover the project skills from `.agents/skills/`, confirmed by the 2026-09-08 read-only probe.
 - [ ] Product Manager and Delivery Manager adapters reference the same versioned portable contract without duplicating it.
-- [ ] `npm run delivery:check` and the existing full check set pass.
+- [x] `npm run delivery:check` and the existing full check set pass on the current committed core evidence; the install audit's eight pre-existing advisories (two moderate, six high) are recorded and are not task regressions.
 
 ### Checkpoint D — release path reversible
 

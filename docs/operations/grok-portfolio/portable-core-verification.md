@@ -1,5 +1,11 @@
 # Portable Delivery Core Verification
 
+## 2026-09-08 live Cursor discovery reconciliation (AEST)
+
+At approximately 13:01 AEST, a read-only Cursor Cloud Agent probe against `ch-leon/space-tracker` on `main@55f9406c196f1272adf6caa7a8616169d77ec4a8` returned the six project skill directories `bounded-retry-and-debug`, `claim-and-dispatch`, `delivery-run`, `isolated-execution`, `packet-authoring`, and `verify-and-review`. Each `SKILL.md` was readable and surfaced as an available session skill under `/workspace/.agents/skills/<name>/SKILL.md`; `AGENTS.md` was present and readable; no files were edited.
+
+This directly proves the Cursor-discovery Checkpoint C item only. The existing committed fixtures, policy references and contract tests remain structural/offline evidence: they prove the valid/invalid fixture and dangerous-state checks documented below, but do not prove live adapters, authenticated provider authority, merge, deploy, smoke, rollback or a normal Delivery Run.
+
 ## Result
 
 **PASS — the portable offline core is structurally verified at pre-report HEAD `c38b91cc7ffc54321a11ae1309cfc39c4db79bba`.** The worktree is clean, all required local checks pass, the valid packet/receipt fixtures pass structural reconciliation, and the named invalid mutations fail for their intended reasons.

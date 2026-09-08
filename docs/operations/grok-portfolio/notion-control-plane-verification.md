@@ -2,6 +2,16 @@
 
 Verified: 2026-09-06 (Australia/Brisbane)
 
+## 2026-09-08 live audit reconciliation (AEST)
+
+Read-only verification was performed in the authenticated workspace `Code Heroes' Notion` as Leon Creed-Baker. The exact scoped Space Tracker page `3a70870d4c4481ad818df915d7c0f4ac` links the existing data sources: Active Projects `collection://67a030ee-cd38-4357-b159-2d5b28bcc755`, Product Documents `collection://6b060005-29bd-4564-ba0c-b52a6841b71d`, Work Items `collection://730db4ec-b8b7-4e30-80d1-e50af64746f5`, and Delivery Runs `collection://aa55c3ff-70f6-4888-822b-fce6e4f0ae79`. Exact-title searches under `Projects & Ideas` found one database each for Product Documents, Work Items and Delivery Runs; this is scoped evidence, not a claim of global uniqueness.
+
+The Space Tracker Active Project links one Product Document and one Work Item, has no Delivery Runs, has the kill switch ON, repository `ch-leon/space-tracker`, and default branch `main`. Product Document `3d30870d-4c44-8160-880f-d615d784a77f` is Approved at version `2026-09-05` and relates to Space Tracker and PP-1. PP-1 `3d30870d-4c44-8173-8fea-c2185050034a` remains Draft with AC readiness Valid; Ready authorization fields and active dispatch are empty; its project kill switch is on; and its source is PR #26. Delivery Runs has zero rows.
+
+At 13:09 AEST, one scoped PP-1 content update added an explicit `## Rollback policy` section: an unintended change restores Draft, clears Ready authorization, ticket-version and dispatch fields, creates no Delivery Run, and reverts only the rehearsal wording change while the kill switch remains on. Re-fetch confirmed the section, AC readiness Valid, Status Draft, empty Active dispatch ID and the unchanged rehearsal ticket version. This completes the Draft-ticket prerequisite only; it is not the Leon-only Ready/version-invalidation rehearsal.
+
+This proves no duplicate pilot databases within the scoped parent and the required current relations/seed records that exist. It does not prove Leon-only Ready authorization, changed-ticket invalidation, a normal Delivery Run, or authenticated provenance. The retrospective record remains non-dispatch evidence; dispatch remains disabled. Accordingly, only the corresponding narrow Checkpoint B items are eligible to be checked.
+
 ## Verdict
 
 **PASS — bounded Plan 2 schema/control-plane verification with dispatch disabled.**

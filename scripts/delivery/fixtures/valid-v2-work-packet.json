@@ -1,0 +1,58 @@
+{
+  "contractVersion": 2,
+  "dispatchId": "PP-1:e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d",
+  "ticket": {
+    "id": "PP-1",
+    "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
+    "title": "Observable outcome",
+    "status": "Ready",
+    "authorizedBy": "leon-notion-user-fixture",
+    "authorizedAt": "2026-09-05T01:00:00.000Z",
+    "version": "e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://www.notion.so/space-tracker-project",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "1111111111111111111111111111111111111111",
+    "killSwitch": false
+  },
+  "delivery": {
+    "environment": "Local",
+    "risk": "Low",
+    "attempt": 1,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert the documentation commit",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "Observable result",
+    "context": "Why it matters",
+    "inScope": [
+      "One explicit item"
+    ],
+    "outOfScope": [
+      "One explicit boundary"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "Observable result",
+        "method": "Automated",
+        "verification": "git diff --check",
+        "expectedEvidence": "Exit 0 and changed-file list"
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://www.notion.so/space-tracker-product-document",
+        "version": "2026-09-05"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/1111111111111111111111111111111111111111/docs/superpowers/plans/example.md",
+    "workflowCommit": "1111111111111111111111111111111111111111"
+  }
+}

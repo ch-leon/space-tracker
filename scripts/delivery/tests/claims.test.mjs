@@ -149,9 +149,9 @@ test("a claim beyond the approved cost limit is rejected", () => {
   const limited = packet();
   limited.delivery.costLimit = 5;
   refreshIdentity(limited);
-  assert.deepEqual(claim({ packet: limited, request: { packetVersion: limited.ticket.version, costSpent: 5 } }).errors, []);
+  assert.deepEqual(claim({ packet: limited, ledger: [], request: { packetVersion: limited.ticket.version, costSpent: 5 } }).errors, []);
   assertHas(
-    claim({ packet: limited, request: { packetVersion: limited.ticket.version, costSpent: 5.01 } }).errors,
+    claim({ packet: limited, ledger: [], request: { packetVersion: limited.ticket.version, costSpent: 5.01 } }).errors,
     "claim.costSpent",
     "cost_limit_exceeded"
   );

@@ -836,10 +836,9 @@ function validateNestedStatus(errors, object, key, path, label) {
   return object[key];
 }
 
-function validateReceiptTimestamp(errors, receipt, key) {
-  const path = key;
-  if (!requiredString(errors, receipt, key, path)) return null;
-  const value = receipt[key];
+function timestampAt(errors, object, key, path) {
+  if (!requiredString(errors, object, key, path)) return null;
+  const value = object[key];
   const valid = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
     && !Number.isNaN(Date.parse(value))
     && new Date(value).toISOString() === value;
@@ -848,6 +847,31 @@ function validateReceiptTimestamp(errors, receipt, key) {
     return null;
   }
   return Date.parse(value);
+}
+
+function validateReceiptTimestamp(errors, receipt, key) {
+  return timestampAt(errors, receipt, key, key);
+}
+
+function stringArrayAt(errors, object, key, path) {
+  if (!hasOwn(object, key) || object[key] === undefined) {
+    error(errors, path, "required", "Value is required; use an empty array when nothing changed.");
+    return;
+  }
+  if (!Array.isArray(object[key])) {
+    error(errors, path, "invalid_type", "Expected an array.");
+    return;
+  }
+  for (let index = 0; index < object[key].length; index += 1) {
+    const entryPath = `${path}[${index}]`;
+    if (!hasOwn(object[key], index)) {
+      error(errors, entryPath, "sparse_array", "Array entries must be present at every index.");
+      continue;
+    }
+    const entry = object[key][index];
+    if (typeof entry !== "string") error(errors, entryPath, "invalid_type", "Expected a string.");
+    else if (!isNonBlankString(entry)) error(errors, entryPath, "blank", "Value must not be blank.");
+  }
 }
 
 function validateReceiptTicket(errors, ticket, packet) {
@@ -869,19 +893,113 @@ function normalizeRunUrl(value) {
   return url.href;
 }
 
-function validateActor(errors, actor, path, expectedProvider, allowNull) {
+function validateActor(errors, actor, path, expectedProvider, allowNull, version = CONTRACT_VERSION) {
   if (allowNull && actor === null) return false;
-  if (!objectAt(errors, actor, path, SHAPES.actor)) return false;
+  if (!objectAt(errors, actor, path, SHAPES.actor, { version })) return false;
   const idValid = requiredString(errors, actor, "id", `${path}.id`);
   const providerValid = requiredString(errors, actor, "provider", `${path}.provider`);
   const urlValid = requireHttpUrl(errors, actor, "runUrl", `${path}.runUrl`);
   if (idValid && actor.id !== actor.id.trim()) {
     error(errors, `${path}.id`, "not_trimmed", "Actor ID must not include leading or trailing whitespace.");
   }
-  if (providerValid && actor.provider !== expectedProvider) {
-    error(errors, `${path}.provider`, "provider_mismatch", `Provider must be ${expectedProvider}.`);
+  const allowed = Array.isArray(expectedProvider) ? expectedProvider : [expectedProvider];
+  if (providerValid && !allowed.includes(actor.provider)) {
+    error(errors, `${path}.provider`, "provider_mismatch", `Provider must be ${allowed.join(", ")}.`);
+  }
+  // Contract v2 records provider run identity as shareable evidence, so the run
+  // URL must survive the same redaction rules as every other evidence link.
+  if (version === 2 && urlValid && !safeUrl(actor.runUrl)) {
+    error(errors, `${path}.runUrl`, "invalid_url", "Expected a stable safe HTTPS evidence URL.");
   }
   return idValid && providerValid && urlValid;
+}
+
+// Contract v2 Delivery Run: who ran the approved packet, with which model and
+// session, in which workspace, and what changed. None of this is hashed.
+function validateRun(errors, receipt, packet, allowNullArtifacts) {
+  const run = receipt.run;
+  if (!objectAt(errors, run, "run", SHAPES.run, { version: 2 })) return;
+
+  if (requiredString(errors, run, "runId", "run.runId")
+      && typeof receipt.runId === "string" && run.runId !== receipt.runId) {
+    error(errors, "run.runId", "run_id_mismatch", "Run ID must match the receipt run ID.");
+  }
+  if (requiredString(errors, run, "workItemId", "run.workItemId") && run.workItemId !== packet.ticket.id) {
+    error(errors, "run.workItemId", "packet_mismatch", "Work item must match the approved work packet.");
+  }
+  if (requirePattern(errors, run, "packetVersion", "run.packetVersion", VERSION_PATTERN, "invalid_version", "Expected a 64-character lowercase SHA-256 value.")
+      && run.packetVersion !== packet.ticket.version) {
+    error(errors, "run.packetVersion", "packet_mismatch", "Packet version must match the approved work packet.");
+  }
+  for (const key of ["requestedProvider", "actualProvider"]) {
+    if (requiredString(errors, run, key, `run.${key}`) && !RECEIPT_PROVIDERS.includes(run[key])) {
+      error(errors, `run.${key}`, "provider_not_allowed", `Provider must be one of ${RECEIPT_PROVIDERS.join(", ")}.`);
+    }
+  }
+  for (const key of ["model", "sessionId", "workspace", "idempotencyKey"]) {
+    requiredString(errors, run, key, `run.${key}`);
+  }
+  if (requiredInteger(errors, run, "attempt", "run.attempt", 1) && run.attempt !== packet.delivery.attempt) {
+    error(errors, "run.attempt", "packet_mismatch", "Attempt must match the approved work packet.");
+  }
+  nullableArtifactString(errors, run, "branch", "run.branch", allowNullArtifacts);
+  if (requirePattern(errors, run, "baseCommit", "run.baseCommit", COMMIT_PATTERN, "invalid_commit", "Expected a 40-character lowercase Git commit.")
+      && run.baseCommit !== packet.project.baseCommit) {
+    error(errors, "run.baseCommit", "packet_mismatch", "Base commit must match the approved work packet.");
+  }
+  nullableArtifactPattern(errors, run, "headCommit", "run.headCommit", allowNullArtifacts);
+  stringArrayAt(errors, run, "changedFiles", "run.changedFiles");
+  const claimedAt = timestampAt(errors, run, "claimedAt", "run.claimedAt");
+  const startedAt = timestampAt(errors, run, "startedAt", "run.startedAt");
+  const finishedAt = timestampAt(errors, run, "finishedAt", "run.finishedAt");
+  if (claimedAt !== null && startedAt !== null && startedAt < claimedAt) {
+    error(errors, "run.startedAt", "before_claimed_at", "Started time must not be before claimed time.");
+  }
+  if (startedAt !== null && finishedAt !== null && finishedAt < startedAt) {
+    error(errors, "run.finishedAt", "before_started_at", "Finished time must not be before started time.");
+  }
+  if (!hasOwn(run, "summary") || run.summary === undefined) {
+    error(errors, "run.summary", "required", "Value is required.");
+  } else if (!safeText(run.summary)) {
+    error(errors, "run.summary", "unsafe_text", "Expected a redacted plain-language run summary.");
+  }
+}
+
+// Delivery Runs are append-only. A prior failed, cancelled or blocked run stays
+// valid history; this only refuses reusing an identity for different facts.
+export function validateRunAppendOnly(run, priorRuns = []) {
+  const errors = [];
+  try {
+    inspectJsonValue(errors, run, "run");
+    inspectJsonValue(errors, priorRuns, "priorRuns");
+    if (errors.length) return sortedErrors(errors);
+    if (!isPlainDataObject(run)) {
+      error(errors, "run", "invalid_type", "Expected a plain data object.");
+      return sortedErrors(errors);
+    }
+    if (!isOrdinaryArray(priorRuns)) {
+      error(errors, "priorRuns", "invalid_type", "Expected an array.");
+      return sortedErrors(errors);
+    }
+    const serialized = canonicalJson(run);
+    for (let index = 0; index < priorRuns.length; index += 1) {
+      const prior = priorRuns[index];
+      if (!isPlainDataObject(prior)) {
+        error(errors, `priorRuns[${index}]`, "invalid_type", "Expected a plain data object.");
+        continue;
+      }
+      const identical = canonicalJson(prior) === serialized;
+      if (prior.runId === run.runId && !identical) {
+        error(errors, "run.runId", "run_id_reuse", "An existing run ID must not be reused for different run facts.");
+      }
+      if (prior.idempotencyKey === run.idempotencyKey && prior.runId !== run.runId) {
+        error(errors, "run.idempotencyKey", "idempotency_conflict", "An existing idempotency key must not be reused for a different run.");
+      }
+    }
+    return sortedErrors(errors);
+  } catch {
+    return [{ path: "run", code: "invalid_structure", message: "Run record could not be safely inspected." }];
+  }
 }
 
 function nullableArtifactString(errors, object, key, path, allowNull) {
@@ -1156,7 +1274,10 @@ function validateFailure(errors, receipt, required) {
 
 function validateReceiptValue(receipt, packet, verification) {
   const errors = [];
-  inspectJsonValue(errors, receipt, "", new Set(), "receipt");
+  // Receipt shape follows the approved packet's contract version, so a v1 packet
+  // keeps its exact v1 receipt errors and messages.
+  const version = peekContractVersion(packet);
+  inspectJsonValue(errors, receipt, "", new Set(), version === 2 ? "receiptV2" : "receipt");
   if (verification !== null) inspectJsonValue(errors, verification, "verification");
   if (errors.length > 0) return sortedErrors(errors);
 
@@ -1168,11 +1289,11 @@ function validateReceiptValue(receipt, packet, verification) {
     return sortedErrors(errors);
   }
 
-  if (!objectAt(errors, receipt, "", SHAPES.receipt)) return sortedErrors(errors);
+  if (!objectAt(errors, receipt, "", version === 2 ? SHAPES.receiptV2 : SHAPES.receipt, { version })) return sortedErrors(errors);
   if (!hasOwn(receipt, "contractVersion") || receipt.contractVersion === undefined) {
     error(errors, "contractVersion", "required", "Value is required.");
-  } else if (receipt.contractVersion !== CONTRACT_VERSION) {
-    error(errors, "contractVersion", "unsupported_contract_version", `Only contract version ${CONTRACT_VERSION} is supported.`);
+  } else if (receipt.contractVersion !== version) {
+    error(errors, "contractVersion", "unsupported_contract_version", `Only contract version ${version} is supported.`);
   }
   const statusValid = requiredString(errors, receipt, "status", "status") && RECEIPT_STATUSES.has(receipt.status);
   if (hasOwn(receipt, "status") && typeof receipt.status === "string" && !RECEIPT_STATUSES.has(receipt.status)) {
@@ -1188,14 +1309,21 @@ function validateReceiptValue(receipt, packet, verification) {
     error(errors, "attempt", "packet_mismatch", "Attempt must match the approved work packet.");
   }
   validateReceiptTicket(errors, receipt.ticket, packet);
+  if (version === 2) validateRun(errors, receipt, packet, allowNullArtifacts);
+  // v1 pins both actors to the pilot executor. v2 pins the implementer to the
+  // provider the run says actually ran, and allows any executable provider to
+  // verify independently.
+  const implementerProvider = version === 2 ? receipt.run?.actualProvider : packet.delivery.executor;
+  const verifierProvider = version === 2 ? EXECUTABLE_PROVIDERS : PILOT_EXECUTOR;
   const implementerValid = validateActor(
     errors,
     receipt.implementer,
     "implementer",
-    packet.delivery.executor,
-    allowNullArtifacts
+    implementerProvider,
+    allowNullArtifacts,
+    version
   );
-  const verifierValid = validateActor(errors, receipt.verifier, "verifier", PILOT_EXECUTOR, allowNullArtifacts);
+  const verifierValid = validateActor(errors, receipt.verifier, "verifier", verifierProvider, allowNullArtifacts, version);
   if (implementerValid && verifierValid) {
     if (receipt.implementer.id === receipt.verifier.id) {
       error(errors, "verifier.id", "not_independent", "Verifier ID must differ from implementer ID.");

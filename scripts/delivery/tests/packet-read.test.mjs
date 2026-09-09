@@ -5,10 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import packet from "../fixtures/valid-work-packet.json" with { type: "json" };
+import packetV1 from "../fixtures/valid-work-packet.json" with { type: "json" };
+import packetV2 from "../fixtures/valid-v2-work-packet.json" with { type: "json" };
 import { canonicalJson } from "../lib/contracts.mjs";
 
-for (const mutation of ["grow", "swap", "fifo"]) test(`standalone packet CLI rejects ${mutation} between metadata and descriptor open`, () => {
+const contracts = [["v1", packetV1], ["v2", packetV2]];
+for (const [contract, packet] of contracts) for (const mutation of ["grow", "swap", "fifo"]) test(`standalone ${contract} packet CLI rejects ${mutation} between metadata and descriptor open`, () => {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "delivery-packet-read-"))); const path = join(cwd, "packet.json");
   const script = pathToFileURL(join(import.meta.dirname, "../validate-work-packet.mjs")).href;
   writeFileSync(path, canonicalJson(packet));

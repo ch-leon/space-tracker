@@ -7,6 +7,8 @@ import test from "node:test";
 import { history } from "./git-fixture.mjs";
 import { retryHistory } from "./retry-fixture.mjs";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
+import packetV2Fixture from "../fixtures/valid-v2-work-packet.json" with { type: "json" };
+import providerInPacketFixture from "../fixtures/invalid-v2-provider-in-packet.json" with { type: "json" };
 import cancellationFixture from "../fixtures/valid-cancellation.json" with { type: "json" };
 import { artifactPath, sha256 } from "../lib/evidence.mjs";
 import { canonicalJson } from "../lib/contracts.mjs";
@@ -158,4 +160,35 @@ test("attempt-one terminal receipt rejects unexpected retry context", () => {
     assert.ok(output(run("receipt", args, f.cwd), 1).errors.some((e) => e.code === "unexpected_retry_context"));
     for (const malformed of [args.slice(0, -1), [...args, "--retry-context", "SECRET"]]) { const result = run("receipt", malformed, f.cwd); assert.equal(result.status, 2); assert.equal(result.stdout, ""); assert.equal(result.stderr, usages.receipt); }
   } finally { f.cleanup(); rmSync(external, { recursive: true, force: true }); }
+});
+
+test("standalone packet CLI accepts contract v2 and rejects provider data, stale versions and routing fields", () => {
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "delivery-v2-packet-")));
+  const path = join(cwd, "packet.json");
+  const check = (value) => {
+    writeFileSync(path, canonicalJson(value));
+    return spawnSync(process.execPath, [script("work-packet"), path], { cwd, encoding: "utf8", timeout: 10000 });
+  };
+  try {
+    const accepted = check(packetV2Fixture);
+    assert.equal(accepted.status, 0); assert.equal(accepted.stderr, "");
+    assert.deepEqual(JSON.parse(accepted.stdout), { valid: true });
+    assert.equal(accepted.stdout, `${JSON.stringify({ valid: true })}\n`);
+
+    const cases = [
+      [providerInPacketFixture, "delivery.executor", "provider_in_packet"],
+      [{ ...structuredClone(packetV2Fixture), ticket: { ...packetV2Fixture.ticket, version: "0".repeat(64) } }, "ticket.version", "version_mismatch"],
+      [{ ...structuredClone(packetV2Fixture), providerPreference: "SECRET_PREFERENCE" }, "", "unexpected_field"],
+      [{ ...structuredClone(packetV2Fixture), contractVersion: 3 }, "contractVersion", "unsupported_contract_version"],
+    ];
+    for (const [value, path_, code] of cases) {
+      const result = check(value);
+      assert.equal(result.status, 1); assert.equal(result.stderr, "");
+      const parsed = JSON.parse(result.stdout);
+      assert.equal(result.stdout, `${JSON.stringify(parsed)}\n`);
+      assert.equal(parsed.valid, false);
+      assert.ok(parsed.errors.some((e) => e.path === path_ && e.code === code), `${code}: ${result.stdout}`);
+      assert.doesNotMatch(result.stdout + result.stderr, /SECRET_PREFERENCE|SyntaxError|at /);
+    }
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
 });

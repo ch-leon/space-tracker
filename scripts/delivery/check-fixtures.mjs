@@ -1,11 +1,27 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { history } from "./tests/git-fixture.mjs";
-import { canonicalJson } from "./lib/contracts.mjs";
+import { canonicalJson, validateReceipt, validateWorkPacket } from "./lib/contracts.mjs";
 import { validateCommittedVerification, validateCommittedReceipt } from "./lib/provenance.mjs";
+
+// Committed contract fixtures: v1 stays Cursor-only, v2 stays provider-neutral.
+const readFixture = (name) => JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", name), "utf8"));
+const v2Packet = readFixture("valid-v2-work-packet.json");
+for (const name of ["valid-work-packet.json", "valid-v2-work-packet.json"]) {
+  assert.deepEqual(validateWorkPacket(readFixture(name)), [], `${name} must validate`);
+}
+assert.deepEqual(
+  validateWorkPacket(readFixture("invalid-v2-provider-in-packet.json")).map((e) => [e.path, e.code]),
+  [["delivery.executor", "provider_in_packet"]]
+);
+// Non-terminal provider receipts validate offline; a Passed receipt needs the
+// verifier artifact and is covered by the delivery tests instead.
+for (const name of ["valid-v2-claude-receipt.json", "valid-v2-codex-receipt.json"]) {
+  assert.deepEqual(validateReceipt(readFixture(name), v2Packet, null), [], `${name} must validate`);
+}
 
 // Offline proof only: operational CLIs must retain the unavailable-capability exit.
 const fixture = history({ environment: "Preview" });

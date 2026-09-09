@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { types } from "node:util";
 import { validateVerification } from "./verification.mjs";
 import { validateCriterionEvidence, safeUrl, safeText, checkCommands } from "./evidence.mjs";
+import { EXECUTABLE_PROVIDERS, RECEIPT_PROVIDERS } from "./providers.mjs";
 
 const CONTRACT_VERSION = 1;
+const SUPPORTED_CONTRACT_VERSIONS = new Set([1, 2]);
 const PILOT_REPOSITORY = "https://github.com/ch-leon/space-tracker";
 const PILOT_EXECUTOR = "Cursor";
 const RISKS = new Set(["Low", "Medium", "High"]);
@@ -17,6 +19,7 @@ const SHAPES = {
   ticket: ["id", "notionUrl", "title", "status", "authorizedBy", "authorizedAt", "version"],
   project: ["name", "notionUrl", "repository", "baseBranch", "baseCommit", "killSwitch"],
   delivery: ["executor", "environment", "risk", "attempt", "retryLimit", "rollbackPolicy", "costLimit"],
+  deliveryV2: ["environment", "risk", "attempt", "retryLimit", "rollbackPolicy", "costLimit"],
   intent: ["outcome", "context", "inScope", "outOfScope", "acceptanceCriteria"],
   acceptanceCriterion: ["id", "result", "method", "verification", "expectedEvidence"],
   sources: ["productDocuments", "technicalPlan", "workflowCommit"],
@@ -35,10 +38,21 @@ const SHAPES = {
   smoke: ["environment", "status", "url", "evidence", "commit"],
   rollback: ["status", "failedVersion", "restoredVersion", "undoPath", "evidence"],
   failure: ["class", "summary"],
+  run: [
+    "runId", "workItemId", "packetVersion", "requestedProvider", "actualProvider", "model",
+    "sessionId", "attempt", "claimedAt", "startedAt", "finishedAt", "workspace", "branch",
+    "baseCommit", "headCommit", "changedFiles", "idempotencyKey", "summary",
+  ],
 };
+
+// Contract v2 reuses every v1 shape except the packet's provider field and the
+// receipt's added Delivery Run record.
+SHAPES.packetV2 = SHAPES.packet;
+SHAPES.receiptV2 = [...SHAPES.receipt, "run"];
 
 const SHAPE_CHILDREN = {
   packet: { ticket: "ticket", project: "project", delivery: "delivery", intent: "intent", sources: "sources" },
+  packetV2: { ticket: "ticket", project: "project", delivery: "deliveryV2", intent: "intent", sources: "sources" },
   intent: { acceptanceCriteria: "acceptanceCriterion" },
   sources: { productDocuments: "productDocument" },
   receipt: {
@@ -52,6 +66,7 @@ const SHAPE_CHILDREN = {
     failure: "failure",
   },
 };
+SHAPE_CHILDREN.receiptV2 = { ...SHAPE_CHILDREN.receipt, run: "run" };
 
 const SHAPE_ITEMS = {
   intent: { acceptanceCriteria: "acceptanceCriterion" },
@@ -61,6 +76,7 @@ const SHAPE_ITEMS = {
     acceptanceCriteria: "receiptAcceptanceCriterion",
   },
 };
+SHAPE_ITEMS.receiptV2 = SHAPE_ITEMS.receipt;
 
 const RECEIPT_STATUSES = new Set(["Passed", "Rolled back", "Failed", "Blocked"]);
 const RESULT_STATUSES = new Set(["PASS", "FAIL", "BLOCKED", "NOT_RUN"]);
@@ -76,6 +92,18 @@ const isPlainDataObject = (value) => {
 const isOrdinaryArray = (value) =>
   Array.isArray(value) && !types.isProxy(value) && Object.getPrototypeOf(value) === Array.prototype;
 const isNonBlankString = (value) => typeof value === "string" && value.trim().length > 0;
+
+// Reads the declared contract version without executing accessors, so shape
+// selection is safe before the value has been fully inspected.
+function peekContractVersion(value) {
+  // Guard proxies before any trap-triggering check so revoked proxies still
+  // reach the shared inspector and report `proxy_value`.
+  if (value === null || typeof value !== "object" || types.isProxy(value)) return CONTRACT_VERSION;
+  if (!isPlainDataObject(value)) return CONTRACT_VERSION;
+  const descriptor = Object.getOwnPropertyDescriptor(value, "contractVersion");
+  if (!descriptor || !hasOwn(descriptor, "value")) return CONTRACT_VERSION;
+  return descriptor.value === 2 ? 2 : CONTRACT_VERSION;
+}
 
 function arrayIndexFromKey(key) {
   if (typeof key !== "string" || !/^(0|[1-9]\d*)$/.test(key)) return null;
@@ -190,6 +218,15 @@ function snapshotArray(value, mapper) {
 }
 
 export function ticketSnapshot(packet) {
+  const snapshot = ticketSnapshotV1(packet);
+  if (peekContractVersion(packet) !== 2) return snapshot;
+  // Contract v2 identity covers the approved work only. The provider that runs
+  // it, its model, session, run and timing are Delivery Run facts.
+  const { executor, ...delivery } = snapshot.delivery;
+  return { ...snapshot, contractVersion: 2, delivery };
+}
+
+function ticketSnapshotV1(packet) {
   return {
     delivery: {
       costLimit: packet?.delivery?.costLimit,
@@ -378,7 +415,7 @@ function validateOptions(errors, options) {
   return { authorizedUserId: descriptor.value };
 }
 
-function objectAt(errors, value, path, allowedFields) {
+function objectAt(errors, value, path, allowedFields, { version = CONTRACT_VERSION, overrides = {} } = {}) {
   if (!isPlainDataObject(value)) {
     error(errors, path, value === undefined ? "required" : "invalid_type", value === undefined
       ? "Value is required."
@@ -387,9 +424,10 @@ function objectAt(errors, value, path, allowedFields) {
   }
 
   for (const key of Object.keys(value)) {
-    if (!allowedFields.includes(key)) {
-      error(errors, path, "unexpected_field", "Field is not part of contract version 1.");
-    }
+    if (allowedFields.includes(key)) continue;
+    const override = hasOwn(overrides, key) ? overrides[key] : null;
+    if (override) error(errors, path ? `${path}.${key}` : key, override.code, override.message);
+    else error(errors, path, "unexpected_field", `Field is not part of contract version ${version}.`);
   }
 
   return true;
@@ -549,10 +587,22 @@ function validateProject(errors, project) {
   }
 }
 
-function validateDelivery(errors, delivery) {
-  if (!objectAt(errors, delivery, "delivery", SHAPES.delivery)) return;
+function validateDelivery(errors, delivery, version) {
+  const isV2 = version === 2;
+  const options = isV2
+    ? {
+      version,
+      overrides: {
+        executor: {
+          code: "provider_in_packet",
+          message: "Provider choice is Delivery Run routing metadata, not part of the immutable packet.",
+        },
+      },
+    }
+    : { version };
+  if (!objectAt(errors, delivery, "delivery", isV2 ? SHAPES.deliveryV2 : SHAPES.delivery, options)) return;
 
-  if (requiredString(errors, delivery, "executor", "delivery.executor")
+  if (!isV2 && requiredString(errors, delivery, "executor", "delivery.executor")
       && delivery.executor !== PILOT_EXECUTOR) {
     error(errors, "delivery.executor", "executor_not_allowed", `Executor must be ${PILOT_EXECUTOR} for contract version 1.`);
   }
@@ -678,25 +728,26 @@ function validateWorkPacketValue(packet, options) {
   const validatedOptions = validateOptions(errors, options);
   const optionErrorCount = errors.length;
 
-  inspectJsonValue(errors, packet, "", new Set(), "packet");
+  const version = peekContractVersion(packet);
+  inspectJsonValue(errors, packet, "", new Set(), version === 2 ? "packetV2" : "packet");
   if (errors.length > optionErrorCount) {
     return sortedErrors(errors);
   }
 
-  if (!objectAt(errors, packet, "", SHAPES.packet)) {
+  if (!objectAt(errors, packet, "", version === 2 ? SHAPES.packetV2 : SHAPES.packet, { version })) {
     return sortedErrors(errors);
   }
 
   if (!hasOwn(packet, "contractVersion") || packet.contractVersion === undefined) {
     error(errors, "contractVersion", "required", "Value is required.");
-  } else if (packet.contractVersion !== CONTRACT_VERSION) {
-    error(errors, "contractVersion", "unsupported_contract_version", `Only contract version ${CONTRACT_VERSION} is supported.`);
+  } else if (!SUPPORTED_CONTRACT_VERSIONS.has(packet.contractVersion)) {
+    error(errors, "contractVersion", "unsupported_contract_version", "Only contract versions 1 and 2 are supported.");
   }
 
   requiredString(errors, packet, "dispatchId", "dispatchId");
   validateTicket(errors, packet.ticket, validatedOptions);
   validateProject(errors, packet.project);
-  validateDelivery(errors, packet.delivery);
+  validateDelivery(errors, packet.delivery, version);
   validateIntent(errors, packet.intent);
   validateSources(errors, packet.sources);
 

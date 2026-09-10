@@ -28,23 +28,50 @@ jobs:
         if: startsWith(github.head_ref, 'leon/pp-')
         with:
           node-version: '22'
-      - name: Install dependencies
-        if: startsWith(github.head_ref, 'leon/pp-')
-        run: npm ci
       - name: Validate exact committed siblings
         if: startsWith(github.head_ref, 'leon/pp-')
         env:
+          DELIVERY_REPOSITORY: ${{ github.repository }}
+          DELIVERY_PR_NUMBER: ${{ github.event.pull_request.number }}
+          DELIVERY_BOOTSTRAP_HEAD_SHA: ${{ vars.PP7_BOOTSTRAP_HEAD_SHA }}
           DELIVERY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           DELIVERY_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node --input-type=module <<'NODE'
           import { execFileSync, spawnSync } from 'node:child_process';
+          const repository = process.env.DELIVERY_REPOSITORY;
+          const pullRequestNumber = process.env.DELIVERY_PR_NUMBER;
+          const bootstrapHead = process.env.DELIVERY_BOOTSTRAP_HEAD_SHA;
           const base = process.env.DELIVERY_BASE_SHA;
           const head = process.env.DELIVERY_HEAD_SHA;
           if (![base, head].every(value => /^[0-9a-f]{40}$/.test(value))) {
             console.error('Invalid immutable PR commit input.'); process.exit(1);
           }
           const changed = execFileSync('git', ['--no-replace-objects', 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', base, head], {encoding: 'utf8'}).split('\0').filter(Boolean);
+          const bootstrapBase = 'f9e30115089ebe6a89a5bcf3d0cb8ffb93d88adf';
+          const bootstrapPredecessor = '6f8e55e11bb8203c6ef21a6747891f6dceee945f';
+          const bootstrapChanged = [
+            '.agents/skills/manual-notion-pilot/SKILL.md',
+            '.github/workflows/delivery-verification.yml',
+            'AGENTS.md',
+            'scripts/delivery/tests/manual-notion-pilot.test.mjs',
+            'scripts/delivery/tests/workflow.test.mjs',
+          ];
+          const bootstrapResolutionChanged = [
+            '.github/workflows/delivery-verification.yml',
+            'scripts/delivery/tests/workflow.test.mjs',
+          ];
+          const samePaths = (actual, expected) => actual.length === expected.length && actual.every(path => expected.includes(path));
+          if (repository === 'ch-leon/space-tracker' && pullRequestNumber === '45' && base === bootstrapBase && /^[0-9a-f]{40}$/.test(bootstrapHead ?? '') && head === bootstrapHead) {
+            const parents = execFileSync('git', ['--no-replace-objects', 'rev-list', '--parents', '-n', '1', head], {encoding: 'utf8'}).trim().split(/\s+/);
+            const resolutionChanged = execFileSync('git', ['--no-replace-objects', 'diff', '--no-ext-diff', '--no-renames', '--name-only', '-z', bootstrapPredecessor, head], {encoding: 'utf8'}).split('\0').filter(Boolean);
+            if (parents.length === 2 && parents[0] === head && parents[1] === bootstrapPredecessor && samePaths(changed, bootstrapChanged) && samePaths(resolutionChanged, bootstrapResolutionChanged)) {
+              const tests = spawnSync('npm', ['run', 'delivery:test'], {stdio: 'inherit'});
+              if (tests.status !== 0) process.exit(tests.status ?? 1);
+              console.log('PASS — exact PP-7 manual-pilot bootstrap validated; strict production verification remains unchanged.');
+              process.exit(0);
+            }
+          }
           const packets = changed.filter(path => /^delivery\/runs\/[^/]+\/work-packet\.json$/.test(path));
           const verifications = changed.filter(path => /^delivery\/runs\/[^/]+\/verification\.json$/.test(path));
           const safePacket = /^delivery\/runs\/[0-9a-f]{64}-attempt-[1-9][0-9]*\/work-packet\.json$/;

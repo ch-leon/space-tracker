@@ -27,6 +27,7 @@ test("manual pilot claims in Notion before Cursor and fails closed on inconsiste
   const skill = readFileSync(skillUrl, "utf8");
 
   for (const fragment of [
+    "dispatchId = <ticket.id>:<ticket.version>",
     "Create exactly one Delivery Run",
     "set PP-4 to `In Progress`",
     "Active dispatch ID",
@@ -40,6 +41,13 @@ test("manual pilot claims in Notion before Cursor and fails closed on inconsiste
     "conflict",
     "must block before Cursor starts",
   ]) assert.ok(skill.includes(fragment), fragment);
+
+  const continuityGate = skill.split("4. Re-fetch Notion.")[1]?.split("Because Notion")[0] ?? "";
+  for (const fragment of [
+    "kill switch remains `OFF`",
+    "canonical Leon Notion user is unchanged",
+    "repository, branch, base commit, source versions, and Local documentation-only scope still match",
+  ]) assert.ok(continuityGate.includes(fragment), `final continuity gate: ${fragment}`);
 });
 
 test("manual pilot has two-session time, retry, merge, and timestamp boundaries", () => {

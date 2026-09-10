@@ -39,13 +39,15 @@ Cursor session.
 ## Serialized claim
 
 1. Materialize and validate PP-4's current immutable packet. Compute its ticket version
-   and a fresh dispatch ID without changing approved scope.
+   and deterministic `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
 2. Re-check the preflight immediately before writing.
 3. Create exactly one Delivery Run for PP-4 and this dispatch ID, including the exact UTC
    claim/start time. Then set PP-4 to `In Progress`, write the same Active dispatch ID,
    and record its ticket version. Complete both Notion changes before starting Cursor.
 4. Re-fetch Notion. Continue only if exactly one active matching run exists, PP-4 is
-   `In Progress`, and the ticket carries this invocation's dispatch ID and version.
+   `In Progress`, the ticket carries this invocation's dispatch ID and version, the project
+   kill switch remains `OFF`, the canonical Leon Notion user is unchanged, and the
+   repository, branch, base commit, source versions, and Local documentation-only scope still match.
 
 Because Notion cannot make step 3 atomic, any partial update, duplicate, mismatch, or
 conflict must block before Cursor starts. Preserve the observed state and report the exact

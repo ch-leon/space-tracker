@@ -1,18 +1,24 @@
 ---
 name: manual-notion-pilot
-description: Use when the Space Tracker Delivery Manager is explicitly asked to dispatch PP-4 through the approved, manually serialized Notion-only pilot.
+description: Use when the Space Tracker Delivery Manager is explicitly asked to dispatch allowlisted PP-4 or PP-9 through the approved, manually serialized Notion-only pilot.
 ---
 
 # Manual Notion-only pilot
 
 ## Boundary
 
-This is a narrow bootstrap exception for the exact PP-4 Work Item:
-`https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f`.
+This is a narrow bootstrap exception for exactly one of these Work Items per invocation:
+
+- PP-4: `https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f`, base
+  `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`, Local documentation-only scope.
+- PP-9: `https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212`, base
+  `270cad93e66fa23176e00ffb299b8611090bba67`, Local product-code scope limited to
+  C1 Climb engine foundations and the packet's append-only evidence.
+
 Use it for one current interactive Delivery Manager invocation only.
 No schedule, routine, parallel trigger, or auto routing is allowed. It applies only to the allowlisted
-`https://github.com/ch-leon/space-tracker` repository, PP-4's exact approved base commit,
-and its Local documentation-only scope. Never use it for another ticket or project.
+`https://github.com/ch-leon/space-tracker` repository and the selected Work Item's exact
+approved base and scope. Never use it for another ticket or project.
 
 Notion edits are not transactional. This exception is acceptable only because one
 Delivery Manager invocation is manually serialized for this exact pilot. It is not
@@ -21,14 +27,15 @@ authorization for unattended or multi-coordinator operation. The strict producti
 
 ## Preflight: stop before writing unless every check passes
 
-Re-fetch the Space Tracker project, PP-4, its approved sources, and Delivery Runs. Confirm:
+Re-fetch the Space Tracker project, the selected allowlisted Work Item, its approved sources,
+and Delivery Runs. Confirm:
 
 - the project kill switch is exactly `OFF`;
-- PP-4 is `Ready`, with Ready authorized by the canonical Leon Notion user;
+- the selected Work Item is `Ready`, with Ready authorized by the canonical Leon Notion user;
 - Leon's Ready field plus the explicit current manual invocation authorizes this pilot;
 - there is no active Space Tracker Delivery Run;
-- repository, branch, base commit, source versions, and Local documentation-only scope
-  exactly match PP-4; and
+- repository, branch, base commit, source versions, and approved Local scope exactly match
+  the selected Work Item's allowlist entry; and
 - this is the only current Delivery Manager invocation for the pilot.
 
 Do not invent Leon's approval time. Record the Delivery Manager's exact UTC claim/start time
@@ -38,16 +45,16 @@ Cursor session.
 
 ## Serialized claim
 
-1. Materialize and validate PP-4's current immutable packet. Compute its ticket version
+1. Materialize and validate the selected Work Item's current immutable packet. Compute its ticket version
    and deterministic `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
 2. Re-check the preflight immediately before writing.
-3. Create exactly one Delivery Run for PP-4 and this dispatch ID, including the exact UTC
-   claim/start time. Then set PP-4 to `In Progress`, write the same Active dispatch ID,
-   and record its ticket version. Complete both Notion changes before starting Cursor.
-4. Re-fetch Notion. Continue only if exactly one active matching run exists, PP-4 is
+3. Create exactly one Delivery Run for the selected Work Item and this dispatch ID, including
+   the exact UTC claim/start time. Then set the selected Work Item to `In Progress`, write the
+   same Active dispatch ID, and record its ticket version. Complete both Notion changes before starting Cursor.
+4. Re-fetch Notion. Continue only if exactly one active matching run exists, the selected Work Item is
    `In Progress`, the ticket carries this invocation's dispatch ID and version, the project
    kill switch remains `OFF`, the canonical Leon Notion user is unchanged, and the
-   repository, branch, base commit, source versions, and Local documentation-only scope still match.
+   repository, branch, base commit, source versions, and approved Local scope still match.
 
 Because Notion cannot make step 3 atomic, any partial update, duplicate, mismatch, or
 conflict must block before Cursor starts. Preserve the observed state and report the exact

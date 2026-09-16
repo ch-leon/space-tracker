@@ -33,8 +33,8 @@ Before planning, implementing, verifying, or delivering a packet, read:
 
 ### Manual Notion-only pilot exception
 
-- The exact PP-4 Local documentation-only pilot may use `.agents/skills/manual-notion-pilot/SKILL.md` for one manually serialized, interactive Delivery Manager invocation. No other ticket, project, routine, scheduled run, parallel coordinator, or automatic route may use this exception.
-- The exception replaces only the transaction-capable adapter requirement for that one pilot. Leon-only `Ready`, the kill switch, source and repository allowlists, one active run, isolated implementation, separate verification, bounded execution, evidence, and Leon's later merge decision all remain required.
+- The exact PP-4 Local documentation-only pilot and PP-9 Local C1 product-code pilot may use `.agents/skills/manual-notion-pilot/SKILL.md`, one ticket at a time, for one manually serialized interactive Delivery Manager invocation. No other ticket, project, routine, scheduled run, parallel coordinator, or automatic route may use this exception.
+- The exception replaces only the transaction-capable adapter requirement for those two allowlisted pilots. Leon-only `Ready`, the kill switch, source and repository allowlists, one active run, isolated implementation, separate verification, bounded execution, evidence, and Leon's later merge decision all remain required.
 - Notion's non-transactional writes require a fail-closed re-fetch before Cursor starts. The strict production `claim-and-dispatch` path remains unchanged and OFF.
 
 ## Branch and isolation rules

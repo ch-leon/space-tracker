@@ -1,6 +1,6 @@
 # Space Tracker Delivery Operator Quickstart
 
-This guide explains the essential roles and gates for operating the Space Tracker delivery pipeline, designed for non-developer operators and Delivery Managers. Today, only the explicitly invoked, manually serialized PP-4 Notion pilot is operational. The strict transaction-capable `claim-and-dispatch` production path remains unavailable and `OFF`; do not use this guide to start unattended, scheduled, parallel, or non-PP-4 delivery.
+This guide explains the essential roles and gates for operating the Space Tracker delivery pipeline, designed for non-developer operators and Delivery Managers. Today, only the explicitly invoked, manually serialized PP-4 and PP-9 Notion pilots are operational, one ticket at a time. The strict transaction-capable `claim-and-dispatch` production path remains unavailable and `OFF`; do not use this guide to start unattended, scheduled, parallel, or non-allowlisted delivery.
 
 ---
 
@@ -8,10 +8,10 @@ This guide explains the essential roles and gates for operating the Space Tracke
 
 The temporary manual exception is allowlisted to all of these exact facts:
 
-- **Work Item:** [PP-4 in Notion](https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f)
+- **Work Item:** either [PP-4 in Notion](https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f) or [PP-9 in Notion](https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212), never both in one invocation
 - **Repository:** `https://github.com/ch-leon/space-tracker`
-- **Approved base commit:** `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`
-- **Environment and scope:** `Local`, documentation-only
+- **Approved base commit:** PP-4 uses `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`; PP-9 uses `270cad93e66fa23176e00ffb299b8611090bba67`
+- **Environment and scope:** PP-4 is `Local`, documentation-only; PP-9 is `Local`, C1 Climb engine foundations plus required append-only evidence
 - **Operation:** one explicitly requested, manually serialized Delivery Manager invocation
 
 Any different ticket, repository, base, environment, scope, scheduled trigger, parallel coordinator, or unattended route is outside this exception and must stop before writing to Notion or starting Cursor.
@@ -56,15 +56,15 @@ The **Delivery Manager** (distinct agent) orchestrates the work packet through i
 
 ---
 
-## Manual PP-4 Claim Sequence
+## Manual PP-4 / PP-9 Claim Sequence
 
 Before starting Cursor, the Delivery Manager must complete this sequence in order:
 
-1. Re-fetch the Space Tracker project, PP-4, its approved sources, and Delivery Runs. Confirm the Notion Kill switch is `OFF`, PP-4 is `Ready` with Leon's canonical identity, the exact pilot boundary above still matches, no Space Tracker run is active, and this is the only current Delivery Manager invocation for the pilot.
+1. Re-fetch the Space Tracker project, the selected allowlisted Work Item, its approved sources, and Delivery Runs. Confirm the Notion Kill switch is `OFF`, the selected Work Item is `Ready` with Leon's canonical identity, the corresponding exact pilot boundary above still matches, no Space Tracker run is active, and this is the only current Delivery Manager invocation for the pilot.
 2. Materialize and validate the current immutable packet. Compute its ticket version and `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
 3. Re-check every preflight value immediately before writing.
-4. Create exactly one Delivery Run with the exact UTC claim/start time. Then set PP-4 to `In progress` and write the same dispatch ID and ticket version to the Work Item. Complete both Notion writes before starting Cursor.
-5. Re-fetch Notion. Continue only when exactly one matching run exists, PP-4 is `In progress`, the dispatch ID and version match, the Kill switch remains `OFF`, and all identity, source, base, scope, and concurrency checks still pass.
+4. Create exactly one Delivery Run with the exact UTC claim/start time. Then set the selected Work Item to `In progress` and write the same dispatch ID and ticket version to it. Complete both Notion writes before starting Cursor.
+5. Re-fetch Notion. Continue only when exactly one matching run exists, the selected Work Item is `In progress`, the dispatch ID and version match, the Kill switch remains `OFF`, and all identity, source, base, scope, and concurrency checks still pass.
 
 If either write is partial, duplicated, stale, or inconsistent, stop before Cursor. Preserve what happened and report the exact mismatch; never overwrite a run or guess which value is authoritative.
 
@@ -81,7 +81,7 @@ The **`Ready` status**, Leon's canonical Notion identity, and the exact UTC auth
 5. Smoke checks on the deployed commit or version
 6. Receipt recording in Notion
 
-For the temporary PP-4 manual pilot, Leon's explicit current manual invocation is also required before dispatch, and Leon makes the later merge decision after independent verification returns `PASS`. The Delivery Manager records its own exact UTC claim/start time separately; it must never invent or relabel Leon's authorization time.
+For the temporary PP-4 and PP-9 manual pilots, Leon's explicit current manual invocation is also required before dispatch, and Leon makes the later merge decision after independent verification returns `PASS`. The Delivery Manager records its own exact UTC claim/start time separately; it must never invent or relabel Leon's authorization time.
 
 **Important:** `Ready` does NOT bypass:
 - Required CI checks (typecheck, lint, test, build, delivery:check)
@@ -139,7 +139,7 @@ Only **one Space Tracker delivery run is active at a time across the project** d
 **Retry policy:**
 - The normal contract may authorize one bounded automatic retry when the immutable Leon-authorized packet, version, base, scope, and sources are unchanged and a valid append-only `retryAuthorization` exists
 - The current Work Item moves from `Blocked` to `In progress` for that new attempt; it is not falsely marked `Ready` again
-- The temporary PP-4 manual exception still stops after a failed or timed-out session and requires a new explicit manual invocation until that exception is updated and tested
+- The temporary PP-4 / PP-9 manual exception still stops after a failed or timed-out session and requires a new explicit manual invocation until that exception is updated and tested
 - Retries must remain within bounded attempt count, cost limits, and applicable runtime limits
 - A retry never rewrites a prior run, artifact, or PR
 
@@ -162,7 +162,7 @@ Implementation and verification happen in **two independent Cursor runs** with f
 - Maps every acceptance criterion to objective evidence
 - Issues a strict `PASS` or `FAIL` verdict—never approves its own work
 
-For the temporary PP-4 manual pilot, the implementation and verification sessions have a combined hard limit of 60 minutes. If either session fails, times out, or the combined limit is reached, stop and preserve the evidence; do not silently continue or extend the limit.
+For each temporary PP-4 or PP-9 manual pilot invocation, the implementation and verification sessions have a combined hard limit of 60 minutes. If either session fails, times out, or the combined limit is reached, stop and preserve the evidence; do not silently continue or extend the limit.
 
 **Why separate runs?**
 - Prevents conflict-of-interest (implementer cannot approve itself)
@@ -226,7 +226,7 @@ Every completed work packet must produce:
 
 **Who authorizes merge?**
 - In the normal trusted contract, Leon's recorded `Ready` authorization covers the merge path declared by the unchanged packet; no second prompt is required after every gate passes
-- In the current temporary PP-4 manual pilot, merge is not automatic: Leon makes the later merge decision after the independent verifier returns `PASS`
+- In the current temporary PP-4 / PP-9 manual pilot, merge is not automatic: Leon makes the later merge decision after the independent verifier returns `PASS`
 - Neither path permits an agent to bypass a failed verifier, changed packet, stale base, risk requirement, or missing evidence
 
 **After merge:**
@@ -240,7 +240,7 @@ Every completed work packet must produce:
 - The verifier records the reason (a defect, missing evidence, or non-compliance with the packet)
 - The implementer is notified and can attempt remediation or a fresh attempt
 - The Work Item remains `Blocked` unless the unchanged packet qualifies for the normal trusted bounded-retry route with a valid `retryAuthorization`
-- The current PP-4 manual exception requires Leon to explicitly invoke any retry until that exception is separately updated and tested
+- The current PP-4 / PP-9 manual exception requires Leon to explicitly invoke any retry until that exception is separately updated and tested
 
 ---
 
@@ -252,7 +252,7 @@ Every completed work packet must produce:
 | **Authorization** | Ready status | Leon (Product Manager) | Packet must be explicitly set to `Ready` in Notion |
 | **Implementation** | Isolated run | Implementer (Cursor) | Fresh workspace, exact base commit, one active run |
 | **Verification** | Fresh-context review | Verifier (Cursor) | Independent run, reruns all checks, strict PASS/FAIL verdict |
-| **Merge** | Verification and authority | Leon | Delivery Manager coordinates and reconciles only. Normal trusted path uses the unchanged packet's `Ready` authorization after all gates pass; PP-4 requires Leon's later merge decision |
+| **Merge** | Verification and authority | Leon | Delivery Manager coordinates and reconciles only. Normal trusted path uses the unchanged packet's `Ready` authorization after all gates pass; PP-4 / PP-9 require Leon's later merge decision |
 | **Deployment** | Declared path / outward-action gate | Leon | Delivery Manager coordinates and reconciles only. Declared deployment is covered by `Ready`; Leon separately approves only new resources, costs, credential changes, destructive actions, migrations, or out-of-packet work |
 | **Smoke** | Live criterion check | Recipient (Verifier or Operator) | Deferred Preview/Production criteria convert to PASS |
 | **Receipt** | Completion and recording | Delivery Manager | Evidence and outcome recorded in Notion; work transitions to Done |
@@ -262,10 +262,10 @@ Every completed work packet must produce:
 ## Troubleshooting
 
 **Q: Can I retry a failed run without Leon marking Ready again?**
-A: In the normal trusted contract, yes—once for the current policy—when the immutable packet, version, base, scope, and sources are unchanged, the immediately prior verifier recorded `FAIL`, and a valid append-only `retryAuthorization` proves the retry remains within its attempt, cost, and runtime limits. The new attempt uses a fresh run, branch, workspace, PR, and evidence directory while preserving the original `Ready` authorization and all prior evidence. The current temporary PP-4 manual exception still requires Leon to explicitly invoke the retry; it must not retry silently.
+A: In the normal trusted contract, yes—once for the current policy—when the immutable packet, version, base, scope, and sources are unchanged, the immediately prior verifier recorded `FAIL`, and a valid append-only `retryAuthorization` proves the retry remains within its attempt, cost, and runtime limits. The new attempt uses a fresh run, branch, workspace, PR, and evidence directory while preserving the original `Ready` authorization and all prior evidence. The current temporary PP-4 / PP-9 manual exception still requires Leon to explicitly invoke the retry; it must not retry silently.
 
 **Q: What if the verifier finds a blocker?**
-A: The Work Item is set to `Blocked` and the failure remains recorded. The normal trusted path may use its valid bounded `retryAuthorization` for an unchanged packet. The current PP-4 manual exception stops and asks Leon to explicitly invoke the retry.
+A: The Work Item is set to `Blocked` and the failure remains recorded. The normal trusted path may use its valid bounded `retryAuthorization` for an unchanged packet. The current PP-4 / PP-9 manual exception stops and asks Leon to explicitly invoke the retry.
 
 **Q: Can the implementer also verify their own work?**
 A: No. Verification must use a fresh, separate Cursor identity and context, and the verifier must not have participated in implementation. The two runs may use the same user-scoped computer, but not the same agent session or implementation workspace.
@@ -290,4 +290,4 @@ A: Stop or roll back according to the packet's rollback policy. Record the faile
 
 ---
 
-**Document version:** PP-4, ticket version `4b6c12e87cc615f0b914900be2804cfad3bf88089f01efeb74d51bde89227439`
+**Document version:** PP-4 / PP-9 manual pilot allowlist, updated 2026-09-16

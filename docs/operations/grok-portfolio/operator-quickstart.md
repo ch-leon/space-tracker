@@ -10,7 +10,7 @@ The temporary manual exception is allowlisted to all of these exact facts:
 
 - **Work Item:** either [PP-4 in Notion](https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f) or [PP-9 in Notion](https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212), never both in one invocation
 - **Repository:** `https://github.com/ch-leon/space-tracker`
-- **Approved base commit:** PP-4 uses `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`; PP-9 uses `270cad93e66fa23176e00ffb299b8611090bba67`
+- **Approved base commit:** PP-4 uses fixed historical commit `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`; PP-9's Leon-authorized base commit is a 40-character lowercase hexadecimal value resolved from `refs/remotes/origin/main`, with Local C1 Climb engine foundations plus required append-only evidence scope only
 - **Environment and scope:** PP-4 is `Local`, documentation-only; PP-9 is `Local`, C1 Climb engine foundations plus required append-only evidence
 - **Operation:** one explicitly requested, manually serialized Delivery Manager invocation
 
@@ -62,7 +62,10 @@ Before starting Cursor, the Delivery Manager must complete this sequence in orde
 
 1. Re-fetch the Space Tracker project, the selected allowlisted Work Item, its approved sources, and Delivery Runs. Confirm the Notion Kill switch is `OFF`, the selected Work Item is `Ready` with Leon's canonical identity, the corresponding exact pilot boundary above still matches, no Space Tracker run is active, and this is the only current Delivery Manager invocation for the pilot.
 2. Materialize and validate the current immutable packet. Compute its ticket version and `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
-3. Re-check every preflight value immediately before writing.
+3. Re-check every preflight value immediately before the Notion claim. For PP-9, resolve
+   `refs/remotes/origin/main` and require its resolved value to exactly equal the
+   Leon-authorized base commit (40 lowercase hexadecimal characters). If the ref is
+   missing or mismatched, stop without changing the approved base.
 4. Create exactly one Delivery Run with the exact UTC claim/start time. Then set the selected Work Item to `In progress` and write the same dispatch ID and ticket version to it. Complete both Notion writes before starting Cursor.
 5. Re-fetch Notion. Continue only when exactly one matching run exists, the selected Work Item is `In progress`, the dispatch ID and version match, the Kill switch remains `OFF`, and all identity, source, base, scope, and concurrency checks still pass.
 

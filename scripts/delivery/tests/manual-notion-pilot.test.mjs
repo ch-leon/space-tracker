@@ -14,7 +14,6 @@ test("manual pilot is an explicit serialized PP-4 and PP-9 exception", () => {
   for (const fragment of [
     "https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f",
     "https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212",
-    "270cad93e66fa23176e00ffb299b8611090bba67",
     "one current interactive Delivery Manager invocation",
     "No schedule, routine, parallel trigger, or auto routing",
     "kill switch is exactly `OFF`",
@@ -23,6 +22,9 @@ test("manual pilot is an explicit serialized PP-4 and PP-9 exception", () => {
     "Local documentation-only",
     "Local product-code",
     "Notion edits are not transactional",
+    "refs/remotes/origin/main",
+    "Leon-authorized base commit",
+    "immediately before the Notion claim",
   ]) assert.ok(skill.includes(fragment), fragment);
 });
 
@@ -73,6 +75,7 @@ test("manual pilot has two-session time, retry, merge, and timestamp boundaries"
 test("repository contract keeps the strict path off and names the narrow manual mode", () => {
   const agents = readFileSync(agentsUrl, "utf8");
   const strictSkill = readFileSync(strictSkillUrl, "utf8");
+  const skill = readFileSync(skillUrl, "utf8");
   const operator = readFileSync(operatorUrl, "utf8");
 
   assert.match(agents, /Manual Notion-only pilot exception/);
@@ -81,7 +84,11 @@ test("repository contract keeps the strict path off and names the narrow manual 
   assert.match(agents, /PP-9/);
   assert.match(operator, /PP-4 and PP-9/);
   assert.match(operator, /3dc0870d4c4481139595d6b2f141d212/);
-  assert.match(operator, /270cad93e66fa23176e00ffb299b8611090bba67/);
+  assert.match(operator, /refs\/remotes\/origin\/main/);
+  assert.match(operator, /Leon-authorized base commit/);
+  assert.match(operator, /immediately before the Notion claim/);
+  assert.doesNotMatch(skill, /270cad93e66fa23176e00ffb299b8611090bba67/);
+  assert.doesNotMatch(operator, /270cad93e66fa23176e00ffb299b8611090bba67/);
   assert.match(agents, /strict production `claim-and-dispatch` path remains unchanged and OFF/);
   assert.match(strictSkill, /Required adapter contract/);
   assert.match(strictSkill, /transactional\s+compare-and-set/);

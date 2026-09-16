@@ -11,9 +11,10 @@ This is a narrow bootstrap exception for exactly one of these Work Items per inv
 
 - PP-4: `https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f`, base
   `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`, Local documentation-only scope.
-- PP-9: `https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212`, base
-  `270cad93e66fa23176e00ffb299b8611090bba67`, Local product-code scope limited to
-  C1 Climb engine foundations and the packet's append-only evidence.
+- PP-9: `https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212`, Local product-code
+  scope limited to C1 Climb engine foundations and the packet's
+  append-only evidence. PP-9's Leon-authorized base commit is exactly the
+  40-character lowercase hexadecimal commit resolved from `refs/remotes/origin/main`.
 
 Use it for one current interactive Delivery Manager invocation only.
 No schedule, routine, parallel trigger, or auto routing is allowed. It applies only to the allowlisted
@@ -36,6 +37,9 @@ and Delivery Runs. Confirm:
 - there is no active Space Tracker Delivery Run;
 - repository, branch, base commit, source versions, and approved Local scope exactly match
   the selected Work Item's allowlist entry; and
+- for PP-9, resolve `refs/remotes/origin/main` and require the Leon-authorized base commit
+  to be 40 lowercase hexadecimal characters and exactly equal to that resolved ref; a
+  missing or mismatched ref stops the attempt without changing the approved base; and
 - this is the only current Delivery Manager invocation for the pilot.
 
 Do not invent Leon's approval time. Record the Delivery Manager's exact UTC claim/start time
@@ -47,7 +51,10 @@ Cursor session.
 
 1. Materialize and validate the selected Work Item's current immutable packet. Compute its ticket version
    and deterministic `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
-2. Re-check the preflight immediately before writing.
+2. Re-check the preflight immediately before the Notion claim. For PP-9, resolve
+   `refs/remotes/origin/main` again and require the same 40-character lowercase
+   Leon-authorized base commit to match exactly; if the ref is missing or mismatched,
+   stop without changing the approved base.
 3. Create exactly one Delivery Run for the selected Work Item and this dispatch ID, including
    the exact UTC claim/start time. Then set the selected Work Item to `In Progress`, write the
    same Active dispatch ID, and record its ticket version. Complete both Notion changes before starting Cursor.

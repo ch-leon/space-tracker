@@ -31,6 +31,12 @@ Before planning, implementing, verifying, or delivering a packet, read:
 - A verifier `FAIL` terminalizes the current attempt and may set the Work Item to `Blocked`. If the immutable Leon-authorized packet, version, and sources are unchanged and a valid bounded `retryAuthorization` confirms the next attempt is within attempt, cost, and applicable runtime limits, the Delivery Manager may CAS-transition the Work Item directly from `Blocked` to `In progress` for that new attempt without marking `Ready` again. The immutable packet retains the original `Ready` authorization; the current Work Item state is separate.
 - Any hashed-field, source, or scope change returns the Work Item to `Draft` or `Needs input` and requires Leon to authorize the changed packet as `Ready` again. A retry never overwrites a prior run, artifact, or PR.
 
+### Manual Notion-only pilot exception
+
+- The exact PP-4 Local documentation-only pilot and PP-9 Local C1 product-code pilot may use `.agents/skills/manual-notion-pilot/SKILL.md`, one ticket at a time, for one manually serialized interactive Delivery Manager invocation. No other ticket, project, routine, scheduled run, parallel coordinator, or automatic route may use this exception.
+- The exception replaces only the transaction-capable adapter requirement for those two allowlisted pilots. Leon-only `Ready`, the kill switch, source and repository allowlists, one active run, isolated implementation, separate verification, bounded execution, evidence, and Leon's later merge decision all remain required.
+- Notion's non-transactional writes require a fail-closed re-fetch before Cursor starts. The strict production `claim-and-dispatch` path remains unchanged and OFF.
+
 ## Branch and isolation rules
 
 - Use an isolated branch, worktree, or Cloud Agent from the packet's exact base commit.

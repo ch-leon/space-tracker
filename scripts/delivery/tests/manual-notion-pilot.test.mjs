@@ -59,18 +59,20 @@ test("manual pilot claims in Notion before Cursor and fails closed on inconsiste
 test("PP-9 live-base checks are explicit at initial preflight and immediately before claim", () => {
   const skill = readFileSync(skillUrl, "utf8");
   const operator = readFileSync(operatorUrl, "utf8");
+  const operatorSequence = operator.split("## Manual PP-4 / PP-9 Claim Sequence")[1]?.split("## Leon-Only Ready Authorization")[0] ?? "";
   const clauses = [
     [skill.split("## Preflight: stop before writing unless every check passes")[1]?.split("## Serialized claim")[0] ?? "", "skill initial preflight"],
     [skill.split("2. Re-check the preflight immediately before the Notion claim.")[1]?.split("3. Create exactly one Delivery Run")[0] ?? "", "skill immediate claim"],
-    [operator.split("## Manual PP-4 / PP-9 Claim Sequence")[1]?.split("## Leon-Only Ready Authorization")[0] ?? "", "operator claim sequence"],
+    [operatorSequence.split("1. Re-fetch")[1]?.split("2. Materialize")[0] ?? "", "operator initial preflight"],
+    [operatorSequence.split("3. Re-check every preflight value immediately before the Notion claim.")[1]?.split("4. Create exactly one Delivery Run")[0] ?? "", "operator immediate claim"],
   ];
 
   for (const [clause, label] of clauses) {
     assert.match(clause, /PP-9/ , label);
     assert.match(clause, /refs\/remotes\/origin\/main/, label);
-    assert.match(clause, /Leon-authorized base commit/, label);
+    assert.match(clause, /Leon-authorized base(?: commit)?/, label);
     assert.match(clause, /40(?:-character)? lowercase hexadecimal/, label);
-    assert.match(clause, /exact(?:ly|ly equal)|exactly equal/, label);
+    assert.match(clause, /exactly\s+equal/, label);
     assert.match(clause, /missing or mismatched.*stop|stop.*missing or mismatched/s, label);
     assert.match(clause, /without changing the approved base/, label);
   }

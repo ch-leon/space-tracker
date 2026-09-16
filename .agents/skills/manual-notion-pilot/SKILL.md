@@ -13,8 +13,10 @@ This is a narrow bootstrap exception for exactly one of these Work Items per inv
   `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`, Local documentation-only scope.
 - PP-9: `https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212`, Local product-code
   scope limited to C1 Climb engine foundations and the packet's
-  append-only evidence. PP-9's Leon-authorized base commit is exactly the
-  40-character lowercase hexadecimal commit resolved from `refs/remotes/origin/main`.
+  append-only evidence. The PP-9 Work Item supplies the Leon-authorized base commit:
+  exactly 40 lowercase hexadecimal characters. Resolve `refs/remotes/origin/main`
+  independently only to compare against that approved Work Item value; the ref is not
+  the authority.
 
 Use it for one current interactive Delivery Manager invocation only.
 No schedule, routine, parallel trigger, or auto routing is allowed. It applies only to the allowlisted
@@ -52,9 +54,10 @@ Cursor session.
 1. Materialize and validate the selected Work Item's current immutable packet. Compute its ticket version
    and deterministic `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
 2. Re-check the preflight immediately before the Notion claim. For PP-9, resolve
-   `refs/remotes/origin/main` again and require the same 40-character lowercase
-   Leon-authorized base commit to match exactly; if the ref is missing or mismatched,
-   stop without changing the approved base.
+   `refs/remotes/origin/main` again and require the same 40-character lowercase hexadecimal
+   Leon-authorized base commit from the Work Item to exactly equal it; the Work Item
+   remains authoritative and the ref is only an independent comparison. If the ref is
+   missing or mismatched, stop without changing the approved base.
 3. Create exactly one Delivery Run for the selected Work Item and this dispatch ID, including
    the exact UTC claim/start time. Then set the selected Work Item to `In Progress`, write the
    same Active dispatch ID, and record its ticket version. Complete both Notion changes before starting Cursor.

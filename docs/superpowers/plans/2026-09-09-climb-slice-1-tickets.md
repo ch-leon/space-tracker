@@ -223,3 +223,15 @@ C7 ───────────────┘
 | C12 · Camp, Crystal, Treasure, Reward and Postcard views | https://github.com/ch-leon/space-tracker/issues/41 |
 | C13 · Creature page: CLIMB button, gating, shelf composition | https://github.com/ch-leon/space-tracker/issues/42 |
 | C14 · QA pass: iPad viewports, reduced motion, accessibility, tunables | https://github.com/ch-leon/space-tracker/issues/43 |
+
+## C1 delivery note (2026-09-16)
+
+C1 is being delivered by the **PP-9 manual Notion pilot** (allowlisted in `.agents/skills/manual-notion-pilot/SKILL.md`, PRs #47/#48), not from this branch. Its in-progress output at `src/lib/climb/{types,config,rng,map}.ts` + `map.test.ts`, `rng.test.ts` differs from the C1 ticket text in ways C2–C5 must absorb rather than fight:
+
+- `Intent` is a bare kind union (`'hit' | 'hide' | 'grow' | 'trick' | 'hit-hide'`) with no amounts; `WildDef.pattern: Intent[]`. C2 needs structured intents (amount, times, strength, weak/vulnerable). Extend in C2 with a `WildMove` type and a `moves` field on `WildDef`, keeping `Intent` as the icon kind.
+- `Souvenir` is redeclared locally without `flavor`. C5 should import the app's `Souvenir` from `src/types.ts` and drop the local copy, or make the local one a structural subset.
+- `ClimbContent.decks` is `Record<speciesKey, cardId[]>` with no subject. C4 adds `SPECIES_DECKS` with `subject` beside it; `deckFor` stays the lookup.
+- `ClimbMap.floors: ClimbNode[][]` (2-D) and `RunState` carries `hand`/`discard` alongside `CombatState`. C3's reducer treats `CombatState` as the source of truth during a fight and copies back on fight end.
+- `CLIMB_CONFIG` is exported as one const object as well as named constants; pass `CLIMB_CONFIG` into `startClimb`.
+
+Until PP-9's PR merges, C2–C5 stack on its branch, not on `origin/main`.

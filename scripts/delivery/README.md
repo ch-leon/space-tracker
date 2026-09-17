@@ -2,6 +2,22 @@
 
 These validators prove structural consistency and immutable Git relationships. They do not authenticate Cursor runs, PR observations, approvals, or live actions. Autonomy stays OFF; operational verifier and terminal receipt success is blocked by `capability_unavailable` until trusted capabilities exist.
 
+## Manual Local pilot preflight
+
+Before the temporary manually serialized Notion pilot writes a claim or starts Cursor,
+validate its fully materialized packet with:
+
+```sh
+node scripts/delivery/validate-manual-pilot.mjs --packet <packet-path>
+```
+
+This gate includes the normal immutable packet contract, requires the Cursor-bound v1
+packet, and rejects non-Local or High-risk
+work, more than 12 implementation paths, prose/globs/non-normalized or duplicate paths,
+delivery artifacts, and the pilot's excluded high-risk paths or declared actions. Any
+non-zero exit blocks the attempt. It does not claim a ticket, authorize Ready, start an
+agent, authenticate evidence, merge, deploy, or replace the final provenance verifier.
+
 ## Commit topology
 
 Starting at the packet base, v1 requires three single-parent commits:

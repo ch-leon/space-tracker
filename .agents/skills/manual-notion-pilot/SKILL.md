@@ -1,27 +1,31 @@
 ---
 name: manual-notion-pilot
-description: Use when the Space Tracker Delivery Manager is explicitly asked to dispatch allowlisted PP-4 or PP-9 through the approved, manually serialized Notion-only pilot.
+description: Use when the Space Tracker Delivery Manager is explicitly asked to dispatch one small Local Space Tracker ticket through the approved, manually serialized Notion-only pilot.
 ---
 
 # Manual Notion-only pilot
 
 ## Boundary
 
-This is a narrow bootstrap exception for exactly one of these Work Items per invocation:
+This is a narrow bootstrap exception for exactly one selected Work Item related to the
+Space Tracker Notion project
+`https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac` per invocation. The
+ticket may contain small product-code or documentation work only when its environment is
+exactly `Local`, its risk is `Low` or `Medium`, and `intent.inScope` contains at most 12
+exact implementation file paths. This temporary Cursor-only route requires contract v1;
+provider-neutral contract v2 is outside the manual pilot. High-risk paths or work involving `.github/workflows/`,
+`.env`, secrets, `supabase/`, migrations, authentication, RLS, payments, hosting,
+deployment, production, destructive remote actions, or new cloud resources/costs are
+outside this exception.
 
-- PP-4: `https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f`, base
-  `419a1c16e924b675d7a9584f3bc7b6984a8a8aa9`, Local documentation-only scope.
-- PP-9: `https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212`, Local product-code
-  scope limited to C1 Climb engine foundations and the packet's
-  append-only evidence. The PP-9 Work Item supplies the Leon-authorized base commit:
-  exactly 40 lowercase hexadecimal characters. Resolve `refs/remotes/origin/main`
-  independently only to compare against that approved Work Item value; the ref is not
-  the authority.
+The selected Work Item supplies the Leon-authorized base commit: exactly 40 lowercase
+hexadecimal characters. Resolve `refs/remotes/origin/main` independently only to compare
+against that approved Work Item value; the ref is not the authority.
 
 Use it for one current interactive Delivery Manager invocation only.
-No schedule, routine, parallel trigger, or auto routing is allowed. It applies only to the allowlisted
-`https://github.com/ch-leon/space-tracker` repository and the selected Work Item's exact
-approved base and scope. Never use it for another ticket or project.
+No schedule, routine, parallel trigger, or auto routing is allowed. It applies only to
+`https://github.com/ch-leon/space-tracker` and the selected Work Item's exact approved base
+and scope. Never use it for another project.
 
 Notion edits are not transactional. This exception is acceptable only because one
 Delivery Manager invocation is manually serialized for this exact pilot. It is not
@@ -30,7 +34,7 @@ authorization for unattended or multi-coordinator operation. The strict producti
 
 ## Preflight: stop before writing unless every check passes
 
-Re-fetch the Space Tracker project, the selected allowlisted Work Item, its approved sources,
+Re-fetch the Space Tracker project, the selected Work Item, its approved sources,
 and Delivery Runs. Confirm:
 
 - the project kill switch is exactly `OFF`;
@@ -38,8 +42,14 @@ and Delivery Runs. Confirm:
 - Leon's Ready field plus the explicit current manual invocation authorizes this pilot;
 - there is no active Space Tracker Delivery Run;
 - repository, branch, base commit, source versions, and approved Local scope exactly match
-  the selected Work Item's allowlist entry; and
-- for PP-9, resolve `refs/remotes/origin/main` and require the Leon-authorized base commit
+  the selected Work Item; the environment is exactly `Local`, risk is `Low` or `Medium`,
+  there are at most 12 implementation paths, and no excluded high-risk path or action is
+  present; and
+- before any Notion write, every `intent.inScope` entry is one unique, normalized,
+  exact repository-relative file path expected in the implementation commit, with no prose, no
+  glob, no directory, and no delivery artifact; the packet and append-only evidence remain
+  separately permitted delivery artifacts; and
+- resolve `refs/remotes/origin/main` and require the Leon-authorized base commit
   to be 40 lowercase hexadecimal characters and exactly equal to that resolved ref; a
   missing or mismatched ref stops the attempt without changing the approved base; and
 - this is the only current Delivery Manager invocation for the pilot.
@@ -51,9 +61,15 @@ Cursor session.
 
 ## Serialized claim
 
-1. Materialize and validate the selected Work Item's current immutable packet. Compute its ticket version
-   and deterministic `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope.
-2. Re-check the preflight immediately before the Notion claim. For PP-9, resolve
+1. Materialize the selected Work Item's current immutable packet. Require the
+   sorted `intent.inScope` values to equal the exact expected implementation path set before
+   computing identity; stop on prose, a glob, a directory, a delivery artifact, duplication,
+   or any missing or extra path. Compute its ticket version and deterministic
+   `dispatchId = <ticket.id>:<ticket.version>` without changing approved scope. Write the
+   packet to its intended canonical JSON path, then run
+   `node scripts/delivery/validate-manual-pilot.mjs --packet <packet-path>`. A non-zero exit
+   blocks before any Notion write or Cursor session.
+2. Re-check the preflight immediately before the Notion claim. Resolve
    `refs/remotes/origin/main` again and require the same 40-character lowercase hexadecimal
    Leon-authorized base commit from the Work Item to exactly equal it; the Work Item
    remains authoritative and the ref is only an independent comparison. If the ref is
@@ -75,8 +91,8 @@ write won.
 
 After the continuity gate passes:
 
-- start one cheaper capable implementer session in an isolated workspace at the exact base;
-- after implementation ends, start one separate cheaper capable verifier session;
+- start one cheaper capable Cursor implementer session in an isolated workspace at the exact base;
+- after implementation ends, start one separate cheaper capable Cursor verifier session;
 - allow at most 60 total minutes across those two sessions;
 - use only the approved packet and required repository checks; and
 - keep all evidence and failed outcomes visible.
@@ -86,4 +102,5 @@ limit and ask Leon for a fresh decision. No automatic merge or deploy is permitt
 Leon must approve any later merge after the separate verifier returns `PASS`.
 
 This skill never marks a ticket `Ready`, changes product intent, weakens verification,
-touches Code Heroes, enables a routine, or enables the strict production dispatcher.
+touches Code Heroes, handles an excluded high-risk path/action, enables a routine, or
+enables the strict production dispatcher.

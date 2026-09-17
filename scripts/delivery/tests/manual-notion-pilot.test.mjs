@@ -6,26 +6,33 @@ const skillUrl = new URL("../../../.agents/skills/manual-notion-pilot/SKILL.md",
 const agentsUrl = new URL("../../../AGENTS.md", import.meta.url);
 const strictSkillUrl = new URL("../../../.agents/skills/claim-and-dispatch/SKILL.md", import.meta.url);
 const operatorUrl = new URL("../../../docs/operations/grok-portfolio/operator-quickstart.md", import.meta.url);
+const authoringSkillUrl = new URL("../../../.agents/skills/packet-authoring/SKILL.md", import.meta.url);
+const packetReferenceUrl = new URL("../../../.agents/skills/packet-authoring/references/work-packet.md", import.meta.url);
+const deliveryReadmeUrl = new URL("../README.md", import.meta.url);
 
-test("manual pilot is an explicit serialized PP-4 and PP-9 exception", () => {
+test("manual pilot is an explicit serialized Local Space Tracker exception", () => {
   assert.ok(existsSync(skillUrl), "manual pilot skill must exist");
   const skill = readFileSync(skillUrl, "utf8");
 
   for (const fragment of [
-    "https://app.notion.com/p/3d60870d4c4481b18598ceeb1980908f",
-    "https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212",
+    "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "https://github.com/ch-leon/space-tracker",
     "one current interactive Delivery Manager invocation",
     "No schedule, routine, parallel trigger, or auto routing",
     "kill switch is exactly `OFF`",
     "canonical Leon Notion user",
     "no active Space Tracker Delivery Run",
-    "Local documentation-only",
-    "Local product-code",
+    "environment is exactly `Local`",
+    "risk is `Low` or `Medium`",
+    "at most 12",
+    "product-code or documentation",
     "Notion edits are not transactional",
     "refs/remotes/origin/main",
     "Leon-authorized base commit",
     "immediately before the Notion claim",
   ]) assert.ok(skill.includes(fragment), fragment);
+
+  assert.doesNotMatch(skill, /3d60870d4c4481b18598ceeb1980908f|3dc0870d4c4481139595d6b2f141d212/);
 });
 
 test("manual pilot claims in Notion before Cursor and fails closed on inconsistency", () => {
@@ -56,10 +63,42 @@ test("manual pilot claims in Notion before Cursor and fails closed on inconsiste
   ]) assert.ok(continuityGate.includes(fragment), `final continuity gate: ${fragment}`);
 });
 
-test("PP-9 live-base checks are explicit at initial preflight and immediately before claim", () => {
+test("packet authoring and manual claim require exact repository-relative implementation paths", () => {
+  const authoringSkill = readFileSync(authoringSkillUrl, "utf8");
+  const packetReference = readFileSync(packetReferenceUrl, "utf8");
+  const manualSkill = readFileSync(skillUrl, "utf8");
+  const operator = readFileSync(operatorUrl, "utf8");
+
+  for (const [label, text] of [
+    ["packet authoring skill", authoringSkill],
+    ["packet reference", packetReference],
+    ["manual pilot skill", manualSkill],
+    ["operator quickstart", operator],
+  ]) {
+    assert.match(text, /intent\.inScope/, label);
+    assert.match(text, /exact\s+repository-relative file path/i, label);
+    assert.match(text, /no\s+prose/i, label);
+    assert.match(text, /no\s+glob/i, label);
+    assert.match(text, /delivery artifact/i, label);
+  }
+
+  const claimPreflight = manualSkill
+    .split("## Preflight: stop before writing unless every check passes")[1]
+    ?.split("## Serialized claim")[0] ?? "";
+  assert.match(claimPreflight, /intent\.inScope/);
+  assert.match(claimPreflight, /before any Notion write/i);
+
+  for (const [label, text] of [
+    ["manual pilot skill", manualSkill],
+    ["operator quickstart", operator],
+    ["delivery README", readFileSync(deliveryReadmeUrl, "utf8")],
+  ]) assert.match(text, /node scripts\/delivery\/validate-manual-pilot\.mjs --packet/i, label);
+});
+
+test("live-base checks apply to every selected ticket at initial preflight and immediately before claim", () => {
   const skill = readFileSync(skillUrl, "utf8");
   const operator = readFileSync(operatorUrl, "utf8");
-  const operatorSequence = operator.split("## Manual PP-4 / PP-9 Claim Sequence")[1]?.split("## Leon-Only Ready Authorization")[0] ?? "";
+  const operatorSequence = operator.split("## Manual Local Claim Sequence")[1]?.split("## Leon-Only Ready Authorization")[0] ?? "";
   const clauses = [
     [skill.split("## Preflight: stop before writing unless every check passes")[1]?.split("## Serialized claim")[0] ?? "", "skill initial preflight"],
     [skill.split("2. Re-check the preflight immediately before the Notion claim.")[1]?.split("3. Create exactly one Delivery Run")[0] ?? "", "skill immediate claim"],
@@ -68,7 +107,6 @@ test("PP-9 live-base checks are explicit at initial preflight and immediately be
   ];
 
   for (const [clause, label] of clauses) {
-    assert.match(clause, /PP-9/ , label);
     assert.match(clause, /refs\/remotes\/origin\/main/, label);
     assert.match(clause, /Leon-authorized base(?: commit)?/, label);
     assert.match(clause, /40(?:-character)? lowercase hexadecimal/, label);
@@ -83,8 +121,8 @@ test("manual pilot has two-session time, retry, merge, and timestamp boundaries"
   const skill = readFileSync(skillUrl, "utf8");
 
   for (const fragment of [
-    "one cheaper capable implementer session",
-    "one separate cheaper capable verifier session",
+    "one cheaper capable Cursor implementer session",
+    "one separate cheaper capable Cursor verifier session",
     "60 total minutes",
     "No automatic retry",
     "No automatic merge or deploy",
@@ -102,10 +140,8 @@ test("repository contract keeps the strict path off and names the narrow manual 
 
   assert.match(agents, /Manual Notion-only pilot exception/);
   assert.match(agents, /\.agents\/skills\/manual-notion-pilot\/SKILL\.md/);
-  assert.match(agents, /PP-4/);
-  assert.match(agents, /PP-9/);
-  assert.match(operator, /PP-4 and PP-9/);
-  assert.match(operator, /3dc0870d4c4481139595d6b2f141d212/);
+  assert.match(agents, /one small Local Space Tracker ticket/i);
+  assert.match(operator, /one small Local Space Tracker ticket/i);
   assert.match(operator, /refs\/remotes\/origin\/main/);
   assert.match(operator, /Leon-authorized base commit/);
   assert.match(operator, /immediately before the Notion claim/);

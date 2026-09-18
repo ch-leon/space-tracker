@@ -1,0 +1,77 @@
+{
+  "contractVersion": 1,
+  "dispatchId": "PP-10:b9532ab03e23ac2d4608d0fafa1ca42fa1a5b103bbb0b8923ce20b4837a06028",
+  "ticket": {
+    "id": "PP-10",
+    "notionUrl": "https://app.notion.com/p/3df0870d4c44810a8a72c8bffbce39f0",
+    "title": "Decide per-child wallets vs family-jar star framing",
+    "status": "Ready",
+    "authorizedBy": "leon-notion-user",
+    "authorizedAt": "2026-09-18T00:00:00.000Z",
+    "version": "b9532ab03e23ac2d4608d0fafa1ca42fa1a5b103bbb0b8923ce20b4837a06028"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "c979e5d07f184a8f7e56361e347e2b0ed8de9c9e",
+    "killSwitch": false
+  },
+  "delivery": {
+    "executor": "Cursor",
+    "environment": "Local",
+    "risk": "Low",
+    "attempt": 1,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert the decision-record commit; update Notion ticket back to Ready",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "Record Leon's decision to accept Option A (per-child wallets) as the v1 star economy framing, with implications for schema, Shop/Creature/goals/Climb star awards, and a follow-on implementation ticket note.",
+    "context": "Space Tracker's star economy currently presents all earned stars as a single communal pool. This decision establishes the framing — per-child wallets — and records the rationale, rejected alternative (family jar), and forward-looking schema implications. Implementation is a separate follow-on ticket.",
+    "inScope": [
+      "docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md"
+    ],
+    "outOfScope": [
+      "Implementing per-child wallet ledger tables or UI",
+      "Refactoring Star Shop or Creature care to use per-child balances",
+      "Implementing family goals or pledging mechanic",
+      "Schema migrations or database changes",
+      "Product code changes"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "Decision record created with decision, status, owner, date, context, alternatives, consequences, and non-goals",
+        "method": "Visual",
+        "verification": "File exists at docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md with required sections",
+        "expectedEvidence": "git diff shows decision record with decision = Option A (Accepted), Option B rejected with reason, Leon as owner, 2026-09-18 date, context, alternatives, consequences, non-goals, and implementation follow-on note"
+      },
+      {
+        "id": "AC-2",
+        "result": "Portable work-packet artifact committed to delivery/runs/<safe-dispatch-id>/work-packet.json",
+        "method": "Automated",
+        "verification": "npm run delivery:check validates the packet",
+        "expectedEvidence": "Exit 0 and work-packet.json readable at delivery/runs/b9532ab03e23ac2d4608d0fafa1ca42fa1a5b103bbb0b8923ce20b4837a06028-attempt-1/work-packet.json"
+      },
+      {
+        "id": "AC-3",
+        "result": "Required checks pass: delivery:check, typecheck, lint, test, build",
+        "method": "Automated",
+        "verification": "npm run delivery:check && npm run typecheck && npm run lint && npm test && npm run build",
+        "expectedEvidence": "All commands exit 0"
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://app.notion.com/p/3df0870d4c44810a8a72c8bffbce39f0",
+        "version": "PP-10-2026-09-18"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/c979e5d07f184a8f7e56361e347e2b0ed8de9c9e/AGENTS.md",
+    "workflowCommit": "c979e5d07f184a8f7e56361e347e2b0ed8de9c9e"
+  }
+}

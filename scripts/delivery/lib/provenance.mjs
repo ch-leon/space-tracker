@@ -14,6 +14,37 @@ export function gitReader(cwd) {
     env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_NO_REPLACE_OBJECTS: "1" }, stdio: ["ignore", "pipe", "pipe"],
   }).trimEnd();
 }
+// Compare repository identity only. Transport credential rewrites (url.*.insteadOf /
+// embedded userinfo from managed auth) must not change which repository is bound.
+export function canonicalRepositoryRemote(value) {
+  if (typeof value !== "string" || !value.trim() || value !== value.trim()) return null;
+  const ssh = /^git@([^:\/]+):(.+)$/i.exec(value);
+  if (ssh) {
+    const path = ssh[2].replace(/\.git$/i, "").replace(/^\/+/, "").replace(/\/+$/, "");
+    return path ? `https://${ssh[1].toLowerCase()}/${path}` : null;
+  }
+  try {
+    const url = new URL(value);
+    if (!["https:", "http:", "ssh:"].includes(url.protocol) || !url.hostname) return null;
+    const host = url.hostname.toLowerCase();
+    let path = url.pathname.replace(/\.git$/i, "").replace(/\/+$/, "");
+    if (url.protocol === "ssh:" && path.startsWith("/")) path = path.slice(1);
+    if (!path || path === "/") return null;
+    return `https://${host}${path.startsWith("/") ? path : `/${path}`}`;
+  } catch {
+    return null;
+  }
+}
+export function sameRepositoryRemote(observed, expectedRepository) {
+  const actual = canonicalRepositoryRemote(observed);
+  if (!actual) return false;
+  const allowed = [
+    canonicalRepositoryRemote(expectedRepository),
+    canonicalRepositoryRemote(`${expectedRepository}.git`),
+    canonicalRepositoryRemote("git@github.com:ch-leon/space-tracker.git"),
+  ].filter(Boolean);
+  return allowed.includes(actual);
+}
 function safePath(path) {
   return typeof path === "string" && /^[A-Za-z0-9._/-]+$/.test(path) && !path.startsWith("/") && !path.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === "archive.zip");
 }
@@ -57,8 +88,9 @@ function committedVerification(options, requireCheckoutHead, historical = false)
     if (packetPath !== artifactPath(packet, "work-packet.json") || verificationPath !== artifactPath(packet, "verification.json")) issue(errors, "packetPath", "attempt_path_mismatch");
     if (baseSha !== packet.project.baseCommit) issue(errors, "baseSha", "packet_mismatch");
     if (packet.delivery.attempt === 1 && options.retry !== undefined) issue(errors, "retry", "unexpected_retry_context");
-    const rawOrigin = git("remote", "get-url", "origin");
-    if (![packet.project.repository, `${packet.project.repository}.git`, "git@github.com:ch-leon/space-tracker.git"].includes(rawOrigin)) issue(errors, "repository", "repository_mismatch");
+    // Prefer the configured remote URL; `git remote get-url` applies insteadOf rewrites.
+    const rawOrigin = git("config", "--get", "remote.origin.url");
+    if (!sameRepositoryRemote(rawOrigin, packet.project.repository)) issue(errors, "repository", "repository_mismatch");
     const verificationBytes = blob(git, headSha, verificationPath);
     const verification = canonicalBlob(verificationBytes);
     errors.push(...validateVerification(verification, packet));

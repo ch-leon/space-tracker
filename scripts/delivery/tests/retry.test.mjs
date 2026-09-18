@@ -3,9 +3,18 @@ import test from "node:test";
 import { retryHistory } from "./retry-fixture.mjs";
 import { history } from "./git-fixture.mjs";
 import { failureFingerprint, recurringFindings } from "../lib/verification.mjs";
-import { validateCommittedVerification } from "../lib/provenance.mjs";
+import { validateCommittedVerification, sameRepositoryRemote, canonicalRepositoryRemote } from "../lib/provenance.mjs";
 import { artifactPath } from "../lib/evidence.mjs";
 import { canonicalJson } from "../lib/contracts.mjs";
+
+test("repository identity matching ignores transport credential rewrites", () => {
+  const expected = "https://github.com/ch-leon/space-tracker";
+  assert.equal(sameRepositoryRemote("https://x-access-token:example@github.com/ch-leon/space-tracker", expected), true);
+  assert.equal(sameRepositoryRemote("https://x-access-token:example@github.com/ch-leon/space-tracker.git", expected), true);
+  assert.equal(sameRepositoryRemote("git@github.com:ch-leon/space-tracker.git", expected), true);
+  assert.equal(sameRepositoryRemote("https://github.com/other/space-tracker", expected), false);
+  assert.equal(canonicalRepositoryRemote("https://user:pass@github.com/ch-leon/space-tracker.git"), expected);
+});
 
 test("a fresh retry binds immutable prior FAIL and append-only ledger/authorization without changing prior bytes", () => {
   const f = retryHistory();

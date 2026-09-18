@@ -1,6 +1,6 @@
 # Offline delivery artifact gates
 
-These validators prove structural consistency and immutable Git relationships. They do not authenticate Cursor runs, PR observations, approvals, or live actions. Autonomy stays OFF; operational verifier and terminal receipt success is blocked by `capability_unavailable` until trusted capabilities exist.
+These validators prove structural consistency and immutable Git relationships. They do not authenticate Cursor runs, PR observations, approvals, or live actions. Autonomy stays OFF; operational verifier and terminal receipt success is blocked by `capability_unavailable` until trusted capabilities exist. Origin binding compares repository identity after stripping transport credential rewrites (`url.*.insteadOf` / embedded userinfo); it still rejects a different host or path.
 
 ## Manual Local pilot preflight
 

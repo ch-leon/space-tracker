@@ -29,7 +29,7 @@
   },
   "intent": {
     "outcome": "Record Option A — per-child wallets with spend attribution as the accepted Space Tracker star-economy model in a Local documentation-only product decision, so Shop, Creature spend, goals, and future Climb rewards align with personal wallets instead of an accidental communal bank.",
-    "context": "Leon accepted Option A (per-child wallets) on 2026-09-18; Option B rejected for v1. Docs-only write at base c979e5d07f184a8f7e56361e347e2b0ed8de9c9e. Implementation is a follow-on ticket.",
+    "context": "Option A accepted 2026-09-18; docs-only write; base c979e5d07f184a8f7e56361e347e2b0ed8de9c9e. Notion Executor property is Manual for decision authoring; delivery path requires Cursor for the documentation write.",
     "inScope": [
       "docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md"
     ],
@@ -41,16 +41,49 @@
       "NG-5 — No Code Heroes or unrelated projects"
     ],
     "acceptanceCriteria": [
-      {"id":"AC-1","result":"The decision doc names Option A — Per-child wallets as Accepted, with Leon as decision owner and decision date 2026-09-18, and does not accept Option B.","method":"Automated","verification":"section checklist finds Decision = Option A only","expectedEvidence":"quoted Decision section"},
-      {"id":"AC-2","result":"The doc states context, Option A, Option B, reject reason for the non-chosen option, and consequences for Shop, Creature spend, and future family goals.","method":"Automated","verification":"heading/section checklist","expectedEvidence":"verifier topic map"},
-      {"id":"AC-3","result":"The doc states implementation is a separate follow-on Work Item and lists no code paths as done.","method":"Automated","verification":"explicit \"follow-on\" statement present","expectedEvidence":"quoted gate text"},
-      {"id":"AC-4","result":"Diff contains only docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md (plus required delivery evidence paths if mandated).","method":"Automated","verification":"exact changed-file allowlist","expectedEvidence":"changed-file list"},
-      {"id":"AC-5","result":"npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build exit 0.","method":"Automated","verification":"command suite","expectedEvidence":"exit codes / CI URL"}
+      {
+        "id": "AC-1",
+        "result": "The decision doc names Option A — Per-child wallets as Accepted, with Leon as decision owner and decision date 2026-09-18, and does not accept Option B.",
+        "method": "Automated",
+        "verification": "section checklist finds Decision = Option A only",
+        "expectedEvidence": "quoted Decision section"
+      },
+      {
+        "id": "AC-2",
+        "result": "The doc states context, Option A, Option B, reject reason for the non-chosen option, and consequences for Shop, Creature spend, and future family goals.",
+        "method": "Automated",
+        "verification": "heading/section checklist",
+        "expectedEvidence": "verifier topic map"
+      },
+      {
+        "id": "AC-3",
+        "result": "The doc states implementation is a separate follow-on Work Item and lists no code paths as done.",
+        "method": "Automated",
+        "verification": "explicit \"follow-on\" statement present",
+        "expectedEvidence": "quoted gate text"
+      },
+      {
+        "id": "AC-4",
+        "result": "Diff contains only docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md (plus required delivery evidence paths if mandated).",
+        "method": "Automated",
+        "verification": "exact changed-file allowlist",
+        "expectedEvidence": "changed-file list"
+      },
+      {
+        "id": "AC-5",
+        "result": "npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build exit 0.",
+        "method": "Automated",
+        "verification": "command suite",
+        "expectedEvidence": "exit codes / CI URL"
+      }
     ]
   },
   "sources": {
     "productDocuments": [
-      {"url": "https://app.notion.com/p/3d30870d4c448160880fd615d784a77f", "version": "2026-09-05"}
+      {
+        "url": "https://app.notion.com/p/3d30870d4c448160880fd615d784a77f",
+        "version": "2026-09-05"
+      }
     ],
     "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/c979e5d07f184a8f7e56361e347e2b0ed8de9c9e/docs/PRD.md",
     "workflowCommit": "c979e5d07f184a8f7e56361e347e2b0ed8de9c9e"

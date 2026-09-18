@@ -11,7 +11,8 @@ import { failureFingerprint } from "../lib/verification.mjs";
 
 export function history({ attempt = 1, environment = "Local", fail = false, stageMutation = () => {}, directory = null, baseSha = null, scopedPath = "docs/change.md", risk = "Low", retryLimit = 2 } = {}) {
   const cwd = realpathSync(directory ?? mkdtempSync(join(tmpdir(), "delivery-history-")));
-  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.test", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.test", GIT_CONFIG_NOSYSTEM: "1" } }).trim();
+  // Isolate fixtures from host url.*.insteadOf / managed-auth rewrites so origin identity stays deterministic.
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@example.test", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@example.test", GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" } }).trim();
   const write = (path, value) => { mkdirSync(dirname(join(cwd, path)), { recursive: true }); writeFileSync(join(cwd, path), typeof value === "string" ? value : canonicalJson(value)); };
   const commit = (message) => { git("add", "--all"); git("-c", "commit.gpgsign=false", "commit", "-qm", message); return git("rev-parse", "HEAD"); };
   if (!directory) { git("init", "-q", "-b", "main"); write("docs/change.md", "Before\n"); baseSha = commit("base"); git("remote", "add", "origin", "https://github.com/ch-leon/space-tracker"); }

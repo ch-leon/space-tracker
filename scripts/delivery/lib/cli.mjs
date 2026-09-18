@@ -46,6 +46,15 @@ export function readBoundedBytes(path, { allowSymlinks = false } = {}) {
     if (length > MAX_INPUT_SIZE || after.size > BigInt(MAX_INPUT_SIZE)) throw sizeError();
     if (!sameMetadata(metadata, after) || BigInt(length) !== after.size || !sameMetadata(after, statSync(path, { bigint: true }))
       || pathsBefore.length !== pathsAfter.length || pathsBefore.some((entry, index) => !sameIdentity(entry, pathsAfter[index]))) throw mutableError();
+    // Same-size overwrites can share coarse mtime/ctime; re-read and compare bytes.
+    const verify = Buffer.alloc(length);
+    let verified = 0;
+    while (verified < length) {
+      const bytesRead = readSync(fd, verify, verified, length - verified, verified);
+      if (!bytesRead) break;
+      verified += bytesRead;
+    }
+    if (verified !== length || !buffer.subarray(0, length).equals(verify)) throw mutableError();
     return { bytes: buffer.subarray(0, length), symlinked };
   } finally { if (fd !== undefined) closeSync(fd); }
 }

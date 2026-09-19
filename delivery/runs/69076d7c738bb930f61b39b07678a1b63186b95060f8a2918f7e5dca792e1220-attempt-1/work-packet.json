@@ -1,0 +1,115 @@
+{
+  "contractVersion": 1,
+  "ticket": {
+    "id": "PP-9",
+    "notionUrl": "https://app.notion.com/p/3dc0870d4c4481139595d6b2f141d212",
+    "title": "Implement Climb engine foundations (C1)",
+    "status": "Ready",
+    "authorizedBy": "2bcd872b-594c-8194-b178-000244937be2",
+    "authorizedAt": "2026-09-19T20:26:38.000Z",
+    "version": "69076d7c738bb930f61b39b07678a1b63186b95060f8a2918f7e5dca792e1220"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "1d024de94deb7e7892f2215662d5195db8ea163c",
+    "killSwitch": false
+  },
+  "delivery": {
+    "executor": "Cursor",
+    "environment": "Local",
+    "risk": "Medium",
+    "attempt": 1,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert only the C1 implementation commit for the active attempt and retain its delivery evidence. No data rollback is required.",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "Create the pure TypeScript foundations for the Mechanical Companions Climb mini-app: shared types, fixed game constants, a deterministic random-number helper, and a six-floor map generator whose structural rules are proven by tests.",
+    "context": "C1 is the dependency-free engine foundation for later Climb work and must follow GitHub issue 30 plus the pinned Climb design specification without redesigning their product decisions or numeric constants. Prior failed branches and PRs #65 and #72 are preserved as history and must not be overwritten or merged. Exact-path intent.inScope applies. Required git branch for this attempt-1 delivery is exactly leon/pp-9-climb-engine-foundations (ticket id PP-9 normalises by stripping a leading pp- after lowercasing; never leon/pp-PP-9-…).",
+    "inScope": [
+      "src/lib/climb/types.ts",
+      "src/lib/climb/config.ts",
+      "src/lib/climb/rng.ts",
+      "src/lib/climb/map.ts",
+      "src/lib/climb/rng.test.ts",
+      "src/lib/climb/map.test.ts"
+    ],
+    "outOfScope": [
+      "NG-1 — No combat, run reducer, content catalogs, React components, routes, persistence hooks, speech, or Creature-page integration.",
+      "NG-2 — No work from C2–C14.",
+      "NG-3 — No Supabase, schema, RLS, hosting, secrets, deployment, or production changes.",
+      "NG-4 — No edits to unrelated Space Tracker features or historical delivery evidence (including prior PP-9 attempt artifacts and PRs #65 / #72).",
+      "NG-5 — No Code Heroes or other projects.",
+      "NG-6 — Do not overwrite or force-push prior attempt branches or PRs #65 / #72; this packet is a new attempt-1 on branch leon/pp-9-climb-engine-foundations with a new evidence directory and PR."
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "The diff adds only the four C1 source modules and their focused map and RNG tests, plus required append-only delivery evidence.",
+        "method": "Automated",
+        "verification": "Compare the exact changed-file list against the approved base commit.",
+        "expectedEvidence": "Changed paths are limited to src/lib/climb/types.ts, config.ts, rng.ts, map.ts, map.test.ts, rng.test.ts, and the current attempt's append-only delivery artifacts."
+      },
+      {
+        "id": "AC-2",
+        "result": "The required exported types exist and all C1 configuration values exactly match GitHub issue 30.",
+        "method": "Automated",
+        "verification": "Run TypeScript compilation and explicit constant assertions in the focused C1 tests.",
+        "expectedEvidence": "TypeScript exits 0 and the explicit C1 constant assertions pass."
+      },
+      {
+        "id": "AC-3",
+        "result": "The same seed and call sequence produce identical RNG values and state; advance returns a value and persistable next state; helper behaviour is covered by tests.",
+        "method": "Automated",
+        "verification": "npm test -- --run src/lib/climb/rng.test.ts",
+        "expectedEvidence": "The focused RNG test file exits 0 with deterministic same-seed and persisted-state assertions passing."
+      },
+      {
+        "id": "AC-4",
+        "result": "Generated maps have six floors; floors 0 and 5 contain one gate or Titan node; floors 1–4 contain two lanes; floor 3 is camp; floor 4 is elite; floor 1 contains only fight or crystal nodes.",
+        "method": "Automated",
+        "verification": "npm test -- --run src/lib/climb/map.test.ts",
+        "expectedEvidence": "The focused map test file exits 0 with all required floor and node-kind shape assertions passing."
+      },
+      {
+        "id": "AC-5",
+        "result": "Every node is reachable from the gate, every node can reach the Titan, and each link advances exactly one floor to one or two valid lane choices for 200 deterministic seeds.",
+        "method": "Automated",
+        "verification": "npm test -- --run src/lib/climb/map.test.ts",
+        "expectedEvidence": "The map invariant seed matrix passes for 200 deterministic seeds with reachability and link constraints proven."
+      },
+      {
+        "id": "AC-6",
+        "result": "All targeted C1 and required repository checks pass.",
+        "method": "Automated",
+        "verification": "Run the focused C1 tests, npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build.",
+        "expectedEvidence": "Every declared command exits 0 with concise command receipts and GitHub CI evidence when available."
+      },
+      {
+        "id": "AC-7",
+        "result": "A fresh independent verifier checks the exact packet, base and head commits, file allowlist (exact paths), acceptance evidence, and command results and returns PASS.",
+        "method": "Automated",
+        "verification": "Validate the committed verification artifact against the immutable packet and exact verifier head.",
+        "expectedEvidence": "An append-only verification.json from a separate Cursor run records every AC and an overall PASS, and the verification validator exits 0 with no scope_mismatch."
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://github.com/ch-leon/space-tracker/blob/4de1ff965187cedc077834615d51eb749b10b008/docs/superpowers/specs/2026-09-09-climb-mini-app-design.md",
+        "version": "4de1ff965187cedc077834615d51eb749b10b008"
+      },
+      {
+        "url": "https://github.com/ch-leon/space-tracker/issues/30",
+        "version": "body-sha256:1357d505dd8b9c8bf9aac446ec0ed89409ec3d3a92b71ad221401c1b7abead3c"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/4de1ff965187cedc077834615d51eb749b10b008/docs/superpowers/plans/2026-09-09-climb-slice-1-tickets.md",
+    "workflowCommit": "1d024de94deb7e7892f2215662d5195db8ea163c"
+  },
+  "dispatchId": "PP-9:69076d7c738bb930f61b39b07678a1b63186b95060f8a2918f7e5dca792e1220"
+}

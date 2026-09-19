@@ -51,14 +51,14 @@ test("manual pilot rejects non-exact, duplicate, and delivery-artifact paths", (
     .includes("intent.inScope[1]:manual_path_duplicate"));
 });
 
-test("manual pilot rejects more than twelve implementation files", () => {
+test("manual pilot accepts larger packets when exact paths remain explicit", () => {
   const inScope = Array.from({ length: 13 }, (_, index) => `src/lib/example-${index}.ts`);
-  assert.ok(codes(packet({ inScope })).includes("intent.inScope:manual_path_limit"));
+  assert.deepEqual(validateManualPilotPacket(packet({ inScope })), []);
 });
 
-test("manual pilot rejects non-Local or High-risk packets", () => {
+test("manual pilot rejects non-Local packets and accepts declared High-risk repository work", () => {
   assert.ok(codes(packet({ environment: "Preview" })).includes("delivery.environment:manual_environment_not_local"));
-  assert.ok(codes(packet({ risk: "High" })).includes("delivery.risk:manual_risk_not_allowed"));
+  assert.deepEqual(validateManualPilotPacket(packet({ risk: "High" })), []);
 });
 
 test("manual pilot accepts only the Cursor-bound v1 packet contract", () => {
@@ -84,17 +84,14 @@ test("manual pilot binds the packet to the exact Space Tracker Notion project", 
   assert.ok(codes(renamed).includes("project.name:manual_project_not_allowed"));
 });
 
-test("manual pilot requires Medium risk for product-code paths but permits Low-risk docs", () => {
-  assert.ok(codes(packet({ risk: "Low", inScope: ["src/lib/example.ts"] }))
-    .includes("delivery.risk:manual_path_risk_mismatch"));
+test("manual pilot preserves declared risk instead of inferring it from paths", () => {
+  assert.deepEqual(validateManualPilotPacket(packet({ risk: "Low", inScope: ["src/lib/example.ts"] })), []);
   assert.deepEqual(validateManualPilotPacket(packet({ risk: "Low", inScope: ["docs/example.md"] })), []);
 });
 
-test("manual pilot rejects excluded high-risk paths", () => {
+test("manual pilot accepts exact high-risk repository paths for separately gated review", () => {
   for (const path of [
     ".github/workflows/ci.yml",
-    ".env.local",
-    "config/secrets.json",
     "supabase/config.toml",
     "db/migrations/001.sql",
     "src/auth/session.ts",
@@ -102,7 +99,20 @@ test("manual pilot rejects excluded high-risk paths", () => {
     "src/payments/checkout.ts",
     "vercel.json",
   ]) {
-    assert.ok(codes(packet({ inScope: [path] })).includes("intent.inScope[0]:manual_path_excluded"), path);
+    assert.deepEqual(validateManualPilotPacket(packet({ risk: "High", inScope: [path] })), [], path);
+  }
+});
+
+test("manual pilot still rejects secret-bearing and credential paths", () => {
+  for (const path of [
+    ".env.local",
+    "config/secrets.json",
+    "config/credentials.json",
+    "config/secrets-store.ts",
+    "src/credentials-helper.ts",
+  ]) {
+    assert.ok(codes(packet({ risk: "High", inScope: [path] }))
+      .includes("intent.inScope[0]:manual_sensitive_path"), path);
   }
 });
 
@@ -119,6 +129,9 @@ test("manual pilot rejects excluded remote or production actions declared as int
     "Send a Slack notification",
     "Publish a release",
     "Force-push the branch",
+    "Change account permissions",
+    "Grant repository permission",
+    "Create a new service account",
   ]) {
     assert.ok(codes(packet({ outcome })).includes("intent.outcome:manual_action_excluded"), outcome);
   }

@@ -1,6 +1,6 @@
-# Offline delivery artifact gates
+# Delivery contract and offline artifact gates
 
-These validators prove structural consistency and immutable Git relationships. They do not authenticate Cursor runs, PR observations, approvals, or live actions. Autonomy stays OFF; operational verifier and terminal receipt success is blocked by `capability_unavailable` until trusted capabilities exist. Origin binding compares repository identity after stripping transport credential rewrites (`url.*.insteadOf` / embedded userinfo); it still rejects a different host or path.
+These validators prove structural consistency and immutable Git relationships. The live serialized Notion adapter supplies account, run, Cursor, PR, and kill-switch observations that these offline validators cannot authenticate by themselves. The strict transaction-capable dispatcher remains OFF. Origin binding compares repository identity after stripping transport credential rewrites (`url.*.insteadOf` / embedded userinfo); it still rejects a different host or path.
 
 ## Manual Local pilot preflight
 
@@ -12,11 +12,27 @@ node scripts/delivery/validate-manual-pilot.mjs --packet <packet-path>
 ```
 
 This gate includes the normal immutable packet contract, requires the Cursor-bound v1
-packet, and rejects non-Local or High-risk
-work, more than 12 implementation paths, prose/globs/non-normalized or duplicate paths,
-delivery artifacts, and the pilot's excluded high-risk paths or declared actions. Any
-non-zero exit blocks the attempt. It does not claim a ticket, authorize Ready, start an
-agent, authenticate evidence, merge, deploy, or replace the final provenance verifier.
+packet, and rejects non-Local work, prose/globs/non-normalized or duplicate paths,
+delivery artifacts, secret-bearing `.env`/secrets/credentials paths, and external actions excluded from the Local route. It accepts
+large and High-risk repository packets because size and risk are governed by the
+packet's declared verification, review, and rollback plan rather than a file-count
+approval boundary. Any non-zero exit blocks the attempt. It does not claim a ticket,
+authorise `Ready`, start an agent, authenticate evidence, merge, deploy, or replace the
+final provenance verifier.
+
+The operational flow is:
+
+```text
+Product Manager Ready -> Delivery Manager claim -> Cursor Auto implementer
+-> fresh Cursor Auto verifier -> PASS + green checks -> gated automatic merge
+```
+
+The Product Manager must not implement or verify. The Delivery Manager must not change
+intent, implement, or self-verify. A verifier `FAIL`, stale state, changed scope, missing
+evidence, red/missing checks, or kill switch `ON` must never merge. Leon is consulted only
+for undeclared new spend, credential/account/permission changes, destructive remote
+actions, production data migrations without proven rollback, or unresolved material
+privacy, legal, or family-policy decisions.
 
 ## Commit topology
 
@@ -45,7 +61,8 @@ contract v2.
 **Contract v1 is unchanged and stays Cursor-only.** Existing v1 packets keep their
 current hash, keep `delivery.executor: "Cursor"`, and keep every current error path
 and message. Nothing in this repository migrates a v1 packet to v2; a v2 packet is
-issued only when the Work Item is back in `Draft` and Leon approves it as `Ready`.
+issued only when the Work Item is back in `Draft` and the Space Tracker Product Manager
+authorises it as `Ready`.
 
 **Contract v2 removes the provider from the packet.** A v2 packet has no
 `delivery.executor`. Supplying one is rejected at `delivery.executor` with
@@ -61,9 +78,11 @@ registry: `Cursor`, `Claude` and `Codex` may execute or independently verify;
 preference. No adapter in this library calls a provider CLI, API or any other
 external service.
 
-**Auto routing is not enabled by this release.** `validateProviderPreference("Auto")`
-passes, but `validateManualDispatch("Auto")` returns `automatic_routing_not_enabled`.
-Automatic routing needs a separate approval and rollout.
+**Cursor Auto is enabled only in the current serialized Cursor adapter.** The adapter
+requests Cursor `default`/`auto` separately for the fresh implementer and fresh verifier
+and records both requested Auto and the model Cursor served. Generic provider-neutral v2
+Auto routing is still not enabled: `validateManualDispatch("Auto")` continues to return
+`automatic_routing_not_enabled` until that separate adapter is implemented.
 
 **A v2 receipt adds a `run` record** carrying the run ID, work item, packet version,
 requested and actual provider, model, session, attempt, claim/start/finish times,

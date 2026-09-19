@@ -75,7 +75,7 @@ write a final receipt.
 7. **Fence, commit implementation, then evidence.** Immediately before staging
    and the implementation commit, the Delivery Manager must recheck its current
    claim owner/token, active run and Work Item (not `Cancelled`), active project,
-   kill switch `false`, Leon authorization, packet/source/base/budget predicates,
+   kill switch `false`, Product Manager authorisation, packet/source/base/budget predicates,
    and unchanged scope. If current state cannot be proven, stop; append
    `Blocked` via the Manager when appropriate and make no commit. The first
    implementation commit contains the byte-exact packet copy plus only scoped

@@ -40,7 +40,7 @@ The authorization provenance is a trusted append-only terminal ledger record
 for `N - 1`, not the artifact alone. It must contain `attempt`,
 `verifierCommit`, `verificationBlobSha256`, `failureFingerprint`, `prUrl`,
 `prHead`, `terminalRunId`, `terminalStatus`, `ledgerRevision`, and the original
-Leon authorization and ticket version (`authorizedBy`, `authorizedAt`, and
+Product Manager authorisation and ticket version (`authorizedBy`, `authorizedAt`, and
 `ticketVersion`). Re-extract `verification.json` from `verifierCommit`, compute
 its SHA-256, and match every ledger identity, including packet/dispatch,
 attempt, PR/head, verifier commit, terminal run ID/status, and original
@@ -65,7 +65,7 @@ the immediate prior attempt, or does not match the current packet, stop
 ## Classify before retrying
 
 Do not automatically retry until the failure is classified. Stop and escalate
-to Leon or the named owner for any:
+to the Product Manager or named owner for any:
 
 - product ambiguity, unresolved dependency, source conflict, or changed scope;
 - security, privacy, auth, permissions, data-integrity, migration, or RLS risk;
@@ -80,7 +80,7 @@ Never guess, silently change the packet, dispatch around an unknown outcome,
 weaken acceptance criteria, disable CI/RLS/security checks, or turn a blocked
 condition into a technical retry. A changed intent/AC/source clarification
 returns the Work Item to `Draft` or `Needs input`, clears the old
-authorization, and requires Leon to authorize the new version as `Ready`.
+authorisation, and requires the Product Manager to authorise the new version as `Ready`.
 
 ## Technical diagnosis protocol
 
@@ -117,7 +117,7 @@ on unknown, unpriced, or over-limit arithmetic. Never edit old spend records or
 count an unpriced attempt as zero. Reconcile actual/charged spend in a new
 append-only record. Release a reservation only after authoritative proof that
 the cost was not incurred; an overrun blocks further attempts and escalates to
-Leon or the budget owner. `costLimit: null` means there is no applicable
+the Product Manager or budget owner. Undeclared new spend still requires Leon. `costLimit: null` means there is no applicable
 metered ceiling; it does **not** mean unknown spend is permitted. If an
 applicable meter, new cost, or required budget cannot be bounded, stop and
 obtain the required explicit budget/approval.
@@ -144,11 +144,11 @@ subject. Compare individual canonical tuples between `N - 2` and `N - 1`
 read-only; if any tuple recurs, stop automatic retries even when the aggregate
 sets differ. Older history informs repeat classification only and cannot
 authorize a retry or alter its scope. Never make an identity unique by changing
-prose or a run ID. Preserve all relevant FAIL artifacts and escalate to Leon
+prose or a run ID. Preserve all relevant FAIL artifacts and escalate to the Product Manager
 with the smallest decision and evidence needed.
 
 Exhaustion of the attempt limit, numeric cost limit, runtime policy, or deadline
-also stops the sequence and must be escalated to Leon or the named owner; it is
+also stops the sequence and must be escalated to the Product Manager or named owner; it is
 not merely a status report. Preserve all append-only records and do not
 automatically start another attempt.
 
@@ -156,7 +156,7 @@ automatically start another attempt.
 
 For the permitted next attempt, the current Work Item may be `Blocked` after
 the terminal FAIL. Do not mark it `Ready`. Create an append-only Delivery
-Manager `retryAuthorization` tied to the original Leon Ready snapshot,
+Manager `retryAuthorization` tied to the original Product Manager Ready snapshot,
 unchanged ticket version/hash, the trusted N-1 terminal ledger record, exact
 next attempt `N`, and the budget/runtime reservations. Then call the explicit
 retry route of `claim-and-dispatch`; its atomic CAS may transition `Blocked` to
@@ -191,7 +191,7 @@ not part of retry execution.
 The new packet may use the same ticket version only when intent, ACs, source
 versions, base, and delivery policy are byte-for-byte unchanged. It still has
 the new attempt number and exact attempt-aware path. Any clarification or
-hashed-field change is a new packet and new Leon authorization, not a retry.
+hashed-field change is a new packet and new Product Manager authorisation, not a retry.
 After the retry, the Delivery Manager reconciles the new immutable artifacts
 and receipt; it never declares success from the retry merely because a command
 is green.
@@ -244,12 +244,12 @@ cost limit, and rollback policy; outcome, context, in-scope, out-of-scope,
 and every AC including its ID, result, method, verification, and expected
 evidence; every product-document URL/version; technical-plan reference; and
 workflow commit. Only the new attempt number and new run/evidence metadata may
-vary. Revalidate status, Leon authorization, kill switch, dependencies,
+vary. Revalidate status, Product Manager authorisation, kill switch, dependencies,
 decisions, and adapter predicates separately; do not silently alter them.
 
 If any recomputed hash or listed field differs, clear the old authorization and
 return the Work Item to `Draft` or `Needs input`, preserve the prior run, and
-require Leon to authorize the new packet version as `Ready`. A changed scope,
+require the Product Manager to authorise the new packet version as `Ready`. A changed scope,
 AC, source, base, or delivery control is never a retry, even if the proposed
 code fix is small.
 

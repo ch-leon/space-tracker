@@ -6,8 +6,10 @@
 - Git owns code, technical plans, ADRs, tests, workflow, and evidence artifacts.
 - This file is the platform-neutral repository contract. Platform adapters may explain how to invoke it, but may not weaken its gates or change its scope.
 - The executor stops when sources conflict or the packet validator fails. Conflicts must be resolved by the appropriate owner before work resumes.
-- Leon setting `Ready` on the current validated packet is the recorded human approval for that packet's declared implementation, independent verification, merge, deployment, smoke, and receipt path. No extra prompt is required for those declared steps.
-- Separate explicit Leon approval remains required for new or undeclared cloud resources or costs, credential-scope changes, destructive remote actions, production data migrations, or anything outside the packet. This never weakens CI, risk, fresh-review, evidence, smoke, or rollback gates.
+- The Space Tracker Product Manager may authorise and mark an item `Ready` when its current packet is complete and validated, including large or High-risk repository work. Size is not an approval boundary; decomposition is a risk-control decision.
+- Product Manager `Ready` authorises the packet's declared implementation, independent verification, merge, deployment, smoke, rollback, and receipt path. No extra prompt is required for those declared steps.
+- The Product Manager must not implement or verify product code. The Delivery Manager must not change product intent and must not verify its own orchestration. Implementation and verification use separate fresh Cursor Auto agents.
+- Consult Leon only for undeclared new spend, credential/account/permission changes, destructive remote actions, production data migrations without proven rollback, or unresolved material privacy, legal, or family-policy decisions. This never weakens CI, risk, fresh-review, evidence, smoke, or rollback gates.
 
 ## Required reading
 
@@ -25,16 +27,16 @@ Before planning, implementing, verifying, or delivering a packet, read:
 ## Work packet gate
 
 - Work starts only from a complete, immutable work packet whose approved sources, base commit, scope, acceptance criteria, verification methods, risk, environment, executor, retry limit, cost limit, and rollback policy are declared.
-- `Ready` authorizes the declared delivery path only when packet validation passes, with Leon's recorded approval covering the declared implementation, independent verification, merge, deployment, smoke, and receipt path. It does not authorize changing approved intent, bypassing risk, secrets, CI, smoke, or rollback requirements.
+- `Ready` authorizes the declared delivery path only when packet validation passes, with the Product Manager's recorded authorisation covering the declared implementation, independent verification, merge, deployment, smoke, rollback, and receipt path. It does not authorize changing approved intent, bypassing risk, secrets, CI, smoke, or rollback requirements.
 - Recompute and check the packet version and dispatch identity at dispatch. A stale, incomplete, changed, duplicated, or unsupported packet is not executable.
 - Do not implement, dispatch, or mark work complete while the packet is missing, invalid, not `Ready`, or contradicted by an authoritative source.
-- A verifier `FAIL` terminalizes the current attempt and may set the Work Item to `Blocked`. If the immutable Leon-authorized packet, version, and sources are unchanged and a valid bounded `retryAuthorization` confirms the next attempt is within attempt, cost, and applicable runtime limits, the Delivery Manager may CAS-transition the Work Item directly from `Blocked` to `In progress` for that new attempt without marking `Ready` again. The immutable packet retains the original `Ready` authorization; the current Work Item state is separate.
-- Any hashed-field, source, or scope change returns the Work Item to `Draft` or `Needs input` and requires Leon to authorize the changed packet as `Ready` again. A retry never overwrites a prior run, artifact, or PR.
+- A verifier `FAIL` terminalizes the current attempt and may set the Work Item to `Blocked`. If the immutable Product-Manager-authorised packet, version, and sources are unchanged and a valid bounded `retryAuthorization` confirms the next attempt is within attempt, cost, and applicable runtime limits, the Delivery Manager may CAS-transition the Work Item directly from `Blocked` to `In progress` for that new attempt without marking `Ready` again. The immutable packet retains the original `Ready` authorisation; the current Work Item state is separate.
+- Any hashed-field, source, base, risk, acceptance-criteria, or scope change returns the Work Item to `Draft` or `Needs input` and requires the Product Manager to authorise the changed packet as `Ready` again. A retry never overwrites a prior run, artifact, or PR.
 
 ### Manual Notion-only pilot exception
 
-- One small Local Space Tracker ticket may use `.agents/skills/manual-notion-pilot/SKILL.md`, one ticket at a time, for one manually serialized interactive Delivery Manager invocation. The ticket may contain Low/Medium-risk product-code or documentation work within that skill's file-count and high-risk-path limits. No other project, Preview/Production work, routine, scheduled run, parallel coordinator, or automatic route may use this exception.
-- The exception replaces only the transaction-capable adapter requirement for this bounded manual mode. Leon-only `Ready`, the kill switch, exact-path scope, current `origin/main` base, source and repository allowlists, one active run, isolated implementation, separate verification, bounded execution, evidence, and Leon's later merge decision all remain required.
+- The serialized Space Tracker delivery path may use `.agents/skills/manual-notion-pilot/SKILL.md`, one ticket at a time, for one manually initiated, serialized interactive Delivery Manager invocation. It may deliver Product-Manager-authorised product-code or documentation work at any declared risk when the verification and rollback plan is executable. No other project, routine, scheduled run, or parallel coordinator may use this exception.
+- The exception replaces only the transaction-capable adapter requirement for this bounded manual mode. Product Manager `Ready`, the kill switch, exact-path scope, current `origin/main` base, source and repository allowlists, one active run, isolated implementation, separate verification, bounded execution, evidence, and the gated automatic merge rule all remain required.
 - Notion's non-transactional writes require a fail-closed re-fetch before Cursor starts. The strict production `claim-and-dispatch` path remains unchanged and OFF.
 
 ## Branch and isolation rules
@@ -70,7 +72,7 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 
 - Apply `.agent-loop/risk.yml` to both the ticket labels and touched paths, using the highest applicable risk class.
 - High-risk work requires the specified deep review; no risk classification authorizes bypassing independent verification.
-- Leon's `Ready` approval covers implementation, independent verification, merge, deployment, smoke, and receipt steps declared in the validated packet; no second prompt is required for those declared steps. Separate explicit Leon approval is still required for new or undeclared cloud resources or costs, credential-scope changes, destructive remote actions, production data migrations, or anything outside the packet.
+- Product Manager `Ready` covers implementation, independent verification, merge, deployment, smoke, rollback, and receipt steps declared in the validated packet; no second prompt is required for those declared steps. Consult Leon only for undeclared new spend, credential/account/permission changes, destructive remote actions, production data migrations without proven rollback, or unresolved material privacy, legal, or family-policy decisions.
 - Apply the declared risk policy and all CI, fresh-review, evidence, smoke, and rollback gates even when `Ready` covers the delivery path. Never treat `Ready` as permission to expand scope or weaken a gate.
 - Code Heroes is out of scope. Do not access, modify, or reuse Code Heroes work for a Space Tracker delivery.
 
@@ -84,7 +86,7 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 
 ## Merge, deployment, smoke, and rollback
 
-- Merge only after packet validation, required checks, risk review, and independent verification pass.
+- A fresh verifier `PASS` plus green required checks authorises the Delivery Manager to merge automatically after it revalidates the exact head, base ancestry, packet hash, changed paths, and kill switch. A verifier `FAIL`, red or missing check, stale state, changed scope, missing evidence, or kill switch `ON` must never merge.
 - Deploy only through the declared delivery path and only after the applicable outward-action confirmation. A `Ready` packet does not bypass deployment, smoke, or rollback requirements.
 - After merge, deployment and smoke checks must convert every eligible deferred Preview or Production `Live` criterion to actual `PASS` in the validated append-only receipt before the work can become `Done`.
 - Missing deferred-criterion evidence blocks `Done` and requires the packet's block or rollback path. A fresh smoke check verifies the declared live journey or request against the deployed commit or version.
@@ -101,7 +103,7 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 ## Platform-specific guidance
 
 - Preserve `CLAUDE.md`; Claude-specific instructions apply to Claude only and do not redefine the shared contract. Existing Claude workflows and `.claude/` configuration remain intact.
-- Non-Claude agents read `CLAUDE.md` for architecture and context only; they must not assume Claude-only commands or tools work for them. Cursor, Grok, GPT, and other agents consume this repository-owned contract through their platform adapters. Adapters may add invocation details but may not authorize `Ready`, relax validation, merge, deploy, or approve their own evidence.
-- The Product Manager role may author or refine `Draft` intent only. The Delivery Manager may validate, claim, dispatch, orchestrate, and reconcile only. Neither Grok Bot may mark `Ready`, implement code, self-verify, merge, or deploy; implementation and verification use distinct fresh Cursor agents.
+- Non-Claude agents read `CLAUDE.md` for architecture and context only; they must not assume Claude-only commands or tools work for them. Cursor, Grok, GPT, and other agents consume this repository-owned contract through their platform adapters. Adapters may add invocation details but may not relax validation or approve their own evidence.
+- The Space Tracker Product Manager may author and refine product intent and mark an item `Ready`; it must not implement and must not verify product code. The Delivery Manager may validate, claim, dispatch, orchestrate, reconcile, and perform the gated automatic merge; it must not change product intent, implement, or verify. Implementation and verification use distinct fresh Cursor Auto agents.
 - Shared Grok computers and Bot names are not security isolation. Use the exact Space Tracker Notion and repository starting locations plus source and action allowlists. Stop on any unrelated project access, reuse, or routing, including Code Heroes.
 - When a platform's capabilities or integrations differ, stop at the documented gate and report the limitation rather than inventing an equivalent or silently translating a workflow.

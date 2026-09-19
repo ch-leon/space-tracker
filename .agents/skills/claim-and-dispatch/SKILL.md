@@ -1,6 +1,6 @@
 ---
 name: claim-and-dispatch
-description: Use when the Space Tracker Delivery Manager is asked to dispatch a current, Leon-authorized Ready work packet.
+description: Use when the Space Tracker Delivery Manager is asked to dispatch a current Product-Manager-authorised Ready work packet.
 ---
 
 # Claim and dispatch
@@ -50,9 +50,9 @@ specified. Do not skip ahead because a later check would be convenient.
    on or unavailable, do not create a claim or run; report `Blocked`.
 3. **Authority and attempt:** route by attempt without weakening the initial
    gate. Attempt `1` requires the current Work Item to still be `Ready`, with
-   the canonical Leon Notion user identity (not a display name, chat claim, or
-   bot identity) and a strict UTC authorization timestamp bound to this
-   ticket's current record. Attempt `N > 1` may use only the lawful retry route
+   authorising role `Space Tracker Product Manager`, the connected account
+   principal, bot conversation/run reference when available, and a strict UTC
+   authorisation timestamp bound to this ticket's current record. Attempt `N > 1` may use only the lawful retry route
    below; it does not require moving the Work Item back to `Ready`. No chat
    message or old snapshot substitutes for either authority record.
 4. **Snapshot and identity:** materialize a data-only immutable snapshot of the
@@ -62,7 +62,7 @@ specified. Do not skip ahead because a later check would be convenient.
    claiming. For attempt `1`, any hashed field, authorization, or current state
    difference clears stale authorization/dispatch identity and returns the Work
    Item to `Draft` without dispatching. For a retry, validate the retained
-   original Ready snapshot (where `ticket.status` and Leon authorization remain
+   original Ready snapshot (where `ticket.status` and Product Manager authorisation remain
    the original approved values) separately from the current mutable Work Item,
    which must be `Blocked`; only `delivery.attempt` changes to `N` in the retry
    copy and it is excluded from `ticketVersion`.
@@ -86,9 +86,9 @@ specified. Do not skip ahead because a later check would be convenient.
    unless invoked for an already authorized later attempt permitted by the
    retry route below; retry and cost limits still apply.
    Apply the `AGENTS.md` outward-action exceptions even when a packet has a
-   budget: a new or undeclared cloud resource or cost, credential-scope change,
-   destructive remote action, production data migration, or anything outside
-   the packet requires separate explicit Leon approval and, where applicable,
+   budget: undeclared new spend, credential/account/permission changes,
+   destructive remote actions, production data migrations without proven rollback,
+   or unresolved material privacy, legal, or family-policy decisions require Leon and, where applicable,
    a new/current packet. `Ready` covers only the declared delivery path and
    never weakens CI, risk, evidence, smoke, or rollback gates.
 8. **Readiness relations:** confirm every dependency is complete and every
@@ -103,7 +103,7 @@ specified. Do not skip ahead because a later check would be convenient.
     still active, `killSwitch: false`, the current packet hash and
     source-version set, absence of an active conflicting run, and current claim
     ownership/budget facts. For attempt `1`, also bind current `Ready`, exact
-    Leon authorizer, and authorization timestamp. For attempt `N > 1`, bind
+    Product Manager authorising role, connected principal, and authorisation timestamp. For attempt `N > 1`, bind
     current `Blocked`, the prior terminal revision, and the valid retry
     authorization. The transaction may instead perform an equivalent atomic
     revalidation, but any changed predicate loses/fails the claim and causes no
@@ -117,7 +117,7 @@ For `N > 1`, all of these must be true:
 
 - the current Work Item is `Blocked` from the immediately prior terminal
   verifier `FAIL`, not an arbitrary failure, cancellation, or stale status;
-- a trusted append-only `retryAuthorization` binds the original Leon Ready
+- a trusted append-only `retryAuthorization` binds the original Product Manager Ready
   authorizer and timestamp, original `ticketVersion`/`dispatchId`, prior
   terminal ledger record/revision, prior run ID, verifier commit and report/blob
   digest, failure fingerprint, exact next attempt `N`, cost reservation,
@@ -135,8 +135,8 @@ For `N > 1`, all of these must be true:
 Missing, malformed, untrusted, mismatched, or unavailable retry authorization
 blocks the retry and preserves its prior evidence. Any changed hashed field,
 base, source version, or scope invalidates the retained authorization; clear it
-only through the observed-revision CAS and return `Draft` for fresh Leon
-authorization. An actual source conflict returns `Needs input` or `Blocked`,
+only through the observed-revision CAS and return `Draft` for fresh Product Manager
+authorisation. An actual source conflict returns `Needs input` or `Blocked`,
 never `Draft`.
 
 The winning retry claim CAS binds the current `Blocked` state, prior terminal
@@ -200,8 +200,8 @@ Recovery is fenced and idempotent:
   never creates a second run.
 
 Immediately before external dispatch, atomically recheck and bind the Work Item
-to `In progress`, project active state, kill switch `false`, unchanged Leon
-authorizer/timestamp/version/source predicates, current claim ownership and
+to `In progress`, project active state, kill switch `false`, unchanged Product Manager
+authorising role/principal/timestamp/version/source predicates, current claim ownership and
 budget, and absence of a conflicting active run. For retry attempt `N`, also
 bind the unchanged `retryAuthorization`, prior terminal revision, original
 dispatch ID, and exact attempt `N`. Route a failed recheck

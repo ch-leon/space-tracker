@@ -20,17 +20,6 @@ function exactPath(value) {
     && !parts.some((part) => !part || part === "." || part === ".." || /[\u0000-\u001f\u007f]/u.test(part));
 }
 
-function excludedPath(value) {
-  const path = value.toLowerCase();
-  const segments = path.split("/");
-  return path.startsWith(".github/workflows/")
-    || segments.some((segment) => /^\.env(?:\.|$)/.test(segment))
-    || segments.some((segment) => /^(?:secrets?|credentials?)(?:\.|$)/.test(segment))
-    || segments.some((segment) => ["supabase", "migration", "migrations", "hosting", "deployment", "deploy", "production"].includes(segment))
-    || segments.some((segment) => /(?:^|[-_.])(?:auth|authentication|rls|payment|payments)(?:[-_.]|$)/.test(segment))
-    || segments.some((segment) => /^(?:vercel|netlify|cloudflare)(?:\.|$)/.test(segment));
-}
-
 function declaredActionFields(packet) {
   const intent = packet?.intent;
   if (!intent || typeof intent !== "object") return [];
@@ -53,21 +42,14 @@ function validateManualPilotScope(packet) {
   if (packet?.project?.name !== PILOT_PROJECT_NAME) issue(errors, "project.name", "manual_project_not_allowed");
   if (packet?.project?.notionUrl !== PILOT_NOTION_URL) issue(errors, "project.notionUrl", "manual_project_not_allowed");
   if (packet?.delivery?.environment !== "Local") issue(errors, "delivery.environment", "manual_environment_not_local");
-  if (!["Low", "Medium"].includes(packet?.delivery?.risk)) issue(errors, "delivery.risk", "manual_risk_not_allowed");
-
   const paths = packet?.intent?.inScope;
   if (Array.isArray(paths)) {
-    if (paths.length > 12) issue(errors, "intent.inScope", "manual_path_limit");
-    if (packet?.delivery?.risk === "Low" && paths.some((path) => typeof path === "string" && /(?:^|\/)package\.json$|^src\//i.test(path))) {
-      issue(errors, "delivery.risk", "manual_path_risk_mismatch");
-    }
     const seen = new Set();
     paths.forEach((path, index) => {
       const location = `intent.inScope[${index}]`;
       if (!exactPath(path)) issue(errors, location, "manual_path_invalid");
       else if (seen.has(path)) issue(errors, location, "manual_path_duplicate");
       else if (DELIVERY_ARTIFACT.test(path)) issue(errors, location, "manual_delivery_artifact");
-      else if (excludedPath(path)) issue(errors, location, "manual_path_excluded");
       seen.add(path);
     });
   }

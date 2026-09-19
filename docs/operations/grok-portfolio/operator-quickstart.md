@@ -18,7 +18,7 @@ Idea -> Product Manager refines -> Product Manager Ready -> Delivery Manager cla
 - Contract: v1 for the current Cursor-only manual route
 - Operation: one explicitly requested, serialized Delivery Manager invocation with no scheduled or parallel coordinator
 
-Size and path count are not approval boundaries. Decompose only when it materially improves safe implementation or verification. The packet's `intent.inScope` remains an exact implementation-file allowlist: one unique normalized exact repository-relative file path per implementation file, with no prose, no glob, no directory, and no delivery artifact.
+Size and path count are not approval boundaries. Decompose only when it materially improves safe implementation or verification. The packet's `intent.inScope` remains an exact implementation-file allowlist: one unique normalized exact repository-relative file path per implementation file, with no prose, no glob, no directory, no delivery artifact, and no secret-bearing `.env`, secrets, or credentials path.
 
 ## Role Separation
 

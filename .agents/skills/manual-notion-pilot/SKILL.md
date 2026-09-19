@@ -24,7 +24,7 @@ Re-fetch the Space Tracker project, selected Work Item, approved sources, and De
 - the connected authorising account, exact UTC authorisation time, packet version, dispatch identity, and bot run/conversation reference when available are recorded;
 - there is no active Space Tracker Delivery Run and this is the only current Delivery Manager invocation;
 - repository, branch, base commit, source versions, declared Local scope, risk, rollback, and external-action authority match the Work Item;
-- before any Notion write, every `intent.inScope` entry is one unique, normalized, exact repository-relative file path expected in the implementation commit, with no prose, no glob, no directory, and no delivery artifact; the packet and append-only evidence remain separately permitted delivery artifacts;
+- before any Notion write, every `intent.inScope` entry is one unique, normalized, exact repository-relative file path expected in the implementation commit, with no prose, no glob, no directory, no delivery artifact, and no secret-bearing `.env`, secrets, or credentials path; the packet and append-only evidence remain separately permitted delivery artifacts;
 - resolve `refs/remotes/origin/main` and require the Product-Manager-authorised base commit to be 40 lowercase hexadecimal characters and exactly equal to that resolved ref; a missing or mismatched ref stops the attempt without changing the approved base; and
 - the risk-specific verification plan and rollback policy are executable.
 

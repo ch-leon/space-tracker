@@ -92,8 +92,6 @@ test("manual pilot preserves declared risk instead of inferring it from paths", 
 test("manual pilot accepts exact high-risk repository paths for separately gated review", () => {
   for (const path of [
     ".github/workflows/ci.yml",
-    ".env.local",
-    "config/secrets.json",
     "supabase/config.toml",
     "db/migrations/001.sql",
     "src/auth/session.ts",
@@ -102,6 +100,13 @@ test("manual pilot accepts exact high-risk repository paths for separately gated
     "vercel.json",
   ]) {
     assert.deepEqual(validateManualPilotPacket(packet({ risk: "High", inScope: [path] })), [], path);
+  }
+});
+
+test("manual pilot still rejects secret-bearing and credential paths", () => {
+  for (const path of [".env.local", "config/secrets.json", "config/credentials.json"]) {
+    assert.ok(codes(packet({ risk: "High", inScope: [path] }))
+      .includes("intent.inScope[0]:manual_sensitive_path"), path);
   }
 });
 

@@ -13,7 +13,7 @@ node scripts/delivery/validate-manual-pilot.mjs --packet <packet-path>
 
 This gate includes the normal immutable packet contract, requires the Cursor-bound v1
 packet, and rejects non-Local work, prose/globs/non-normalized or duplicate paths,
-delivery artifacts, and external actions excluded from the Local route. It accepts
+delivery artifacts, secret-bearing `.env`/secrets/credentials paths, and external actions excluded from the Local route. It accepts
 large and High-risk repository packets because size and risk are governed by the
 packet's declared verification, review, and rollback plan rather than a file-count
 approval boundary. Any non-zero exit blocks the attempt. It does not claim a ticket,

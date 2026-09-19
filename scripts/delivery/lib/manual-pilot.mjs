@@ -20,6 +20,12 @@ function exactPath(value) {
     && !parts.some((part) => !part || part === "." || part === ".." || /[\u0000-\u001f\u007f]/u.test(part));
 }
 
+function sensitivePath(value) {
+  const segments = value.toLowerCase().split("/");
+  return segments.some((segment) => /^\.env(?:\.|$)/.test(segment))
+    || segments.some((segment) => /^(?:secrets?|credentials?)(?:\.|$)/.test(segment));
+}
+
 function declaredActionFields(packet) {
   const intent = packet?.intent;
   if (!intent || typeof intent !== "object") return [];
@@ -50,6 +56,7 @@ function validateManualPilotScope(packet) {
       if (!exactPath(path)) issue(errors, location, "manual_path_invalid");
       else if (seen.has(path)) issue(errors, location, "manual_path_duplicate");
       else if (DELIVERY_ARTIFACT.test(path)) issue(errors, location, "manual_delivery_artifact");
+      else if (sensitivePath(path)) issue(errors, location, "manual_sensitive_path");
       seen.add(path);
     });
   }

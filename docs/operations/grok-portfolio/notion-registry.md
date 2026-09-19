@@ -13,7 +13,7 @@ This registry is the exact start map for the Space Tracker delivery pilot. It is
 | Active Projects | [Open](https://app.notion.com/p/bd74f0bf781f4750b7b94d384da847b7) | `collection://67a030ee-cd38-4357-b159-2d5b28bcc755` | Portfolio root |
 | Space Tracker | [Open](https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac) | parent: Active Projects | Pilot project record |
 | Product Documents | [Open](https://app.notion.com/p/408237d629d84be3afc08184131dd98e) | `collection://6b060005-29bd-4564-ba0c-b52a6841b71d` | Product intent, specs, decisions and research |
-| Work Items | [Open](https://app.notion.com/p/73368f431e2640ebb0cd1bbd455ba981) | `collection://730db4ec-b8b7-4e30-80d1-e50af64746f5` | Tickets, state and Leon's dispatch authorization |
+| Work Items | [Open](https://app.notion.com/p/73368f431e2640ebb0cd1bbd455ba981) | `collection://730db4ec-b8b7-4e30-80d1-e50af64746f5` | Tickets, state and Product Manager authorisation |
 | Delivery Runs | [Open](https://app.notion.com/p/03c3231352b54d948c7a98f5df180b22) | `collection://aa55c3ff-70f6-4888-822b-fce6e4f0ae79` | Append-only execution and verification receipts |
 
 ## Seeded control records
@@ -47,7 +47,7 @@ This registry is the exact start map for the Space Tracker delivery pilot. It is
 - Repository: <https://github.com/ch-leon/space-tracker>
 - Repository default branch: `main`
 - Audited pilot setup branch: `leon/pp-delivery-system`
-- Immutable pilot base: `fa0db6a07da7d64a4257000e14398933b9c8569f`
+- Pilot base: recorded per exact `Ready` packet and required to match current `origin/main` before claim
 - Recorded coordinator/Bot value (historical/pre-rename): `Space Tracker Delivery`
 - Grok Bot ID: `4bf00d2c-79e1-4bbf-9df2-9866e6b254e7`
 - Proven Grok-to-Cursor draft PR: <https://github.com/ch-leon/space-tracker/pull/26>
@@ -58,8 +58,8 @@ The canonical future Bot name is `Space Tracker Delivery Manager`. The recorded 
 
 - Start only from the object IDs and repository above.
 - Do not search, open, copy, relate, write, route or reuse unrelated-project content.
-- Notion owns product intent, ticket state and Leon's authorization. Git owns code, technical plans and immutable evidence.
-- Only Leon may move a Work Item to `Ready` and populate its Ready authorization fields.
+- Notion owns product intent and ticket state. Git owns code, technical plans and immutable evidence.
+- The Space Tracker Product Manager may mark a complete exact packet `Ready` and populate the connected account principal, authorising role, exact UTC authorisation time, exact base, immutable version/dispatch identity, and bot reference when available. It must not implement or verify product code.
 - A `Ready` item is still non-dispatchable when the project kill switch is on, its ticket version/base commit is missing or stale, its AC readiness is not `Valid`, or it already has an active dispatch ID.
 - One dispatch creates one Delivery Run. Failed or rolled-back runs remain append-only evidence.
-- No merge, deployment, hosting, settings, secrets or workflow change occurs without the authorization encoded in the approved ticket and the separate human gates defined by the delivery design.
+- The Delivery Manager may merge only after fresh independent `PASS`, green required checks, applicable High-risk deep-review evidence, and final exact-state revalidation. Leon remains the escalation for undeclared new spend, credential/account/permission changes, destructive remote actions, production data migrations without proven rollback, and unresolved material privacy, legal, or family-policy decisions.

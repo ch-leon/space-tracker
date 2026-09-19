@@ -58,7 +58,7 @@ Return to `Draft` or `Needs input` and obtain fresh Product Manager authorisatio
 - After implementation ends, request Cursor Auto for one separate fresh verifier in a different session and workspace; record its served model too.
 - The combined implementer/verifier limit is 60 total minutes for this manual adapter.
 - The verifier maps every AC to evidence and returns only `PASS` or `FAIL`.
-- After `PASS`, re-fetch the exact PR head, packet hash, base ancestry, changed paths, required checks, and kill switch. Merge automatically only when every value still matches and every required check is green.
+- After `PASS`, re-fetch the exact PR head, packet hash, base ancestry, changed paths, required checks, risk review, and kill switch. Merge automatically only when every value still matches, every required check is green, and required High-risk deep-review evidence passes.
 - A verifier `FAIL`, red or missing check, stale head/base, changed scope, missing evidence, or kill switch `ON` must never merge.
 
 After merge, record the merge commit and complete only the declared deployment, smoke, rollback, and append-only receipt path. Leon does not routinely authorise `Ready`, retries, or merges.

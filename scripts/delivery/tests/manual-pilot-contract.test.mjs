@@ -104,7 +104,13 @@ test("manual pilot accepts exact high-risk repository paths for separately gated
 });
 
 test("manual pilot still rejects secret-bearing and credential paths", () => {
-  for (const path of [".env.local", "config/secrets.json", "config/credentials.json"]) {
+  for (const path of [
+    ".env.local",
+    "config/secrets.json",
+    "config/credentials.json",
+    "config/secrets-store.ts",
+    "src/credentials-helper.ts",
+  ]) {
     assert.ok(codes(packet({ risk: "High", inScope: [path] }))
       .includes("intent.inScope[0]:manual_sensitive_path"), path);
   }
@@ -123,6 +129,9 @@ test("manual pilot rejects excluded remote or production actions declared as int
     "Send a Slack notification",
     "Publish a release",
     "Force-push the branch",
+    "Change account permissions",
+    "Grant repository permission",
+    "Create a new service account",
   ]) {
     assert.ok(codes(packet({ outcome })).includes("intent.outcome:manual_action_excluded"), outcome);
   }

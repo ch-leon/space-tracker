@@ -123,6 +123,7 @@ test("manual pilot separates product authority, execution, verification, and mer
     "one separate fresh Cursor Auto verifier",
     "60 total minutes",
     "independent verifier returns `PASS`",
+    "High-risk deep-review evidence passes",
     "required checks are green",
     "merge automatically",
     "A verifier `FAIL` must never merge",

@@ -1,5 +1,7 @@
 # Portable Delivery Core Verification
 
+> Historical verification snapshot from 2026-09-08. It records the controls and rollout state that existed at the cited commits and is not active authority guidance. For current operation, use `AGENTS.md`, `.agents/skills/`, and `operator-quickstart.md`; those current sources supersede the historical Leon-only and autonomy-OFF statements below.
+
 ## 2026-09-08 live Cursor discovery reconciliation (AEST)
 
 At approximately 13:01 AEST, a read-only Cursor Cloud Agent probe against `ch-leon/space-tracker` on `main@55f9406c196f1272adf6caa7a8616169d77ec4a8` returned the six project skill directories `bounded-retry-and-debug`, `claim-and-dispatch`, `delivery-run`, `isolated-execution`, `packet-authoring`, and `verify-and-review`. Each `SKILL.md` was readable and surfaced as an available session skill under `/workspace/.agents/skills/<name>/SKILL.md`; `AGENTS.md` was present and readable; no files were edited.

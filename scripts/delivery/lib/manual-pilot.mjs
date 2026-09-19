@@ -8,6 +8,7 @@ const PILOT_PROJECT_NAME = "Space Tracker";
 const PILOT_NOTION_URL = "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac";
 const EXCLUDED_ACTION = /\b(?:auth(?:entication|orization)?|row[- ]level security|rls|payments?|supabase|migrations?|deploy(?:ment|ed|ing)?|production|host(?:ing|ed)?|cloud (?:resource|infrastructure|service|platform|storage|database|function|api|provider)|external (?:api|service|system|endpoint|integration|provider)|third[- ]party|secrets?|credentials?|api[ -]?keys?)\b/i;
 const DESTRUCTIVE_REMOTE_ACTION = /\b(?:delete|drop|destroy|remove|reset|truncate|purge)\b.{0,48}\b(?:remote|database|bucket|resource|environment)\b|\b(?:remote|database|bucket|resource|environment)\b.{0,48}\b(?:delete|drop|destroy|remove|reset|truncate|purge)\b/i;
+const AUTHORITY_CHANGE_ACTION = /\b(?:change|create|delete|grant|revoke|rotate|modify|update)\b.{0,48}\b(?:accounts?|permissions?|access|credentials?)\b|\b(?:accounts?|permissions?|access|credentials?)\b.{0,48}\b(?:change|create|delete|grant|revoke|rotate|modify|update)\b/i;
 // Mirrors .agent-loop/risk.yml outward_actions.always_confirm in natural and slug forms.
 const OUTWARD_ACTION = /\b(?:deploy|publish(?:[_ -]+a)?[_ -]+release|create(?:[_ -]+a)?[_ -]+cloud[_ -]+resource|send(?:[_ -]+an?)?[_ -]+(?:email|slack)|delete[_ -]+remote[_ -]+data|rotate[_ -]+secrets?|force[_ -]*push)\b/i;
 
@@ -23,7 +24,7 @@ function exactPath(value) {
 function sensitivePath(value) {
   const segments = value.toLowerCase().split("/");
   return segments.some((segment) => /^\.env(?:\.|$)/.test(segment))
-    || segments.some((segment) => /^(?:secrets?|credentials?)(?:\.|$)/.test(segment));
+    || segments.some((segment) => /(?:^|[-_.])(?:secrets?|credentials?)(?:[-_.]|$)/.test(segment));
 }
 
 function declaredActionFields(packet) {
@@ -62,7 +63,8 @@ function validateManualPilotScope(packet) {
   }
 
   const excludedAction = declaredActionFields(packet).find(([, text]) => EXCLUDED_ACTION.test(text)
-    || DESTRUCTIVE_REMOTE_ACTION.test(text) || OUTWARD_ACTION.test(text));
+    || DESTRUCTIVE_REMOTE_ACTION.test(text) || AUTHORITY_CHANGE_ACTION.test(text)
+    || OUTWARD_ACTION.test(text));
   if (excludedAction) issue(errors, excludedAction[0], "manual_action_excluded");
   return sorted(errors);
 }

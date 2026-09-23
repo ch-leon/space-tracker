@@ -4,3 +4,5 @@
 {"time":"2026-09-23T11:30:44Z","event":"fix_applied","sha":"c1dd306","detail":"B1 B2 + S1 S2 S4 T3 N4 taken with regression tests"}
 {"time":"2026-09-23T11:30:44Z","event":"review_completed","axis":"spec","blocking":0,"detail":"round 2 PASS; B1 re-measured in browser (rocket fully visible, wake 157/314px at 50%), B2 repro + control run"}
 {"time":"2026-09-23T11:30:44Z","event":"check_run","name":"delivery:check|typecheck|lint|test|build","status":"passed","detail":"orchestrator worktree at c1dd306: 53 files / 459 tests"}
+{"time":"2026-09-23T11:30:49Z","event":"pr_created","url":"https://github.com/ch-leon/space-tracker/pull/88"}
+{"time":"2026-09-23T11:30:49Z","event":"held","reason":"merge_policy MERGE_BLOCKED autonomy_disabled (project.yml auto_merge_enabled:false)","risk":"medium"}

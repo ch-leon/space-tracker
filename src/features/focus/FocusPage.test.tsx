@@ -24,11 +24,19 @@ function scaleXOf(el: HTMLElement): number {
 }
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
+const CHILD_B: Child = { id: 'kidB', name: 'Ben', avatar: 'data:,', color: '#ff7eb0' }
 
 function seed(children: Child[] = [CHILD_A]) {
   localStorage.setItem('st_children', JSON.stringify(children))
   localStorage.setItem('st_activities', JSON.stringify([]))
   localStorage.setItem('st_completions', JSON.stringify([]))
+}
+
+function seedCreature(childId: string = CHILD_A.id, speciesKey = 'gearwolf', name = 'Bolt') {
+  localStorage.setItem(
+    'st_creatures',
+    JSON.stringify([{ id: 'cr1', childId, speciesKey, name, createdAt: '2026-08-01T00:00:00.000Z' }]),
+  )
 }
 
 let settingsApi: ReturnType<typeof useAppSettings>
@@ -314,6 +322,57 @@ describe('FocusPage', () => {
 
       click(/launch again/i)
       expect(screen.queryByTestId('focus-complete-stamp')).toBeNull()
+    })
+  })
+
+  describe('read-only companion buddy beside the timer', () => {
+    it('shows the selected pilot’s active creature idle, with species/name in the accessible name', () => {
+      seed()
+      seedCreature()
+      renderPage()
+
+      const buddy = screen.getByTestId('focus-buddy')
+      expect(buddy.getAttribute('data-species')).toBe('gearwolf')
+      const label = buddy.getAttribute('aria-label') ?? ''
+      expect(label).toMatch(/bolt/i)
+      expect(label).toMatch(/gearwolf/i)
+      // CBSprite renders its emoji fallback until the sheet loads, which never happens in jsdom.
+      expect(within(buddy).getByText('🐺')).toBeInTheDocument()
+    })
+
+    it('renders nothing when the pilot has no creature', () => {
+      seed()
+      renderPage()
+      expect(screen.queryByTestId('focus-buddy')).toBeNull()
+    })
+
+    it('switches buddy when a different pilot with a creature is selected', () => {
+      seed([CHILD_A, CHILD_B])
+      seedCreature(CHILD_B.id, 'sabertiger', 'Fang')
+      renderPage()
+
+      // Default pilot is Ava (crew[0]), who has no creature.
+      expect(screen.queryByTestId('focus-buddy')).toBeNull()
+
+      click(/ben/i)
+
+      const buddy = screen.getByTestId('focus-buddy')
+      expect(buddy.getAttribute('data-species')).toBe('sabertiger')
+      expect(buddy.getAttribute('aria-label') ?? '').toMatch(/fang/i)
+    })
+
+    it('has no care, adventure, or roster side effects across a full mission', () => {
+      seed()
+      seedCreature()
+      renderPage()
+      click(/launch/i)
+      act(() => vi.advanceTimersByTime(10 * 60_000 + 500))
+
+      expect(JSON.parse(localStorage.getItem('st_creature_care') ?? '[]')).toEqual([])
+      expect(JSON.parse(localStorage.getItem('st_creature_adventures') ?? '[]')).toEqual([])
+      expect(JSON.parse(localStorage.getItem('st_creatures')!)).toEqual([
+        { id: 'cr1', childId: CHILD_A.id, speciesKey: 'gearwolf', name: 'Bolt', createdAt: '2026-08-01T00:00:00.000Z' },
+      ])
     })
   })
 })

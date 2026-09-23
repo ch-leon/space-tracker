@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
+import { useCreature } from '../../hooks/useCreature'
 import { usePersistentState } from '../../lib/storage'
 import { dowOf, todayIso } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBSprite, cbPanel } from '../../design-system'
 import { hashStr } from '../../lib/hash'
 import { RocketArt } from '../quests/RocketArt'
+import { clipFor, speciesFor } from '../creature/species'
 import { formatClock, MISSION_MODES, type MissionMode } from './modes'
 
 const MODE_ICON_SIZES = ['text-2xl', 'text-3xl', 'text-4xl', 'text-5xl']
@@ -26,6 +28,7 @@ export function FocusPage() {
   const { children: crew } = useFamily()
   const { parentMode } = useAppSettings()
   const stars = useStars()
+  const { creatureFor } = useCreature()
 
   const [pilotId, setPilotId] = useState<string | null>(crew[0]?.id ?? null)
   const [modeId, setModeId] = useState<MissionMode['id']>('quick')
@@ -41,6 +44,8 @@ export function FocusPage() {
 
   const mode = MISSION_MODES.find((m) => m.id === modeId)!
   const pilot = crew.find((c) => c.id === pilotId)
+  const buddy = pilotId ? creatureFor(pilotId) : undefined
+  const buddySpecies = buddy ? speciesFor(buddy.speciesKey) : undefined
   const displayMs = phase === 'idle' ? mode.minutes * 60_000 : remainingMs
   const elapsedFraction = 1 - displayMs / (mode.minutes * 60_000)
   // Explicit rather than trusting elapsedFraction to land exactly on 1 once remainingMs
@@ -195,7 +200,26 @@ export function FocusPage() {
       </fieldset>
 
       <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
-        <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
+        <div className="flex items-center justify-center gap-4">
+          <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
+          {buddy && buddySpecies && (
+            <div
+              data-testid="focus-buddy"
+              data-species={buddySpecies.key}
+              aria-label={`${buddy.name} the ${buddySpecies.name} is keeping you company`}
+              role="img"
+              className="shrink-0"
+              style={{ imageRendering: 'pixelated' }}
+            >
+              <CBSprite
+                clip={clipFor(buddySpecies, 'idle')}
+                fallback={buddySpecies.emoji}
+                alt=""
+                scale={clipFor(buddySpecies, 'idle').frameWidth >= 128 ? 0.5 : 2}
+              />
+            </div>
+          )}
+        </div>
         <div
           className="relative mx-auto mt-4 h-4 w-full max-w-xs overflow-hidden border-[3px] border-cb-ink"
           style={{ background: `${CB.paperHi}33` }}

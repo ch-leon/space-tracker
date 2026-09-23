@@ -3,6 +3,22 @@ import { DAYS, type DayOfWeek } from '../types'
 // getDay(): 0 = Sunday … 6 = Saturday
 const DOW: readonly DayOfWeek[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
+/** Full weekday name for each abbreviation — used when speaking day names aloud. */
+export const DAY_FULL_NAMES: Record<DayOfWeek, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+}
+
+/** Full weekday name for `day`, e.g. 'Tue' -> 'Tuesday'. */
+export function fullDayName(day: DayOfWeek): string {
+  return DAY_FULL_NAMES[day]
+}
+
 /** Local calendar date as YYYY-MM-DD (not UTC — uses the device's local day). */
 export function todayIso(d: Date = new Date()): string {
   const y = d.getFullYear()

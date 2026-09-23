@@ -2,7 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DaysPage } from './DaysPage'
 import { AppProviders } from '../../contexts/AppProviders'
+import { speak } from '../../lib/speech'
 import type { Child } from '../../types'
+
+vi.mock('../../lib/speech', () => ({
+  speak: vi.fn(() => true),
+  stopSpeaking: vi.fn(),
+  speechAvailable: vi.fn(() => false),
+}))
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
 
@@ -39,6 +46,7 @@ beforeEach(() => {
   localStorage.clear()
   vi.useFakeTimers()
   vi.setSystemTime(FIXED_TODAY)
+  vi.mocked(speak).mockClear()
 })
 
 afterEach(() => {
@@ -166,5 +174,67 @@ describe('DaysPage', () => {
     // idempotent, the celebration itself is not.
     expect(confettiIsShowing(container)).toBe(true)
     expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5) // not 10
+  })
+
+  it('speaks the full day name when a tray sticker is picked (sound on by default)', () => {
+    seed()
+    renderPage()
+    tapTray('Tue')
+    expect(speak).toHaveBeenCalledWith('Tuesday', expect.objectContaining({ enabled: true }))
+  })
+
+  it('tapping the held sticker again (cancel) does not speak a second time', () => {
+    seed()
+    renderPage()
+    tapTray('Tue')
+    expect(speak).toHaveBeenCalledTimes(1)
+    tapTray('Tue') // cancels the hold
+    expect(speak).toHaveBeenCalledTimes(1)
+  })
+
+  it('speaks the day name when placing a sticker into a slot', () => {
+    seed()
+    renderPage()
+    vi.mocked(speak).mockClear()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    expect(speak).toHaveBeenCalledWith('Tuesday', expect.objectContaining({ enabled: true }))
+  })
+
+  it('speaks the ordered days as one utterance on a correct win', () => {
+    seed()
+    renderPage()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    tapTray('Wed')
+    tapSlot(/today slot/i)
+    tapTray('Thu')
+    tapSlot(/tomorrow slot/i)
+    expect(speak).toHaveBeenCalledWith('Tuesday, Wednesday, Thursday!', expect.objectContaining({ enabled: true }))
+  })
+
+  it('speaks every call with enabled:false when sound is off', () => {
+    localStorage.setItem('st_sound', 'false')
+    seed()
+    renderPage()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    expect(speak).toHaveBeenCalled()
+    for (const call of vi.mocked(speak).mock.calls) {
+      expect(call[1]).toEqual(expect.objectContaining({ enabled: false }))
+    }
+  })
+
+  it('does not speak on a wrong board', () => {
+    seed()
+    renderPage()
+    tapTray('Mon') // wrong — should be Tue
+    tapSlot(/yesterday slot/i)
+    tapTray('Wed')
+    tapSlot(/today slot/i)
+    tapTray('Thu')
+    tapSlot(/tomorrow slot/i)
+    expect(screen.getByText(/not in order yet/i)).toBeInTheDocument()
+    expect(speak).not.toHaveBeenCalledWith(expect.stringContaining('!'), expect.anything())
   })
 })

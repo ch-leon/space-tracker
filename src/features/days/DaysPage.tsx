@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { usePersistentState } from '../../lib/storage'
-import { dowOf, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
+import { dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
+import { speak } from '../../lib/speech'
 import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
 import { DAY_STICKERS } from './dayStickers'
 import type { DayOfWeek } from '../../types'
@@ -19,6 +21,7 @@ const WIN_STARS = 5
 
 export function DaysPage() {
   const { children: crew } = useFamily()
+  const { soundEnabled } = useAppSettings()
   const stars = useStars()
   const [playerId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
   const [daysWins, setDaysWins] = usePersistentState<Record<string, string[]>>('st_days_wins', {})
@@ -47,6 +50,7 @@ export function DaysPage() {
       setStatus('won')
       setWonWithoutNewStars(alreadyWonBeforeThisCheck)
       CBSound.play('tada')
+      speak(`${fullDayName(next.yesterday)}, ${fullDayName(next.today)}, ${fullDayName(next.tomorrow)}!`, { enabled: soundEnabled })
       if (playerId && !alreadyWonBeforeThisCheck) {
         stars.addBonusStars(playerId, WIN_STARS, dowOf(), date)
         setDaysWins((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), playerId] }))
@@ -60,7 +64,9 @@ export function DaysPage() {
 
   function tapTray(day: DayOfWeek) {
     if (status === 'won') return
-    setHeld((prev) => (prev === day ? null : day)) // tapping the held one again cancels
+    const next = held === day ? null : day // tapping the held one again cancels
+    setHeld(next)
+    if (next) speak(fullDayName(next), { enabled: soundEnabled })
   }
 
   function tapSlot(slotId: SlotId) {
@@ -73,6 +79,7 @@ export function DaysPage() {
       setHeld(current ?? null)
       setStatus('idle')
       CBSound.play('pop')
+      speak(fullDayName(held), { enabled: soundEnabled })
       checkBoard(next)
     } else if (current) {
       // Nothing held — tapping a filled slot lifts it back out.

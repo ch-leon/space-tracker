@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   CLIP_NAMES,
@@ -97,9 +98,19 @@ describe('starter species registry', () => {
   // that's now real. Species with no manifest.json (legacy emoji-placeholder elementals)
   // ship no sheets at all and are skipped.
   describe('manifest drift (#77 follow-up)', () => {
-    for (const species of [...STARTER_SPECIES, ...COLLECTION_SPECIES]) {
-      const manifestPath = path.resolve(process.cwd(), 'public/sprites', species.key, 'manifest.json')
-      if (!existsSync(manifestPath)) continue
+    // Resolve from this file, not process.cwd(), so a different vitest cwd cannot make
+    // the loop find zero manifests and pass vacuously.
+    const spritesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../public/sprites')
+    const withManifest = [...STARTER_SPECIES, ...COLLECTION_SPECIES].filter((s) =>
+      existsSync(path.join(spritesDir, s.key, 'manifest.json')),
+    )
+
+    it('finds the shipped packs (gearwolf + sabertiger) on disk', () => {
+      expect(withManifest.map((s) => s.key)).toEqual(expect.arrayContaining(['gearwolf', 'sabertiger']))
+    })
+
+    for (const species of withManifest) {
+      const manifestPath = path.join(spritesDir, species.key, 'manifest.json')
 
       it(`${species.key}'s authored list matches its manifest.json clips`, () => {
         const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as { clips: Record<string, unknown> }

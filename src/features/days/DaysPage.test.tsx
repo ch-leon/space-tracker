@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DaysPage } from './DaysPage'
+import { DaysPage, DAYS_TUTORIAL_TEXT } from './DaysPage'
 import { AppProviders } from '../../contexts/AppProviders'
-import { speak } from '../../lib/speech'
+import { speak, stopSpeaking } from '../../lib/speech'
 import { resolveStickerSet, STICKER_SETS } from './dayStickers'
 import type { Child } from '../../types'
 
@@ -13,6 +13,7 @@ vi.mock('../../lib/speech', () => ({
 }))
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
+const CHILD_B: Child = { id: 'kidB', name: 'Bo', avatar: 'data:,', color: '#d6532b' }
 
 // 2026-06-17 is a confirmed Wednesday (see date.test.ts) -> Tue/Wed/Thu is the answer.
 const FIXED_TODAY = new Date(2026, 5, 17)
@@ -48,6 +49,8 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(FIXED_TODAY)
   vi.mocked(speak).mockClear()
+  vi.mocked(speak).mockReturnValue(true)
+  vi.mocked(stopSpeaking).mockClear()
 })
 
 afterEach(() => {
@@ -235,10 +238,13 @@ describe('DaysPage', () => {
   it('tapping the held sticker again (cancel) does not speak a second time', () => {
     seed()
     renderPage()
+    // First render also speaks the first-run tutorial once — filter that out so this
+    // assertion stays about the tray-pick speech specifically.
+    const daySpeakCalls = () => vi.mocked(speak).mock.calls.filter(([text]) => text !== DAYS_TUTORIAL_TEXT)
     tapTray('Tue')
-    expect(speak).toHaveBeenCalledTimes(1)
+    expect(daySpeakCalls()).toHaveLength(1)
     tapTray('Tue') // cancels the hold
-    expect(speak).toHaveBeenCalledTimes(1)
+    expect(daySpeakCalls()).toHaveLength(1)
   })
 
   it('speaks the day name when placing a sticker into a slot', () => {
@@ -284,7 +290,10 @@ describe('DaysPage', () => {
     tapTray('Thu')
     tapSlot(/tomorrow slot/i)
     expect(screen.getByText(/not in order yet/i)).toBeInTheDocument()
-    expect(speak).not.toHaveBeenCalledWith(expect.stringContaining('!'), expect.anything())
+    // The first-run tutorial text itself contains "!", so filter it out before checking
+    // that no "win" utterance (which always ends with "!") was spoken.
+    const nonTutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text !== DAYS_TUTORIAL_TEXT)
+    expect(nonTutorialCalls.some(([text]) => text.includes('!'))).toBe(false)
   })
 
   it('defaults to the auto-resolved sticker set and shows its caption chip', () => {
@@ -326,5 +335,67 @@ describe('DaysPage', () => {
     expect(stats.totalStarsEarned).toBe(5)
     const wins = JSON.parse(localStorage.getItem('st_days_wins')!)
     expect(wins['2026-06-17']).toEqual(['kidA'])
+  })
+})
+
+describe('DaysPage — first-run spoken tutorial', () => {
+  it('speaks the tutorial once on first render and persists the child as spoken', () => {
+    seed()
+    renderPage()
+    const tutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)
+    expect(tutorialCalls).toHaveLength(1)
+    expect(tutorialCalls[0][1]).toEqual(expect.objectContaining({ enabled: true }))
+    const stored = JSON.parse(localStorage.getItem('st_days_tutorial_spoken')!)
+    expect(stored).toEqual({ kidA: true })
+  })
+
+  it('does not speak the tutorial again on a later render once the child is marked as spoken', () => {
+    seed()
+    const { unmount } = renderPage() // first render speaks + persists the flag for kidA
+    unmount()
+    vi.mocked(speak).mockClear()
+    renderPage() // second mount
+    const tutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)
+    expect(tutorialCalls).toHaveLength(0)
+  })
+
+  it('with sound off, speaks with enabled:false and does not persist the flag', () => {
+    localStorage.setItem('st_sound', 'false')
+    seed()
+    vi.mocked(speak).mockReturnValue(false) // reflects the real contract: nothing was actually queued
+    renderPage()
+    const tutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)
+    expect(tutorialCalls).toHaveLength(1)
+    expect(tutorialCalls[0][1]).toEqual(expect.objectContaining({ enabled: false }))
+    const stored = JSON.parse(localStorage.getItem('st_days_tutorial_spoken') ?? '{}')
+    expect(stored.kidA).toBeUndefined()
+  })
+
+  it('speaks the tutorial once per child when switching player', () => {
+    seed([CHILD_A, CHILD_B])
+    renderPage() // speaks + persists for kidA (default player)
+    // CBCrewDot also sets a `title` on an inner wrapper div, so scope to the outer button.
+    const playerButtonB = screen.getAllByTitle(CHILD_B.name).find((el) => el.tagName === 'BUTTON')!
+    fireEvent.click(playerButtonB)
+    const tutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)
+    expect(tutorialCalls).toHaveLength(2) // kidA on mount, kidB on switch
+    const stored = JSON.parse(localStorage.getItem('st_days_tutorial_spoken')!)
+    expect(stored).toEqual({ kidA: true, kidB: true })
+  })
+
+  it('does not block placing a sticker right after the tutorial fires', () => {
+    seed()
+    renderPage()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    expect(screen.getByRole('button', { name: /yesterday slot, Tue/i })).toBeInTheDocument()
+    expect(screen.queryByTitle('Tue')).not.toBeInTheDocument()
+  })
+
+  it('calls stopSpeaking on unmount so leaving the page cuts the voice', () => {
+    seed()
+    const { unmount } = renderPage()
+    unmount()
+    expect(stopSpeaking).toHaveBeenCalled()
   })
 })

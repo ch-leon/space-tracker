@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { usePersistentState } from '../../lib/storage'
 import { dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { speak } from '../../lib/speech'
+import { speak, stopSpeaking } from '../../lib/speech'
 import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBDots, cbPanel } from '../../design-system'
 import { resolveStickerSet } from './dayStickers'
 import type { DayOfWeek } from '../../types'
@@ -19,6 +19,10 @@ const SLOTS: { id: SlotId; label: string }[] = [
 
 const WIN_STARS = 5
 
+// Pre-reader onboarding (issue #86): a short Yesterday/Today/Tomorrow tutorial, spoken
+// once per child profile. Exported so the test suite can assert on the exact text.
+export const DAYS_TUTORIAL_TEXT = 'Put the days in order! Yesterday, today, tomorrow. Tap a sticker, then tap a box.'
+
 export function DaysPage() {
   const { children: crew } = useFamily()
   const { soundEnabled, stickerSeason } = useAppSettings()
@@ -26,6 +30,10 @@ export function DaysPage() {
   const set = useMemo(() => resolveStickerSet(stickerSeason), [stickerSeason])
   const [playerId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
   const [daysWins, setDaysWins] = usePersistentState<Record<string, string[]>>('st_days_wins', {})
+  // First-run spoken tutorial (issue #86): once per child profile, never re-spoken once
+  // it has actually been queued. Keyed by playerId rather than date/session so each kid
+  // gets their own onboarding regardless of who played last.
+  const [tutorialSpoken, setTutorialSpoken] = usePersistentState<Record<string, true>>('st_days_tutorial_spoken', {})
 
   const [slots, setSlots] = useState<Record<SlotId, DayOfWeek | null>>({ yesterday: null, today: null, tomorrow: null })
   const [held, setHeld] = useState<DayOfWeek | null>(null)
@@ -48,6 +56,33 @@ export function DaysPage() {
   )
   const date = todayIso()
   const alreadyWonToday = playerId ? (daysWins[date] ?? []).includes(playerId) : false
+
+  // Tracks {playerId -> soundEnabled} pairs already attempted this mount, so a dependency
+  // change that doesn't actually alter enablement (e.g. a re-render sandwiched around the
+  // setTutorialSpoken update below) can't fire `speak` twice for the same child before the
+  // persisted flag has had a chance to land. Deliberately NOT reset per playerId once sound
+  // toggles on, since a fresh soundEnabled value is a legitimate retry (mute -> unmute).
+  const tutorialAttemptRef = useRef<Map<string, boolean>>(new Map())
+
+  useEffect(() => {
+    if (!playerId) return
+    if (tutorialSpoken[playerId]) return
+    if (tutorialAttemptRef.current.get(playerId) === soundEnabled) return
+    tutorialAttemptRef.current.set(playerId, soundEnabled)
+    const spoken = speak(DAYS_TUTORIAL_TEXT, { enabled: soundEnabled })
+    // Only burn the flag when something was actually queued — sound off (or speech
+    // unavailable) must not mark the tutorial as delivered, so turning sound on later
+    // still speaks it once (the "skip/mute via sound toggle" behaviour).
+    if (spoken) {
+      setTutorialSpoken((prev) => ({ ...prev, [playerId]: true }))
+    }
+  }, [playerId, soundEnabled, tutorialSpoken, setTutorialSpoken])
+
+  // Leaving the Days page mid-utterance shouldn't keep talking over whatever screen
+  // comes next.
+  useEffect(() => {
+    return () => stopSpeaking()
+  }, [])
 
   function checkBoard(next: Record<SlotId, DayOfWeek | null>) {
     if (!next.yesterday || !next.today || !next.tomorrow) return // not full yet

@@ -1,9 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   CLIP_NAMES,
   COLLECTION_SPECIES,
   STARTER_SPECIES,
   clipFor,
+  isClipAuthored,
   locoClipFor,
   speciesFor,
 } from './species'
@@ -59,5 +63,63 @@ describe('starter species registry', () => {
     // @ts-expect-error — deliberately deleting to simulate missing art
     delete stripped.clips.celebrate
     expect(clipFor(stripped, 'celebrate')).toBe(stripped.clips.idle)
+  })
+
+  describe('authored-clip fallback (audit #77)', () => {
+    it('isClipAuthored reflects the gearwolf manifest: idle + run painted, celebrate not', () => {
+      const wolf = speciesFor('gearwolf')
+      expect(isClipAuthored(wolf, 'celebrate')).toBe(false)
+      expect(isClipAuthored(wolf, 'idle')).toBe(true)
+      expect(isClipAuthored(wolf, 'run')).toBe(true)
+    })
+
+    it('clipFor resolves an unauthored gearwolf clip to the idle sheet, not a 404ing src', () => {
+      const wolf = speciesFor('gearwolf')
+      expect(clipFor(wolf, 'celebrate').src).toBe('/sprites/gearwolf/idle.png')
+    })
+
+    it('a fully-authored species (sabertiger) keeps its real celebrate clip', () => {
+      const saber = speciesFor('sabertiger')
+      expect(isClipAuthored(saber, 'celebrate')).toBe(true)
+      expect(clipFor(saber, 'celebrate').src.endsWith('/sabertiger/celebrate.png')).toBe(true)
+    })
+
+    it('a legacy species with no authored list is unaffected (behaviour unchanged)', () => {
+      const ember = speciesFor('ember')
+      expect(ember.authored).toBeUndefined()
+      expect(isClipAuthored(ember, 'celebrate')).toBe(true)
+      expect(clipFor(ember, 'celebrate').src.endsWith('/ember/celebrate.png')).toBe(true)
+    })
+  })
+
+  // Locks species.authored to the art actually on disk — a manifest gaining/losing a
+  // clip without the registry being updated to match would silently reintroduce the
+  // #77 bug (an unauthored clip resolving to a src that 404s) or wrongly hide a clip
+  // that's now real. Species with no manifest.json (legacy emoji-placeholder elementals)
+  // ship no sheets at all and are skipped.
+  describe('manifest drift (#77 follow-up)', () => {
+    // Resolve from this file, not process.cwd(), so a different vitest cwd cannot make
+    // the loop find zero manifests and pass vacuously.
+    const spritesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../public/sprites')
+    const withManifest = [...STARTER_SPECIES, ...COLLECTION_SPECIES].filter((s) =>
+      existsSync(path.join(spritesDir, s.key, 'manifest.json')),
+    )
+
+    it('finds the shipped packs (gearwolf + sabertiger) on disk', () => {
+      expect(withManifest.map((s) => s.key)).toEqual(expect.arrayContaining(['gearwolf', 'sabertiger']))
+    })
+
+    for (const species of withManifest) {
+      const manifestPath = path.join(spritesDir, species.key, 'manifest.json')
+
+      it(`${species.key}'s authored list matches its manifest.json clips`, () => {
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as { clips: Record<string, unknown> }
+        const manifestClips = Object.keys(manifest.clips).sort()
+        const declared = species.authored
+          ? [...species.authored].sort()
+          : [...Object.keys(species.clips), ...Object.keys(species.loco ?? {})].sort()
+        expect(manifestClips).toEqual(declared)
+      })
+    }
   })
 })

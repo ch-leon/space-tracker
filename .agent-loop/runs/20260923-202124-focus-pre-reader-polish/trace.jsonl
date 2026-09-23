@@ -1,0 +1,8 @@
+{"time":"2026-09-23T10:21:24Z","event":"run_started","detail":"Focus track F1-F4 (#79-#82); worktree focus-polish-gh79-82; branch leon/gh-79-82-focus-pre-reader-polish off c2cacfc; npm ci exit 0"}
+{"time":"2026-09-23T11:30:44Z","event":"implemented","issues":"#79 #80 #81 #82","detail":"F1 463b1c9 comic mode panels · F2 924887b wake fill · F3 e9a5135 completion stamp + pilot celebrate · F4 5bcf29f read-only buddy; sonnet implementer in isolated worktree; each with TDD + full checks exit 0"}
+{"time":"2026-09-23T11:30:44Z","event":"review_completed","axis":"spec","blocking":2,"detail":"round 1 BLOCKED: B1 rocket clipped by wake track overflow-hidden (browser-measured ~11% visible); B2 false celebrate burst on pilot switch after a win"}
+{"time":"2026-09-23T11:30:44Z","event":"fix_applied","sha":"c1dd306","detail":"B1 B2 + S1 S2 S4 T3 N4 taken with regression tests"}
+{"time":"2026-09-23T11:30:44Z","event":"review_completed","axis":"spec","blocking":0,"detail":"round 2 PASS; B1 re-measured in browser (rocket fully visible, wake 157/314px at 50%), B2 repro + control run"}
+{"time":"2026-09-23T11:30:44Z","event":"check_run","name":"delivery:check|typecheck|lint|test|build","status":"passed","detail":"orchestrator worktree at c1dd306: 53 files / 459 tests"}
+{"time":"2026-09-23T11:30:49Z","event":"pr_created","url":"https://github.com/ch-leon/space-tracker/pull/88"}
+{"time":"2026-09-23T11:30:49Z","event":"held","reason":"merge_policy MERGE_BLOCKED autonomy_disabled (project.yml auto_merge_enabled:false)","risk":"medium"}

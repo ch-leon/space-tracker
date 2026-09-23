@@ -2,12 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
+import { useCreature } from '../../hooks/useCreature'
 import { usePersistentState } from '../../lib/storage'
 import { dowOf, todayIso } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { CB, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBSprite, cbPanel } from '../../design-system'
+import { hashStr } from '../../lib/hash'
 import { RocketArt } from '../quests/RocketArt'
+import { clipFor, speciesFor } from '../creature/species'
 import { formatClock, MISSION_MODES, type MissionMode } from './modes'
+
+const MODE_ICON_SIZES = ['text-2xl', 'text-3xl', 'text-4xl', 'text-5xl']
 
 type Phase = 'idle' | 'running' | 'paused' | 'done'
 
@@ -23,12 +28,14 @@ export function FocusPage() {
   const { children: crew } = useFamily()
   const { parentMode } = useAppSettings()
   const stars = useStars()
+  const { creatureFor } = useCreature()
 
   const [pilotId, setPilotId] = useState<string | null>(crew[0]?.id ?? null)
   const [modeId, setModeId] = useState<MissionMode['id']>('quick')
   const [phase, setPhase] = useState<Phase>('idle')
   const [remainingMs, setRemainingMs] = useState(0)
   const [showConfetti, setShowConfetti] = useState(false)
+  const [wins, setWins] = useState<Record<string, number>>({})
   const [log, setLog] = usePersistentState<LogEntry[]>('st_focus_log', [])
 
   const endsAtRef = useRef<number | null>(null)
@@ -37,8 +44,14 @@ export function FocusPage() {
 
   const mode = MISSION_MODES.find((m) => m.id === modeId)!
   const pilot = crew.find((c) => c.id === pilotId)
+  const buddy = pilotId ? creatureFor(pilotId) : undefined
+  const buddySpecies = buddy ? speciesFor(buddy.speciesKey) : undefined
   const displayMs = phase === 'idle' ? mode.minutes * 60_000 : remainingMs
   const elapsedFraction = 1 - displayMs / (mode.minutes * 60_000)
+  // Explicit rather than trusting elapsedFraction to land exactly on 1 once remainingMs
+  // hits 0 — the wake's completeness must never be ambiguous.
+  const fill = phase === 'done' ? 1 : Math.min(1, Math.max(0, elapsedFraction))
+  const fillPercent = Math.round(fill * 100)
 
   const finish = () => {
     if (firedRef.current) return
@@ -48,6 +61,7 @@ export function FocusPage() {
     setPhase('done')
     CBSound.play('fanfare')
     if (pilotId) {
+      setWins((w) => ({ ...w, [pilotId]: (w[pilotId] ?? 0) + 1 }))
       stars.addBonusStars(pilotId, mode.stars, dowOf(), todayIso())
       setLog((prev) =>
         [{ pilotId, modeId, minutes: mode.minutes, stars: mode.stars, at: new Date().toISOString() }, ...prev].slice(0, 6),
@@ -130,38 +144,118 @@ export function FocusPage() {
               title={c.name}
               className="cb-bump"
             >
-              <CBCrewDot child={c} size={44} ring={pilotId === c.id ? CB.yellow : undefined} />
+              <CBCrewDot
+                child={c}
+                size={44}
+                ring={pilotId === c.id ? CB.yellow : undefined}
+                celebrateSignal={wins[c.id] ?? 0}
+              />
             </button>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
-        <legend className="mb-1 font-body text-sm font-bold">Mission length</legend>
-        <div className="flex gap-2" role="group" aria-label="Mission length">
-          {MISSION_MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => selectMode(m.id)}
-              aria-pressed={modeId === m.id}
-              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 cb-raise ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
-            >
-              {m.label}
-              <br />
-              {m.minutes}m/★{m.stars}
-            </button>
-          ))}
+        <legend className="mb-1 font-body text-sm font-bold">Mission</legend>
+        <div className="flex gap-2" role="group" aria-label="Mission">
+          {MISSION_MODES.map((m, i) => {
+            const selected = modeId === m.id
+            const tilt = (hashStr(m.id) % 5) - 2
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => selectMode(m.id)}
+                aria-pressed={selected}
+                aria-label={`${m.label} mission, ${m.minutes} minutes, ${m.stars} stars`}
+                data-mode={m.id}
+                style={{
+                  ...cbPanel({ background: m.color, padding: '10px 6px' }),
+                  transform: `rotate(${tilt}deg)${selected ? ' scale(1.06)' : ''}`,
+                  // A boxShadow ring (not outline) so it never masks the native
+                  // :focus-visible outline; keeps cbPanel's own offset shadow as the
+                  // last layer so the panel doesn't go flat when selected.
+                  boxShadow: selected
+                    ? `0 0 0 4px ${CB.paperHi}, 0 0 0 8px ${CB.ink}, 5px 5px 0 0 ${CB.ink}`
+                    : undefined,
+                  // Only dim unselected modes while idle — once a mission is running,
+                  // dimming comes solely from disabled:opacity-40, so the selected
+                  // mode never ends up fainter than the ones you can't pick anymore.
+                  opacity: !selected && phase === 'idle' ? 0.82 : undefined,
+                }}
+                className="relative flex flex-1 flex-col items-center gap-1 font-display disabled:opacity-40 cb-raise"
+              >
+                <span aria-hidden className={`leading-none ${MODE_ICON_SIZES[i]}`}>
+                  {m.icon}
+                </span>
+                <CBBurst
+                  size={40 + i * 6}
+                  fill={CB.paperHi}
+                  textColor={CB.ink}
+                  text={`★${m.stars}`}
+                  fontSize={12 + i}
+                  spikes={8 + i * 2}
+                  rot={-6 + i * 4}
+                />
+                <span className="text-[10px] tracking-wide text-cb-ink">
+                  {m.label} · {m.minutes}m
+                </span>
+              </button>
+            )
+          })}
         </div>
       </fieldset>
 
       <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
-        <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
-        <div className="relative mx-auto mt-4 h-1 w-full max-w-xs border-t-2 border-dashed border-white/50">
+        <div className="flex items-center justify-center gap-4">
+          <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
+          {buddy && buddySpecies && (
+            <div
+              data-testid="focus-buddy"
+              data-species={buddySpecies.key}
+              aria-label={`${buddy.name} the ${buddySpecies.name} is keeping you company`}
+              role="img"
+              className="shrink-0"
+              style={{ imageRendering: 'pixelated' }}
+            >
+              <CBSprite
+                clip={clipFor(buddySpecies, 'idle')}
+                fallback={buddySpecies.emoji}
+                alt=""
+                scale={clipFor(buddySpecies, 'idle').frameWidth >= 128 ? 0.5 : 2}
+              />
+            </div>
+          )}
+        </div>
+        <div
+          className="relative mx-auto mt-4 h-4 w-full max-w-xs border-[3px] border-cb-ink"
+          style={{ background: `${CB.paperHi}33` }}
+          role="progressbar"
+          aria-label="Mission progress"
+          aria-valuenow={fillPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuetext={`${fillPercent} percent`}
+        >
+          {/* Wake fill — dual-encodes progress with the rocket's position so a pre-reader
+              can read "more yellow = more done" without the MM:SS digits. scaleX (never
+              width/left) composites on the GPU; transition collapses under
+              prefers-reduced-motion via the global rule, so the fill still snaps to the
+              correct state instead of animating. */}
+          <div
+            data-testid="focus-wake"
+            aria-hidden
+            className="absolute inset-y-0 left-0 w-full origin-left"
+            style={{
+              background: `linear-gradient(90deg, ${CB.orange}, ${CB.yellow})`,
+              transform: `scaleX(${fill})`,
+              transition: 'transform 250ms linear',
+            }}
+          />
           {/* translateX(pct%) of the full-width wrapper composites on the GPU — this
               transition runs every 250ms tick for up to 25 minutes, so no layout props. */}
           <div
-            className="pointer-events-none absolute inset-x-0 -top-3"
+            className="pointer-events-none absolute inset-x-0 -top-5"
             style={{
               transform: `translateX(${Math.min(100, Math.max(0, elapsedFraction * 100))}%)`,
               transition: 'transform 250ms linear',
@@ -174,9 +268,10 @@ export function FocusPage() {
         </div>
 
         {phase === 'done' && pilot && (
-          <p className="mt-4 font-display text-lg text-white">
-            ★+{mode.stars} for {pilot.name}!
-          </p>
+          <div className="mt-4 flex flex-col items-center gap-1" data-testid="focus-complete-stamp">
+            <CBBurst size={124} fill={CB.yellow} textColor={CB.ink} text={`★+${mode.stars}`} fontSize={30} rot={-7} spikes={14} slap />
+            <p className="font-display text-lg text-white">MISSION COMPLETE, {pilot.name.toUpperCase()}!</p>
+          </div>
         )}
 
         <div className="mt-5 flex justify-center gap-2">

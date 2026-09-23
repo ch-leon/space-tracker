@@ -125,6 +125,52 @@ describe('DaysPage', () => {
     expect(wins['2026-06-17']).toEqual(['kidA'])
   })
 
+  it('first win renders the Time Explorer postcard with the day stamp', () => {
+    seed()
+    const { container } = renderPage()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    tapTray('Wed')
+    tapSlot(/today slot/i)
+    tapTray('Thu')
+    tapSlot(/tomorrow slot/i)
+
+    const postcard = screen.getByTestId('days-postcard')
+    expect(postcard).toHaveTextContent('TIME EXPLORER!')
+    const text = postcard.textContent ?? ''
+    const positions = ['TUESDAY', 'WEDNESDAY', 'THURSDAY'].map((d) => text.indexOf(d))
+    expect(positions.every((p) => p !== -1)).toBe(true) // all three day names present
+    expect(positions[0]).toBeLessThan(positions[1]) // ...in yesterday -> today -> tomorrow order
+    expect(positions[1]).toBeLessThan(positions[2])
+    expect(postcard).toHaveTextContent('WED')
+    expect(postcard).toHaveTextContent('17')
+    expect(confettiIsShowing(container)).toBe(true)
+  })
+
+  it('replay win shows a quieter burst without the postcard or confetti', () => {
+    seed()
+    const { container } = renderPage()
+    const win = () => {
+      tapTray('Tue')
+      tapSlot(/yesterday slot/i)
+      tapTray('Wed')
+      tapSlot(/today slot/i)
+      tapTray('Thu')
+      tapSlot(/tomorrow slot/i)
+    }
+    win()
+    fireEvent.click(screen.getByRole('button', { name: /reset/i }))
+    win() // second win, same child, same day -> replay
+
+    expect(screen.queryByTestId('days-postcard')).not.toBeInTheDocument()
+    expect(confettiIsShowing(container)).toBe(false)
+    expect(screen.getByText(/NICE/)).toBeInTheDocument()
+    expect(screen.getByText(/REPLAY!/)).toBeInTheDocument()
+    expect(screen.getByText(/already earned today's stars/i)).toBeInTheDocument()
+    const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
+    expect(stats.totalStarsEarned).toBe(5) // still just the one award
+  })
+
   it('an incorrect full board shakes, shows the prompt, and stays editable', () => {
     seed()
     renderPage()
@@ -153,7 +199,7 @@ describe('DaysPage', () => {
     expect(screen.getByTitle('Tue')).toBeInTheDocument()
   })
 
-  it('does not re-award stars for a second win the same day, but still celebrates', () => {
+  it('does not re-award stars for a second win the same day, but still celebrates quietly', () => {
     seed()
     const { container } = renderPage()
     const win = () => {
@@ -169,11 +215,13 @@ describe('DaysPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /reset/i }))
     win()
-    expect(screen.getByText(/AMAZING! ★ \+5/i)).toBeInTheDocument() // still celebrates
+    expect(screen.getByText(/NICE/)).toBeInTheDocument() // still celebrates, just quieter
+    expect(screen.getByText(/REPLAY!/)).toBeInTheDocument()
     expect(screen.getByText(/already earned today's stars/i)).toBeInTheDocument()
-    // Regression: confetti must still fire on a replay win — only the star award is
-    // idempotent, the celebration itself is not.
-    expect(confettiIsShowing(container)).toBe(true)
+    // Regression: a replay win must NOT re-fire the big first-win beat — no confetti,
+    // no postcard — only the star award was ever idempotent, but now so is the big beat.
+    expect(confettiIsShowing(container)).toBe(false)
+    expect(screen.queryByTestId('days-postcard')).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5) // not 10
   })
 

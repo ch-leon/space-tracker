@@ -6,7 +6,7 @@ import { usePersistentState } from '../../lib/storage'
 import { dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
 import { speak } from '../../lib/speech'
-import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBDots, cbPanel } from '../../design-system'
 import { resolveStickerSet } from './dayStickers'
 import type { DayOfWeek } from '../../types'
 
@@ -40,6 +40,12 @@ export function DaysPage() {
   const [wonWithoutNewStars, setWonWithoutNewStars] = useState(false)
 
   const answer = useMemo(() => yesterdayTodayTomorrow(), [])
+  // The postcard's date stamp — computed once so it doesn't drift across a re-render
+  // mid-session (e.g. a check that lands right on a local-midnight boundary).
+  const dateStamp = useMemo(
+    () => `${dowOf().toUpperCase()} · ${new Date().getDate()} ${new Date().toLocaleString('en-AU', { month: 'short' }).toUpperCase()}`,
+    [],
+  )
   const date = todayIso()
   const alreadyWonToday = playerId ? (daysWins[date] ?? []).includes(playerId) : false
 
@@ -157,9 +163,45 @@ export function DaysPage() {
 
       {status === 'won' && (
         <div className="mt-3 flex flex-col items-center text-center">
-          {/* The game's climax gets the same slap-burst weight as a completed quest —
-              it shouldn't celebrate more quietly than the routine's smallest beat. */}
-          <CBBurst size={110} fill={CB.green} textColor={CB.ink} text={`AMAZING!\n★ +${WIN_STARS}`} fontSize={16} rot={-4} slap />
+          {wonWithoutNewStars ? (
+            // Replay win: already earned today's stars — a smaller, non-slapped burst so
+            // it doesn't re-fire the big first-win beat (no postcard, no confetti either).
+            <CBBurst size={72} fill={CB.blue} textColor={CB.paperHi} text={'NICE\nREPLAY!'} fontSize={13} rot={3} />
+          ) : (
+            <>
+              {/* The game's climax gets the same slap-burst weight as a completed quest —
+                  it shouldn't celebrate more quietly than the routine's smallest beat. */}
+              <CBBurst size={110} fill={CB.green} textColor={CB.ink} text={`AMAZING!\n★ +${WIN_STARS}`} fontSize={16} rot={-4} slap />
+              <div
+                data-testid="days-postcard"
+                className="relative mt-3 inline-flex flex-col items-center gap-1"
+                style={cbPanel({ padding: 14, background: CB.yellow })}
+              >
+                <CBDots />
+                <CBCaption rot={-2}>TIME EXPLORER!</CBCaption>
+                <div className="relative flex items-center gap-3">
+                  {(['yesterday', 'today', 'tomorrow'] as const).map((slotId) => {
+                    const day = answer[slotId]
+                    const sticker = set.stickers.find((s) => s.day === day)
+                    return (
+                      <span key={slotId} className="relative flex flex-col items-center">
+                        <span className="text-2xl">{sticker?.emoji}</span>
+                        <span
+                          className={`font-display text-[10px] ${slotId === 'today' ? 'border-b-[3px] border-cb-ink' : ''}`}
+                        >
+                          {fullDayName(day).toUpperCase()}
+                        </span>
+                      </span>
+                    )
+                  })}
+                </div>
+                <span className="relative font-body text-xs font-bold text-cb-ink">{dateStamp}</span>
+                <div className="absolute -right-3 -top-3">
+                  <CBBurst size={54} fill={CB.red} text="★" fontSize={22} rot={12} slap />
+                </div>
+              </div>
+            </>
+          )}
           {wonWithoutNewStars && (
             <p className="mt-1 font-body text-xs text-cb-mute">(Already earned today's stars — nice replay though!)</p>
           )}
@@ -199,8 +241,9 @@ export function DaysPage() {
         </button>
       </div>
 
-      {/* Confetti fires on every win, replay or not — only the star award is idempotent. */}
-      {status === 'won' && <CBConfetti />}
+      {/* Confetti fires only on a genuine first win — a replay stays quieter, matching the
+          smaller burst above, and doesn't re-fire the big beat. */}
+      {status === 'won' && !wonWithoutNewStars && <CBConfetti />}
     </div>
   )
 }

@@ -162,3 +162,8 @@ export interface DailyVariety {
 }
 
 export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature'
+
+/** Days "Time Explorer" sticker sets — registry in src/features/days/dayStickers.ts. */
+export type StickerSetId = 'classic' | 'space' | 'autumn' | 'birthday'
+/** Parent setting: `auto` follows the calendar month; an id pins one set. */
+export type StickerSeason = 'auto' | StickerSetId

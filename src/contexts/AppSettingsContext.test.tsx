@@ -1,13 +1,19 @@
 import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppSettingsProvider, useAppSettings } from './AppSettingsContext'
 import { dowOf } from '../lib/date'
+import { stopSpeaking } from '../lib/speech'
+
+vi.mock('../lib/speech', () => ({ speak: vi.fn(() => false), stopSpeaking: vi.fn(), speechAvailable: vi.fn(() => false) }))
 
 const wrapper = ({ children }: { children: ReactNode }) => <AppSettingsProvider>{children}</AppSettingsProvider>
 const setup = () => renderHook(() => useAppSettings(), { wrapper })
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  vi.mocked(stopSpeaking).mockClear()
+})
 
 describe('AppSettingsContext', () => {
   it('defaults selected day to the real today', () => {
@@ -51,6 +57,23 @@ describe('AppSettingsContext', () => {
 
     act(() => result.current.enterParentMode('1234'))
     expect(result.current.parentMode).toBe(true)
+  })
+
+  it('muting cuts any speech in flight; unmuting does not', () => {
+    const { result } = setup()
+    expect(stopSpeaking).not.toHaveBeenCalled()
+    act(() => result.current.setSoundEnabled(false))
+    expect(stopSpeaking).toHaveBeenCalledTimes(1)
+    act(() => result.current.setSoundEnabled(true))
+    expect(stopSpeaking).toHaveBeenCalledTimes(1)
+  })
+
+  it('persists the Days sticker season and defaults to auto', () => {
+    const { result } = setup()
+    expect(result.current.stickerSeason).toBe('auto')
+    act(() => result.current.setStickerSeason('space'))
+    expect(result.current.stickerSeason).toBe('space')
+    expect(JSON.parse(localStorage.getItem('st_sticker_season')!)).toBe('space')
   })
 
   it('reflects sound toggle', () => {

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
-import { CB, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBCaption, CBCrewDot, cbPanel } from '../../design-system'
 import { dowOf, todayIso } from '../../lib/date'
 import { earnedForChildOnDay } from '../../lib/stars'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import { HeroEditorModal } from './HeroEditorModal'
+import { resolveStickerSet, STICKER_SETS } from '../days/dayStickers'
 import type { Activity, Child, MiniAppId } from '../../types'
 
 type Tab = 'heroes' | 'activities' | 'miniapps'
@@ -20,8 +21,9 @@ const MINI_APP_LABELS: Record<MiniAppId, string> = { quests: '🚀 Quests', focu
 export function FamilyHqPage() {
   const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =
     useFamily()
-  const { parentMode, enabledMiniApps, toggleMiniApp } = useAppSettings()
+  const { parentMode, enabledMiniApps, toggleMiniApp, stickerSeason, setStickerSeason } = useAppSettings()
   const [tab, setTab] = useState<Tab>('heroes')
+  const autoSet = resolveStickerSet('auto')
 
   const [heroModal, setHeroModal] = useState<{ open: boolean; editing?: Child }>({ open: false })
   const [activityModal, setActivityModal] = useState<{ open: boolean; editing?: Activity }>({ open: false })
@@ -194,6 +196,33 @@ export function FamilyHqPage() {
               </button>
             )
           })}
+
+          <div className="mt-4">
+            <CBCaption rot={-1}>DAYS STICKERS</CBCaption>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Days stickers">
+            <button
+              type="button"
+              disabled={!parentMode}
+              aria-pressed={stickerSeason === 'auto'}
+              onClick={() => setStickerSeason('auto')}
+              className={`border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === 'auto' ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+            >
+              AUTO · {autoSet.emoji} {autoSet.label}
+            </button>
+            {STICKER_SETS.map((set) => (
+              <button
+                key={set.id}
+                type="button"
+                disabled={!parentMode}
+                aria-pressed={stickerSeason === set.id}
+                onClick={() => setStickerSeason(set.id)}
+                className={`border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === set.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+              >
+                {set.emoji} {set.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 

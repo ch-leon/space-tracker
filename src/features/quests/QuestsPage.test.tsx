@@ -4,9 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { QuestsPage } from './QuestsPage'
 import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
-import { dowOf } from '../../lib/date'
+import { CBSound } from '../../lib/audio'
+import { dowOf, todayIso } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
+import { isLuckyDay } from '../../lib/stars'
 import type { Activity, Child } from '../../types'
+
+vi.mock('../../lib/audio', () => ({ CBSound: { play: vi.fn(), enabled: true } }))
+
+/** A stable, mid-day Date so day-of-week resolution never straddles a DST/midnight edge. */
+function findDate(wantLucky: boolean): Date {
+  for (let i = 0; i < 5000; i++) {
+    const d = new Date(2020, 0, 1 + i, 12)
+    if (isLuckyDay(todayIso(d)) === wantLucky) return d
+  }
+  throw new Error(`expected to find a ${wantLucky ? 'lucky' : 'non-lucky'} date in the sample`)
+}
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
 const CHILD_B: Child = { id: 'kidB', name: 'Ben', avatar: 'data:,', color: '#ff7eb0' }
@@ -330,5 +343,55 @@ describe('QuestsPage', () => {
 
     expect(screen.getByText('New Name')).toBeInTheDocument()
     expect(screen.queryByText('Old Name')).not.toBeInTheDocument()
+  })
+})
+
+describe('lucky-day reveal (#78)', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    vi.mocked(CBSound.play).mockClear()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('shows the lucky stamp and plays coin exactly once on first view of a lucky date', () => {
+    const luckyDate = findDate(true)
+    vi.useFakeTimers()
+    vi.setSystemTime(luckyDate)
+    seedFamily([])
+    renderPage()
+
+    expect(screen.getByTestId('lucky-stamp')).toBeInTheDocument()
+    expect(CBSound.play).toHaveBeenCalledWith('coin')
+    expect(CBSound.play).toHaveBeenCalledTimes(1)
+
+    const seen = JSON.parse(localStorage.getItem('st_lucky_seen') ?? '[]')
+    expect(seen).toContain(todayIso(luckyDate))
+  })
+
+  it('shows the stamp again on a later visit to the same date, but does not replay coin', () => {
+    const luckyDate = findDate(true)
+    vi.useFakeTimers()
+    vi.setSystemTime(luckyDate)
+    seedFamily([])
+
+    const { unmount } = renderPage()
+    expect(CBSound.play).toHaveBeenCalledTimes(1)
+    unmount()
+    vi.mocked(CBSound.play).mockClear()
+
+    renderPage()
+    expect(screen.getByTestId('lucky-stamp')).toBeInTheDocument()
+    expect(CBSound.play).not.toHaveBeenCalledWith('coin')
+  })
+
+  it('shows no lucky stamp and plays no coin on a non-lucky date', () => {
+    const normalDate = findDate(false)
+    vi.useFakeTimers()
+    vi.setSystemTime(normalDate)
+    seedFamily([])
+
+    renderPage()
+    expect(screen.queryByTestId('lucky-stamp')).toBeNull()
+    expect(CBSound.play).not.toHaveBeenCalledWith('coin')
   })
 })

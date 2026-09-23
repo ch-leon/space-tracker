@@ -3,9 +3,11 @@ import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { useCreature } from '../../hooks/useCreature'
+import { CBSound } from '../../lib/audio'
 import { dateForDayInWeek } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
+import { usePersistentState } from '../../lib/storage'
 import { MC, mcPanel } from '../../design-system'
 import { SEED_CREATURES } from '../../data/seed'
 import { clipFor, speciesFor } from '../creature/species'
@@ -48,6 +50,25 @@ export function QuestsPage() {
   const [landingReady, setLandingReady] = useState(false)
   const dismissKey = `${date}:${filterChild ?? 'all'}`
   const showCelebration = landingReady && celebrationDismissedFor !== dismissKey
+
+  // Lucky-day reveal: the stamp's slap-in + coin cue play once per date, the first time
+  // Quests is opened on it — after that the stamp still shows (picture-first, always
+  // visible on a lucky day) but sits static instead of re-announcing itself every visit.
+  const [luckySeen, setLuckySeen] = usePersistentState<string[]>('st_lucky_seen', [])
+  const luckyRevealedRef = useRef<Set<string>>(new Set())
+  const luckyReveal = dayStats.lucky && !luckySeen.includes(date)
+
+  useEffect(() => {
+    if (!dayStats.lucky) return
+    if (luckySeen.includes(date) || luckyRevealedRef.current.has(date)) return
+    luckyRevealedRef.current.add(date)
+    CBSound.play('coin')
+    setLuckySeen((prev) => (prev.includes(date) ? prev : [...prev, date]))
+    // luckySeen/setLuckySeen intentionally excluded: this must fire once per date/lucky
+    // transition, not re-run when luckySeen itself changes (the ref guard is the source
+    // of truth for "already revealed this date" within this session).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, dayStats.lucky])
 
   const filteredChild = filterChild ? crew.find((c) => c.id === filterChild) : undefined
 
@@ -159,7 +180,8 @@ export function QuestsPage() {
           selectedDay={selectedDay}
           filteredChild={filteredChild}
           travelers={railTravelers}
-          stats={{ pct: dayStats.pct }}
+          stats={{ pct: dayStats.pct, lucky: dayStats.lucky }}
+          luckyReveal={luckyReveal}
         />
       </div>
 

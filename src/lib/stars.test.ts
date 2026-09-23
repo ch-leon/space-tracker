@@ -4,6 +4,7 @@ import {
   DEFAULT_STAR_GOAL,
   LUCKY_GAIN_MULTIPLIER,
   LUCKY_GOAL_MULTIPLIER,
+  LUCKY_GOAL_STEP,
   availableStars,
   blockTaskCounts,
   earnedForChildOnDay,
@@ -15,6 +16,24 @@ import {
   starGoalForDay,
   streakBonus,
 } from './stars'
+
+/** Friendly lucky-day rounding, mirrored from starGoalForDay's own formula (#78). */
+function friendlyLuckyGoal(base: number): number {
+  return Math.max(LUCKY_GOAL_STEP, Math.round((base * LUCKY_GOAL_MULTIPLIER) / LUCKY_GOAL_STEP) * LUCKY_GOAL_STEP)
+}
+
+/** Lucky-ness only depends on the date, not the possible-stars amount — find one lucky
+ * and one non-lucky date once, over a wide deterministic sample (see the note below). */
+function findDate(wantLucky: boolean): string {
+  for (let i = 0; i < 5000; i++) {
+    const d = new Date(2020, 0, 1 + i)
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (isLuckyDay(iso) === wantLucky) return iso
+  }
+  throw new Error(`expected to find at least one ${wantLucky ? 'lucky' : 'non-lucky'} date in the sample`)
+}
+const LUCKY_SAMPLE_DATE = findDate(true)
+const NORMAL_SAMPLE_DATE = findDate(false)
 
 const task = (over: Partial<Activity> = {}): Activity => ({
   id: 'a1',
@@ -145,7 +164,7 @@ describe('blockTaskCounts', () => {
 describe('starGoalForDay', () => {
   it('falls back to the default goal when nothing is possible', () => {
     const date = '2026-08-11'
-    const expected = isLuckyDay(date) ? Math.round(DEFAULT_STAR_GOAL * LUCKY_GOAL_MULTIPLIER) : DEFAULT_STAR_GOAL
+    const expected = isLuckyDay(date) ? friendlyLuckyGoal(DEFAULT_STAR_GOAL) : DEFAULT_STAR_GOAL
     expect(starGoalForDay(0, date)).toBe(expected)
   })
 
@@ -165,6 +184,23 @@ describe('starGoalForDay', () => {
     expect(normalDate, 'expected to find at least one non-lucky date in the sample').not.toBe('')
     expect(starGoalForDay(100, luckyDate)).toBe(75)
     expect(starGoalForDay(100, normalDate)).toBe(100)
+  })
+
+  describe('friendly rounding on a lucky day (#78)', () => {
+    it('rounds the ×0.75 goal to the nearest LUCKY_GOAL_STEP', () => {
+      expect(starGoalForDay(100, LUCKY_SAMPLE_DATE)).toBe(75) // 75 → already a multiple of 5
+      expect(starGoalForDay(50, LUCKY_SAMPLE_DATE)).toBe(40) // 37.5 → 40 (was 38 pre-#78)
+      expect(starGoalForDay(30, LUCKY_SAMPLE_DATE)).toBe(25) // 22.5 → 25
+      expect(starGoalForDay(7, LUCKY_SAMPLE_DATE)).toBe(5) // 5.25 → 5
+    })
+
+    it('never rounds a friendly goal below LUCKY_GOAL_STEP', () => {
+      expect(starGoalForDay(1, LUCKY_SAMPLE_DATE)).toBe(LUCKY_GOAL_STEP)
+    })
+
+    it('leaves the non-lucky goal exact — no rounding applied', () => {
+      expect(starGoalForDay(50, NORMAL_SAMPLE_DATE)).toBe(50)
+    })
   })
 })
 

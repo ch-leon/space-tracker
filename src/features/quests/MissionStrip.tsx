@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
-import { CBCaption, CBCompanionJourney, MC, mcPanel, type CompanionTraveler } from '../../design-system'
+import { CBBurst, CBCaption, CBCompanionJourney, MC, mcPanel, type CompanionTraveler } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import { dowOf } from '../../lib/date'
 import { hashStr } from '../../lib/hash'
@@ -38,13 +38,15 @@ export interface MissionStripProps {
   filteredChild: Child | undefined
   /** Per-child companions + their own day progress (family view shows all). */
   travelers: MissionStripTraveler[]
-  /** Aggregate pct for whoosh / punch / victory (filtered or family). */
-  stats: { pct: number }
+  /** Aggregate pct for whoosh / punch / victory (filtered or family); lucky flags the day's ×0.75 goal / ×1.5 gains. */
+  stats: { pct: number; lucky: boolean }
+  /** True only the first time this date's lucky-ness is shown — plays the stamp's slap-in once, then it sits static. */
+  luckyReveal?: boolean
 }
 
 /** Daily companion journey — creatures walk the path as tasks get done. */
 export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function MissionStrip(
-  { selectedDay, filteredChild, travelers, stats },
+  { selectedDay, filteredChild, travelers, stats, luckyReveal = false },
   ref,
 ) {
   const caption = filteredChild
@@ -111,6 +113,7 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
       aria-label={caption}
       data-punch={punch || undefined}
       data-victory={victory || undefined}
+      data-lucky={stats.lucky || undefined}
       className="relative h-28 overflow-hidden sm:h-36"
       style={mcPanel({
         background: victory ? MC.warm : MC.paper,
@@ -136,6 +139,27 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
               ★
             </span>
           ))}
+        </div>
+      )}
+
+      {stats.lucky && (
+        <div
+          role="img"
+          aria-label="Lucky day! Stars count extra today"
+          data-testid="lucky-stamp"
+          className="pointer-events-none absolute right-2 top-2"
+        >
+          <CBBurst
+            size={66}
+            fill={MC.gold}
+            stroke={MC.ink}
+            textColor={MC.ink}
+            text={'LUCKY\nDAY!'}
+            fontSize={13}
+            spikes={14}
+            rot={8}
+            slap={luckyReveal}
+          />
         </div>
       )}
 

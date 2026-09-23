@@ -26,7 +26,7 @@ const travelers = [
   { child: crew[1], speciesKey: 'gearwolf', pct: 40 },
 ]
 
-const stats = { pct: 15 }
+const stats = { pct: 15, lucky: false }
 
 describe('MissionStrip', () => {
   beforeEach(() => vi.mocked(CBSound.play).mockClear())
@@ -75,12 +75,12 @@ describe('MissionStrip', () => {
     )
     expect(CBSound.play).not.toHaveBeenCalled()
     rerender(
-      <MissionStrip selectedDay={dowOf()} filteredChild={undefined} travelers={travelers} stats={{ pct: 30 }} />,
+      <MissionStrip selectedDay={dowOf()} filteredChild={undefined} travelers={travelers} stats={{ pct: 30, lucky: false }} />,
     )
     expect(CBSound.play).toHaveBeenCalledWith('whoosh')
     vi.mocked(CBSound.play).mockClear()
     rerender(
-      <MissionStrip selectedDay={dowOf()} filteredChild={undefined} travelers={travelers} stats={{ pct: 22 }} />,
+      <MissionStrip selectedDay={dowOf()} filteredChild={undefined} travelers={travelers} stats={{ pct: 22, lucky: false }} />,
     )
     expect(CBSound.play).not.toHaveBeenCalled()
   })
@@ -92,7 +92,7 @@ describe('MissionStrip', () => {
       <MissionStrip selectedDay={today} filteredChild={undefined} travelers={travelers} stats={stats} />,
     )
     rerender(
-      <MissionStrip selectedDay={other} filteredChild={undefined} travelers={travelers} stats={{ pct: 90 }} />,
+      <MissionStrip selectedDay={other} filteredChild={undefined} travelers={travelers} stats={{ pct: 90, lucky: false }} />,
     )
     expect(CBSound.play).not.toHaveBeenCalled()
     rerender(
@@ -100,7 +100,7 @@ describe('MissionStrip', () => {
         selectedDay={other}
         filteredChild={crew[1]}
         travelers={[travelers[1]]}
-        stats={{ pct: 95 }}
+        stats={{ pct: 95, lucky: false }}
       />,
     )
     expect(CBSound.play).not.toHaveBeenCalled()
@@ -109,7 +109,7 @@ describe('MissionStrip', () => {
         selectedDay={other}
         filteredChild={crew[1]}
         travelers={[travelers[1]]}
-        stats={{ pct: 99 }}
+        stats={{ pct: 99, lucky: false }}
       />,
     )
     expect(CBSound.play).toHaveBeenCalledWith('whoosh')
@@ -149,7 +149,7 @@ describe('MissionStrip', () => {
         selectedDay={dowOf()}
         filteredChild={undefined}
         travelers={travelers.map((t) => ({ ...t, pct: 100 }))}
-        stats={{ pct: 100 }}
+        stats={{ pct: 100, lucky: false }}
       />,
     )
     const region = screen.getByRole('region')
@@ -166,7 +166,7 @@ describe('MissionStrip', () => {
         selectedDay={dowOf()}
         filteredChild={undefined}
         travelers={travelers.map((t) => ({ ...t, pct: 60 }))}
-        stats={{ pct: 60 }}
+        stats={{ pct: 60, lucky: false }}
       />,
     )
     const region = screen.getByRole('region')
@@ -181,7 +181,7 @@ describe('MissionStrip', () => {
         selectedDay={dowOf()}
         filteredChild={undefined}
         travelers={[{ child: crew[1], speciesKey: 'gearwolf', pct: 100 }]}
-        stats={{ pct: 100 }}
+        stats={{ pct: 100, lucky: false }}
       />,
     )
     const traveler = screen.getByTestId('journey-traveler')
@@ -190,5 +190,33 @@ describe('MissionStrip', () => {
     const img = within(traveler).getByAltText('', { exact: true }) as HTMLImageElement
     expect(img.src).toContain('/sprites/gearwolf/idle.png')
     expect(img.src).not.toContain('celebrate')
+  })
+
+  it('shows the lucky stamp and data-lucky when stats.lucky is true (#78)', () => {
+    render(
+      <MissionStrip
+        selectedDay={dowOf()}
+        filteredChild={undefined}
+        travelers={travelers}
+        stats={{ pct: 15, lucky: true }}
+      />,
+    )
+    const region = screen.getByRole('region')
+    expect(region).toHaveAttribute('data-lucky')
+    const stamp = screen.getByTestId('lucky-stamp')
+    expect(stamp).toHaveAccessibleName(/lucky day/i)
+  })
+
+  it('shows no lucky stamp when the day is not lucky', () => {
+    render(
+      <MissionStrip
+        selectedDay={dowOf()}
+        filteredChild={undefined}
+        travelers={travelers}
+        stats={{ pct: 15, lucky: false }}
+      />,
+    )
+    expect(screen.getByRole('region')).not.toHaveAttribute('data-lucky')
+    expect(screen.queryByTestId('lucky-stamp')).toBeNull()
   })
 })

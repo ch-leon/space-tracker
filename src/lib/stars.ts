@@ -5,8 +5,6 @@ export const LUCKY_DAY_CHANCE = 0.2
 export const LUCKY_GOAL_MULTIPLIER = 0.75
 export const LUCKY_GAIN_MULTIPLIER = 1.5
 export const DEFAULT_STAR_GOAL = 50
-/** Lucky-day goals round to the nearest multiple of this so pre-readers see a friendly number. */
-export const LUCKY_GOAL_STEP = 5
 
 /** [streakLength threshold, bonus stars], checked highest-first. */
 const STREAK_THRESHOLDS: readonly (readonly [number, number])[] = [
@@ -107,16 +105,10 @@ export function blockTaskCounts(
   return { total: tasks.length, done: tasks.filter(isDone).length }
 }
 
-/**
- * The day's star goal — possible stars (fallback 50 if none), reduced on a lucky day.
- * The lucky-day reduction rounds to the nearest LUCKY_GOAL_STEP (never below it) so
- * pre-readers see a friendly number like 40 or 25, not an odd one like 37.5 → 38.
- */
+/** The day's star goal — possible stars (fallback 50 if none), reduced on a lucky day. */
 export function starGoalForDay(possible: number, date: string): number {
   const base = possible > 0 ? possible : DEFAULT_STAR_GOAL
-  if (!isLuckyDay(date)) return base
-  const scaled = base * LUCKY_GOAL_MULTIPLIER
-  return Math.max(LUCKY_GOAL_STEP, Math.round(scaled / LUCKY_GOAL_STEP) * LUCKY_GOAL_STEP)
+  return isLuckyDay(date) ? Math.round(base * LUCKY_GOAL_MULTIPLIER) : base
 }
 
 /** Rocket position: 0–100. */

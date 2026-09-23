@@ -4,7 +4,7 @@ import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { useCreature } from '../../hooks/useCreature'
 import { CBSound } from '../../lib/audio'
-import { dateForDayInWeek } from '../../lib/date'
+import { dateForDayInWeek, todayIso } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
 import { usePersistentState } from '../../lib/storage'
@@ -51,18 +51,23 @@ export function QuestsPage() {
   const dismissKey = `${date}:${filterChild ?? 'all'}`
   const showCelebration = landingReady && celebrationDismissedFor !== dismissKey
 
-  // Lucky-day reveal: the stamp's slap-in + coin cue play once per date, the first time
-  // Quests is opened on it — after that the stamp still shows (picture-first, always
-  // visible on a lucky day) but sits static instead of re-announcing itself every visit.
+  // Lucky-day reveal: the stamp's slap-in + coin cue play once, the first time TODAY is
+  // seen while it's lucky — a parent browsing ahead to a later lucky day (via the day
+  // picker) sees the static stamp only, so they don't spend that day's own moment early.
+  // `revealFor` is state the effect itself sets — computing luckyReveal straight from
+  // `dayStats.lucky && !luckySeen.includes(date)` would flip false on the very next
+  // render (the same effect adds `date` to luckySeen), dropping the slap mid-animation.
   const [luckySeen, setLuckySeen] = usePersistentState<string[]>('st_lucky_seen', [])
+  const [revealFor, setRevealFor] = useState<string | null>(null)
   const luckyRevealedRef = useRef<Set<string>>(new Set())
-  const luckyReveal = dayStats.lucky && !luckySeen.includes(date)
+  const luckyReveal = revealFor === date
 
   useEffect(() => {
-    if (!dayStats.lucky) return
+    if (!dayStats.lucky || date !== todayIso()) return
     if (luckySeen.includes(date) || luckyRevealedRef.current.has(date)) return
     luckyRevealedRef.current.add(date)
     CBSound.play('coin')
+    setRevealFor(date)
     setLuckySeen((prev) => (prev.includes(date) ? prev : [...prev, date]))
     // luckySeen/setLuckySeen intentionally excluded: this must fire once per date/lucky
     // transition, not re-run when luckySeen itself changes (the ref guard is the source

@@ -160,6 +160,22 @@ describe('MissionStrip', () => {
     expect(within(sparkles).getAllByText('★')).toHaveLength(6)
   })
 
+  it('spreads the 6 victory sparkles across the panel instead of clumping in one row (#77 B2)', () => {
+    render(
+      <MissionStrip
+        selectedDay={dowOf()}
+        filteredChild={undefined}
+        travelers={travelers.map((t) => ({ ...t, pct: 100 }))}
+        stats={{ pct: 100, lucky: false }}
+      />,
+    )
+    const stars = within(screen.getByTestId('victory-sparkles')).getAllByText('★')
+    const lefts = new Set(stars.map((s) => (s as HTMLElement).style.left))
+    const tops = new Set(stars.map((s) => (s as HTMLElement).style.top))
+    expect(lefts.size).toBeGreaterThanOrEqual(3)
+    expect(tops.size).toBeGreaterThanOrEqual(2)
+  })
+
   it('shows no victory chrome below 100%', () => {
     render(
       <MissionStrip

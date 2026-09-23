@@ -2,17 +2,22 @@ import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import { CBBurst, CBCaption, CBCompanionJourney, MC, mcPanel, type CompanionTraveler } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import { dowOf } from '../../lib/date'
-import { hashStr } from '../../lib/hash'
+import { hashStr, mixHash } from '../../lib/hash'
 import { newlyPassedMilestones } from '../../lib/journey'
 import { clipFor, locoClipFor, speciesFor } from '../creature/species'
 import type { Child, DayOfWeek } from '../../types'
 
 const SPARKLE_COUNT = 6
 
-/** Deterministic star scatter for a given context — stable across re-renders (no jitter). */
+/**
+ * Deterministic star scatter for a given context — stable across re-renders (no jitter).
+ * hashStr is linear (imul 31), so raw hashes of the sequential `${context}:0..5` keys are
+ * themselves sequential and clump into a single row once split into left/top — run each
+ * through mixHash first for a well-dispersed, still-deterministic spread (see its doc).
+ */
 function victorySparkles(context: string): { left: number; top: number }[] {
   return Array.from({ length: SPARKLE_COUNT }, (_, i) => {
-    const h = hashStr(`${context}:${i}`)
+    const h = mixHash(hashStr(`${context}:${i}`))
     return { left: 8 + (h % 84), top: 10 + (Math.floor(h / 84) % 70) }
   })
 }

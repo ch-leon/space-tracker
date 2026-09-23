@@ -8,7 +8,7 @@ import { CBSound } from '../../lib/audio'
 import { dowOf, todayIso } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import { isLuckyDay } from '../../lib/stars'
-import type { Activity, Child } from '../../types'
+import type { Activity, Child, DayOfWeek } from '../../types'
 
 vi.mock('../../lib/audio', () => ({ CBSound: { play: vi.fn(), enabled: true } }))
 
@@ -19,6 +19,29 @@ function findDate(wantLucky: boolean): Date {
     if (isLuckyDay(todayIso(d)) === wantLucky) return d
   }
   throw new Error(`expected to find a ${wantLucky ? 'lucky' : 'non-lucky'} date in the sample`)
+}
+
+/**
+ * A non-lucky "today" whose tomorrow (still within the same Mon–Sun picker week) is
+ * lucky — lets a test view a lucky day that isn't today via the DayPicker tab.
+ */
+function findAdjacentLuckyDate(): { today: Date; luckyDow: DayOfWeek } {
+  for (let i = 0; i < 5000; i++) {
+    const d = new Date(2020, 0, 1 + i, 12)
+    if (d.getDay() === 0) continue // Sunday — tomorrow starts a new picker week
+    const tomorrow = new Date(d)
+    tomorrow.setDate(d.getDate() + 1)
+    if (!isLuckyDay(todayIso(d)) && isLuckyDay(todayIso(tomorrow))) {
+      return { today: d, luckyDow: dowOf(tomorrow) }
+    }
+  }
+  throw new Error('expected to find an adjacent lucky date in the sample')
+}
+
+/** CBBurst's root div carries the `animation` inline style (see CBBurst.tsx). */
+function luckyStampAnimation(): string {
+  const stamp = screen.getByTestId('lucky-stamp')
+  return (stamp.firstElementChild as HTMLElement).style.animation
 }
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
@@ -353,7 +376,7 @@ describe('lucky-day reveal (#78)', () => {
   })
   afterEach(() => vi.useRealTimers())
 
-  it('shows the lucky stamp and plays coin exactly once on first view of a lucky date', () => {
+  it('shows the lucky stamp with its slap animation, and plays coin exactly once, on first view of a lucky TODAY', () => {
     const luckyDate = findDate(true)
     vi.useFakeTimers()
     vi.setSystemTime(luckyDate)
@@ -361,6 +384,7 @@ describe('lucky-day reveal (#78)', () => {
     renderPage()
 
     expect(screen.getByTestId('lucky-stamp')).toBeInTheDocument()
+    expect(luckyStampAnimation()).toContain('cb-slap')
     expect(CBSound.play).toHaveBeenCalledWith('coin')
     expect(CBSound.play).toHaveBeenCalledTimes(1)
 
@@ -368,7 +392,7 @@ describe('lucky-day reveal (#78)', () => {
     expect(seen).toContain(todayIso(luckyDate))
   })
 
-  it('shows the stamp again on a later visit to the same date, but does not replay coin', () => {
+  it('shows the static stamp again on a later visit to the same date, without replaying the slap or coin', () => {
     const luckyDate = findDate(true)
     vi.useFakeTimers()
     vi.setSystemTime(luckyDate)
@@ -381,6 +405,7 @@ describe('lucky-day reveal (#78)', () => {
 
     renderPage()
     expect(screen.getByTestId('lucky-stamp')).toBeInTheDocument()
+    expect(luckyStampAnimation()).not.toContain('cb-slap')
     expect(CBSound.play).not.toHaveBeenCalledWith('coin')
   })
 
@@ -393,5 +418,20 @@ describe('lucky-day reveal (#78)', () => {
     renderPage()
     expect(screen.queryByTestId('lucky-stamp')).toBeNull()
     expect(CBSound.play).not.toHaveBeenCalledWith('coin')
+  })
+
+  it('a lucky date that is not today (viewed via the day picker) shows the static stamp only — no coin, no slap, st_lucky_seen stays empty', () => {
+    const { today, luckyDow } = findAdjacentLuckyDate()
+    vi.useFakeTimers()
+    vi.setSystemTime(today)
+    seedFamily([])
+    renderPage()
+
+    fireEvent.click(screen.getByRole('tab', { name: luckyDow.toUpperCase() }))
+
+    expect(screen.getByTestId('lucky-stamp')).toBeInTheDocument()
+    expect(luckyStampAnimation()).not.toContain('cb-slap')
+    expect(CBSound.play).not.toHaveBeenCalledWith('coin')
+    expect(JSON.parse(localStorage.getItem('st_lucky_seen') ?? '[]')).toEqual([])
   })
 })

@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   CLIP_NAMES,
@@ -73,7 +75,6 @@ describe('starter species registry', () => {
     it('clipFor resolves an unauthored gearwolf clip to the idle sheet, not a 404ing src', () => {
       const wolf = speciesFor('gearwolf')
       expect(clipFor(wolf, 'celebrate').src).toBe('/sprites/gearwolf/idle.png')
-      expect(clipFor(wolf, 'celebrate').src.endsWith('/gearwolf/idle.png')).toBe(true)
     })
 
     it('a fully-authored species (sabertiger) keeps its real celebrate clip', () => {
@@ -88,5 +89,26 @@ describe('starter species registry', () => {
       expect(isClipAuthored(ember, 'celebrate')).toBe(true)
       expect(clipFor(ember, 'celebrate').src.endsWith('/ember/celebrate.png')).toBe(true)
     })
+  })
+
+  // Locks species.authored to the art actually on disk — a manifest gaining/losing a
+  // clip without the registry being updated to match would silently reintroduce the
+  // #77 bug (an unauthored clip resolving to a src that 404s) or wrongly hide a clip
+  // that's now real. Species with no manifest.json (legacy emoji-placeholder elementals)
+  // ship no sheets at all and are skipped.
+  describe('manifest drift (#77 follow-up)', () => {
+    for (const species of [...STARTER_SPECIES, ...COLLECTION_SPECIES]) {
+      const manifestPath = path.resolve(process.cwd(), 'public/sprites', species.key, 'manifest.json')
+      if (!existsSync(manifestPath)) continue
+
+      it(`${species.key}'s authored list matches its manifest.json clips`, () => {
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8')) as { clips: Record<string, unknown> }
+        const manifestClips = Object.keys(manifest.clips).sort()
+        const declared = species.authored
+          ? [...species.authored].sort()
+          : [...Object.keys(species.clips), ...Object.keys(species.loco ?? {})].sort()
+        expect(manifestClips).toEqual(declared)
+      })
+    }
   })
 })

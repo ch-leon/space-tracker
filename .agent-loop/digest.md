@@ -4,6 +4,27 @@ Append-only log of merges and holds. Each entry carries an undo line.
 
 ---
 
+## 2026-09-23 21:46 — 20260923-202124-quests-victory-lucky — HELD (medium) · kill switch
+branch: leon/gh-77-78-quests-victory-lucky → main · PR: https://github.com/ch-leon/space-tracker/pull/89 · head c0a0264
+Quests polish: #77 victory idle audit (gearwolf fell to 🐺 emoji at 100% because celebrate.png was never painted →
+species `authored` + idle fallback, manifest drift test, MC.warm + mixHash sparkles) · #78 lucky-day stamp + coin
+reveal once per today. Review round 1 BLOCKED (slap cancelled by seen-marking re-render; sparkles clumped; goal
+rounding moved the streak threshold with no displayed goal) → fixed / reverted → round 2 PASS. #78 "friendly goal"
+recorded N/A (no goal numeral rendered since the MC reskin) — Leon's call if wanted. Checks: delivery:check /
+typecheck / lint / test 53 files·456 / build all exit 0. Risk medium, no panel, no outward actions.
+Blocker: `merge-policy-check.sh` → MERGE_BLOCKED autonomy_disabled. Next step: Leon says "merge" → squash-merge;
+undo after merge: `git revert <squash-sha>`.
+
+## 2026-09-23 21:30 — 20260923-202124-focus-pre-reader-polish — HELD (medium) · kill switch
+branch: leon/gh-79-82-focus-pre-reader-polish → main · PR: https://github.com/ch-leon/space-tracker/pull/88 · head a5a1220
+Focus pre-reader polish: #79 comic mode panels · #80 rocket wake fill · #81 completion stamp + pilot celebrate ·
+#82 read-only companion buddy. Review round 1 BLOCKED on two real bugs (rocket clipped by the new track's
+overflow-hidden — browser-measured; false celebrate burst on pilot switch after a win) → fixed c1dd306 with
+regression tests → round 2 PASS (browser re-measured). Checks: delivery:check / typecheck / lint / test
+53 files·459 / build all exit 0. Risk medium, no panel, no outward actions.
+Blocker: `merge-policy-check.sh` → MERGE_BLOCKED autonomy_disabled. Next step: Leon says "merge" (or flips
+`auto_merge_enabled`) → squash-merge; undo after merge: `git revert <squash-sha>`.
+
 ## 2026-09-23 21:03 — 20260923-201411-days-pre-reader-polish — HELD (medium) · kill switch
 branch: leon/gh-83-86-days-pre-reader-polish → main · PR: https://github.com/ch-leon/space-tracker/pull/87 · head 8e9d0d8
 Days pre-reader polish: #83 spoken day names · #84 sticker seasons + Family HQ override · #85 first-win

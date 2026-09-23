@@ -98,13 +98,13 @@ describe('FocusPage', () => {
     expect(screen.getByText('03:00')).toBeInTheDocument()
 
     act(() => vi.advanceTimersByTime(3 * 60_000 + 500)) // past the end
-    expect(screen.getByText(/★\+2 for Ava/i)).toBeInTheDocument()
+    expect(within(screen.getByTestId('focus-complete-stamp')).getByText('★+2')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /launch again/i })).toBeInTheDocument()
 
     // totalStarsEarned should be exactly 2 (MICRO's reward), not double-awarded by any
     // stray tick after completion.
     act(() => vi.advanceTimersByTime(5000))
-    expect(screen.getByText(/★\+2 for Ava/i)).toBeInTheDocument() // still the same single award
+    expect(within(screen.getByTestId('focus-complete-stamp')).getByText('★+2')).toBeInTheDocument() // still the same single award
   })
 
   it('pause freezes the countdown and resume continues accurately from where it left off', () => {
@@ -167,7 +167,9 @@ describe('FocusPage', () => {
     click(/launch/i)
     click(/skip/i)
 
-    expect(screen.getByText(/★\+4 for Ava/i)).toBeInTheDocument() // QUICK's default reward
+    const stamp = screen.getByTestId('focus-complete-stamp')
+    expect(within(stamp).getByText('★+4')).toBeInTheDocument() // QUICK's default reward
+    expect(within(stamp).getByText('MISSION COMPLETE, AVA!')).toBeInTheDocument()
   })
 
   it('records the bonus in the real star ledger for today', () => {
@@ -277,6 +279,41 @@ describe('FocusPage', () => {
       const wake = screen.getByTestId('focus-wake')
       expect(wake.style.width).toBe('')
       expect(wake.style.left).toBe('')
+    })
+  })
+
+  describe('mission-complete star stamp + pilot celebrate slap', () => {
+    it('shows a star stamp and MISSION COMPLETE banner naming the pilot', () => {
+      seed()
+      renderPage()
+      click(/launch/i) // QUICK: 10 minutes, 4 stars
+      act(() => vi.advanceTimersByTime(10 * 60_000 + 500))
+
+      const stamp = screen.getByTestId('focus-complete-stamp')
+      expect(within(stamp).getByText('★+4')).toBeInTheDocument()
+      expect(within(stamp).getByText('MISSION COMPLETE, AVA!')).toBeInTheDocument()
+    })
+
+    it('bursts the selected pilot’s crew dot only on completion, not before', () => {
+      seed()
+      renderPage()
+      expect(screen.queryByTestId('crew-burst')).not.toBeInTheDocument()
+
+      click(/launch/i)
+      act(() => vi.advanceTimersByTime(10 * 60_000 + 500))
+
+      expect(screen.getAllByTestId('crew-burst')).toHaveLength(1)
+    })
+
+    it('clears the stamp on launch again / reset', () => {
+      seed()
+      renderPage()
+      click(/launch/i)
+      act(() => vi.advanceTimersByTime(10 * 60_000 + 500))
+      expect(screen.getByTestId('focus-complete-stamp')).toBeInTheDocument()
+
+      click(/launch again/i)
+      expect(screen.queryByTestId('focus-complete-stamp')).toBeNull()
     })
   })
 })

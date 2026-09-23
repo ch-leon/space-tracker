@@ -32,6 +32,7 @@ export function FocusPage() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [remainingMs, setRemainingMs] = useState(0)
   const [showConfetti, setShowConfetti] = useState(false)
+  const [celebrateSignal, setCelebrateSignal] = useState(0)
   const [log, setLog] = usePersistentState<LogEntry[]>('st_focus_log', [])
 
   const endsAtRef = useRef<number | null>(null)
@@ -53,6 +54,7 @@ export function FocusPage() {
     endsAtRef.current = null
     setRemainingMs(0)
     setPhase('done')
+    setCelebrateSignal((n) => n + 1)
     CBSound.play('fanfare')
     if (pilotId) {
       stars.addBonusStars(pilotId, mode.stars, dowOf(), todayIso())
@@ -137,7 +139,12 @@ export function FocusPage() {
               title={c.name}
               className="cb-bump"
             >
-              <CBCrewDot child={c} size={44} ring={pilotId === c.id ? CB.yellow : undefined} />
+              <CBCrewDot
+                child={c}
+                size={44}
+                ring={pilotId === c.id ? CB.yellow : undefined}
+                celebrateSignal={pilotId === c.id ? celebrateSignal : 0}
+              />
             </button>
           ))}
         </div>
@@ -230,9 +237,10 @@ export function FocusPage() {
         </div>
 
         {phase === 'done' && pilot && (
-          <p className="mt-4 font-display text-lg text-white">
-            ★+{mode.stars} for {pilot.name}!
-          </p>
+          <div className="mt-4 flex flex-col items-center gap-1" data-testid="focus-complete-stamp">
+            <CBBurst size={124} fill={CB.yellow} textColor={CB.ink} text={`★+${mode.stars}`} fontSize={30} rot={-7} spikes={14} slap />
+            <p className="font-display text-lg text-white">MISSION COMPLETE, {pilot.name.toUpperCase()}!</p>
+          </div>
         )}
 
         <div className="mt-5 flex justify-center gap-2">

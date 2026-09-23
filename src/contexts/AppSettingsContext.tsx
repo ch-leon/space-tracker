@@ -5,6 +5,7 @@ import { usePersistentState } from '../lib/storage'
 import { dowOf } from '../lib/date'
 import { hashStr } from '../lib/hash'
 import { CBSound } from '../lib/audio'
+import type { StickerSeason } from '../features/days/dayStickers'
 
 interface AppSettingsValue {
   selectedDay: DayOfWeek
@@ -14,6 +15,8 @@ interface AppSettingsValue {
   setFilterChild: (id: string | null) => void
   soundEnabled: boolean
   setSoundEnabled: (on: boolean) => void
+  stickerSeason: StickerSeason
+  setStickerSeason: (s: StickerSeason) => void
   enabledMiniApps: MiniAppId[]
   /** Toggle a mini-app; refuses to disable the last enabled one. */
   toggleMiniApp: (id: MiniAppId) => void
@@ -31,6 +34,7 @@ const AppSettingsContext = createContext<AppSettingsValue | null>(null)
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   // Persisted preferences.
   const [soundEnabled, setSoundEnabled] = usePersistentState<boolean>('st_sound', true)
+  const [stickerSeason, setStickerSeason] = usePersistentState<StickerSeason>('st_sticker_season', 'auto')
   const [enabledMiniApps, setEnabledMiniApps] = usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
   const [pinHash, setPinHash] = usePersistentState<number | null>('st_parent_pin', null)
 
@@ -84,6 +88,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       setFilterChild,
       soundEnabled,
       setSoundEnabled,
+      stickerSeason,
+      setStickerSeason,
       enabledMiniApps,
       toggleMiniApp,
       parentMode,
@@ -91,7 +97,20 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       enterParentMode,
       exitParentMode,
     }),
-    [selectedDay, filterChild, soundEnabled, setSoundEnabled, enabledMiniApps, toggleMiniApp, parentMode, pinHash, enterParentMode, exitParentMode],
+    [
+      selectedDay,
+      filterChild,
+      soundEnabled,
+      setSoundEnabled,
+      stickerSeason,
+      setStickerSeason,
+      enabledMiniApps,
+      toggleMiniApp,
+      parentMode,
+      pinHash,
+      enterParentMode,
+      exitParentMode,
+    ],
   )
 
   return <AppSettingsContext.Provider value={value}>{children}</AppSettingsContext.Provider>

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DaysPage } from './DaysPage'
 import { AppProviders } from '../../contexts/AppProviders'
 import { speak } from '../../lib/speech'
+import { resolveStickerSet, STICKER_SETS } from './dayStickers'
 import type { Child } from '../../types'
 
 vi.mock('../../lib/speech', () => ({
@@ -236,5 +237,46 @@ describe('DaysPage', () => {
     tapSlot(/tomorrow slot/i)
     expect(screen.getByText(/not in order yet/i)).toBeInTheDocument()
     expect(speak).not.toHaveBeenCalledWith(expect.stringContaining('!'), expect.anything())
+  })
+
+  it('defaults to the auto-resolved sticker set and shows its caption chip', () => {
+    seed()
+    renderPage()
+    const autoSet = resolveStickerSet('auto', FIXED_TODAY)
+    for (const s of autoSet.stickers) {
+      expect(screen.getByTitle(s.day)).toBeInTheDocument()
+    }
+    expect(screen.getByText(new RegExp(`${autoSet.label} STICKERS`, 'i'))).toBeInTheDocument()
+  })
+
+  it('an explicit sticker season overrides auto and is reflected in the tray', () => {
+    localStorage.setItem('st_sticker_season', JSON.stringify('space'))
+    seed()
+    const { container } = renderPage()
+    const spaceSet = STICKER_SETS.find((s) => s.id === 'space')!
+    for (const s of spaceSet.stickers) {
+      expect(screen.getByTitle(s.day)).toBeInTheDocument()
+    }
+    expect(container.querySelector('[data-sticker-set="space"]')).toBeInTheDocument()
+    expect(screen.getByText(/SPACE STICKERS/i)).toBeInTheDocument()
+  })
+
+  it('with a non-classic sticker set active, a correct win still awards +5 exactly once', () => {
+    localStorage.setItem('st_sticker_season', JSON.stringify('space'))
+    seed()
+    const { container } = renderPage()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    tapTray('Wed')
+    tapSlot(/today slot/i)
+    tapTray('Thu')
+    tapSlot(/tomorrow slot/i)
+
+    expect(screen.getByText(/AMAZING! ★ \+5/i)).toBeInTheDocument()
+    expect(confettiIsShowing(container)).toBe(true)
+    const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
+    expect(stats.totalStarsEarned).toBe(5)
+    const wins = JSON.parse(localStorage.getItem('st_days_wins')!)
+    expect(wins['2026-06-17']).toEqual(['kidA'])
   })
 })

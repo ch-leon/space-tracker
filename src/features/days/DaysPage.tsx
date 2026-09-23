@@ -7,7 +7,7 @@ import { dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from '../../lib/
 import { CBSound } from '../../lib/audio'
 import { speak } from '../../lib/speech'
 import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
-import { DAY_STICKERS } from './dayStickers'
+import { resolveStickerSet } from './dayStickers'
 import type { DayOfWeek } from '../../types'
 
 type SlotId = 'yesterday' | 'today' | 'tomorrow'
@@ -21,8 +21,9 @@ const WIN_STARS = 5
 
 export function DaysPage() {
   const { children: crew } = useFamily()
-  const { soundEnabled } = useAppSettings()
+  const { soundEnabled, stickerSeason } = useAppSettings()
   const stars = useStars()
+  const set = useMemo(() => resolveStickerSet(stickerSeason), [stickerSeason])
   const [playerId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
   const [daysWins, setDaysWins] = usePersistentState<Record<string, string[]>>('st_days_wins', {})
 
@@ -96,7 +97,7 @@ export function DaysPage() {
   }
 
   const placedDays = new Set(Object.values(slots).filter((d): d is DayOfWeek => d !== null))
-  const tray = DAY_STICKERS.filter((s) => !placedDays.has(s.day))
+  const tray = set.stickers.filter((s) => !placedDays.has(s.day))
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -128,7 +129,7 @@ export function DaysPage() {
       >
         {SLOTS.map(({ id, label }) => {
           const dayInSlot = slots[id]
-          const sticker = dayInSlot ? DAY_STICKERS.find((s) => s.day === dayInSlot) : undefined
+          const sticker = dayInSlot ? set.stickers.find((s) => s.day === dayInSlot) : undefined
           return (
             <button
               key={id}
@@ -165,7 +166,13 @@ export function DaysPage() {
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap justify-center gap-3" role="group" aria-label="Day tray">
+      <div className="mt-3 flex justify-center">
+        <CBCaption rot={1.5} color={CB.paperHi}>
+          {set.emoji} {set.label} STICKERS
+        </CBCaption>
+      </div>
+
+      <div className="mt-3 flex flex-wrap justify-center gap-3" role="group" aria-label="Day tray" data-sticker-set={set.id}>
         {tray.map((s) => (
           <button
             key={s.day}

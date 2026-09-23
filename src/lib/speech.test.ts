@@ -9,6 +9,7 @@ class FakeUtterance {
   pitch = 1
   lang = ''
   voice: SpeechSynthesisVoice | null = null
+  onstart: (() => void) | null = null
   constructor(text: string) {
     this.text = text
   }
@@ -35,7 +36,7 @@ describe('speechAvailable', () => {
     expect(speechAvailable(null)).toBe(false)
   })
 
-  it('is true when a synth is given and SpeechSynthesisUtterance is injected', () => {
+  it('stays false in jsdom even with a synth (no global SpeechSynthesisUtterance)', () => {
     const synth = fakeSynth()
     // speechAvailable only checks for a resolvable synth + a global SpeechSynthesisUtterance;
     // in jsdom the global is absent, so even with a synth it stays false.
@@ -139,5 +140,27 @@ describe('stopSpeaking', () => {
   it('is safe without a synth', () => {
     expect(() => stopSpeaking(null)).not.toThrow()
     expect(() => stopSpeaking()).not.toThrow()
+  })
+})
+
+describe('speak onStart', () => {
+  it('fires onStart only when the utterance actually starts, not when it is queued', () => {
+    const synth = fakeSynth()
+    const onStart = vi.fn()
+    const utteranceCtor = FakeUtterance as unknown as new (text: string) => SpeechSynthesisUtterance
+    expect(speak('hello', { enabled: true, synth, utteranceCtor, onStart })).toBe(true)
+    expect(onStart).not.toHaveBeenCalled() // queued, not started
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onstart?.()
+    expect(onStart).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not fire onStart when disabled', () => {
+    const synth = fakeSynth()
+    const onStart = vi.fn()
+    const utteranceCtor = FakeUtterance as unknown as new (text: string) => SpeechSynthesisUtterance
+    expect(speak('hello', { enabled: false, synth, utteranceCtor, onStart })).toBe(false)
+    expect(synth.speak).not.toHaveBeenCalled()
+    expect(onStart).not.toHaveBeenCalled()
   })
 })

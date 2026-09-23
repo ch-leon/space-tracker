@@ -157,7 +157,7 @@ describe('FamilyHqPage', () => {
     expect(within(group).getByRole('button', { name: /auto/i })).toHaveAttribute('aria-pressed', 'true')
 
     enterParentMode()
-    const spaceButton = within(group).getByRole('button', { name: /🪐 SPACE/ })
+    const spaceButton = within(group).getByRole('button', { name: /^🪐 SPACE$/ })
     await user.click(spaceButton)
 
     expect(spaceButton).toHaveAttribute('aria-pressed', 'true')

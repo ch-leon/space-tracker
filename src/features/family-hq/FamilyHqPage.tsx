@@ -6,7 +6,7 @@ import { dowOf, todayIso } from '../../lib/date'
 import { earnedForChildOnDay } from '../../lib/stars'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import { HeroEditorModal } from './HeroEditorModal'
-import { STICKER_SETS } from '../days/dayStickers'
+import { resolveStickerSet, STICKER_SETS } from '../days/dayStickers'
 import type { Activity, Child, MiniAppId } from '../../types'
 
 type Tab = 'heroes' | 'activities' | 'miniapps'
@@ -23,6 +23,7 @@ export function FamilyHqPage() {
     useFamily()
   const { parentMode, enabledMiniApps, toggleMiniApp, stickerSeason, setStickerSeason } = useAppSettings()
   const [tab, setTab] = useState<Tab>('heroes')
+  const autoSet = resolveStickerSet('auto')
 
   const [heroModal, setHeroModal] = useState<{ open: boolean; editing?: Child }>({ open: false })
   const [activityModal, setActivityModal] = useState<{ open: boolean; editing?: Activity }>({ open: false })
@@ -207,7 +208,7 @@ export function FamilyHqPage() {
               onClick={() => setStickerSeason('auto')}
               className={`border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === 'auto' ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
             >
-              AUTO · BY MONTH
+              AUTO · {autoSet.emoji} {autoSet.label}
             </button>
             {STICKER_SETS.map((set) => (
               <button

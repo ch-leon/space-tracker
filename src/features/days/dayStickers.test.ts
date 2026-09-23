@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CB } from '../../design-system'
-import { DAY_STICKERS, resolveStickerSet, STICKER_SETS } from './dayStickers'
+import { AUTO_SET_BY_MONTH, DAY_STICKERS, resolveStickerSet, STICKER_SETS } from './dayStickers'
 import { DAYS } from '../../types'
 
 const CB_ACCENT_COLORS: readonly string[] = [CB.red, CB.orange, CB.yellow, CB.green, CB.blue, CB.purple, CB.pink]
@@ -35,9 +35,19 @@ describe('resolveStickerSet', () => {
     expect(resolveStickerSet('nonexistent')).toBe(STICKER_SETS[0])
   })
 
-  it('auto rotates deterministically by calendar month', () => {
-    expect(resolveStickerSet('auto', new Date(2026, 0, 1))).toBe(STICKER_SETS[0])
-    expect(resolveStickerSet('auto', new Date(2026, 5, 1))).toBe(STICKER_SETS[5 % STICKER_SETS.length])
-    expect(resolveStickerSet('auto', new Date(2026, 5, 17))).toBe(resolveStickerSet('auto', new Date(2026, 5, 3)))
+  it('auto follows the calendar month table: AU autumn (Mar–May) shows AUTUMN, June shows CLASSIC', () => {
+    expect(resolveStickerSet('auto', new Date(2026, 2, 1)).id).toBe('autumn')
+    expect(resolveStickerSet('auto', new Date(2026, 3, 15)).id).toBe('autumn')
+    expect(resolveStickerSet('auto', new Date(2026, 4, 31)).id).toBe('autumn')
+    expect(resolveStickerSet('auto', new Date(2026, 5, 17)).id).toBe('classic')
+  })
+
+  it('auto is deterministic within a month and every month maps to a registered set', () => {
+    expect(AUTO_SET_BY_MONTH).toHaveLength(12)
+    for (let m = 0; m < 12; m++) {
+      const set = resolveStickerSet('auto', new Date(2026, m, 1))
+      expect(STICKER_SETS).toContain(set)
+      expect(resolveStickerSet('auto', new Date(2026, m, 28))).toBe(set)
+    }
   })
 })

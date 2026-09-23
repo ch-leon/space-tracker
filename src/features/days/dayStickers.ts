@@ -1,13 +1,13 @@
 import { CB } from '../../design-system'
-import type { DayOfWeek } from '../../types'
+import type { DayOfWeek, StickerSeason, StickerSetId } from '../../types'
+
+export type { StickerSeason, StickerSetId } from '../../types'
 
 export interface DaySticker {
   day: DayOfWeek
   emoji: string
   color: string
 }
-
-export type StickerSetId = 'classic' | 'space' | 'autumn' | 'birthday'
 
 export interface StickerSet {
   id: StickerSetId
@@ -71,13 +71,30 @@ export const STICKER_SETS: readonly StickerSet[] = [
 /** Kept as an alias so existing call sites (and imports) don't break. */
 export const DAY_STICKERS: readonly DaySticker[] = STICKER_SETS[0].stickers
 
-export type StickerSeason = 'auto' | StickerSetId
+/** Month → set for `auto` (index 0 = January). Autumn is pinned to the Australian autumn
+ * (Mar–May); the other sets rotate through the remaining months so no set goes stale. */
+export const AUTO_SET_BY_MONTH: readonly StickerSetId[] = [
+  'space', // Jan
+  'birthday', // Feb
+  'autumn', // Mar
+  'autumn', // Apr
+  'autumn', // May
+  'classic', // Jun
+  'space', // Jul
+  'birthday', // Aug
+  'classic', // Sep
+  'space', // Oct
+  'birthday', // Nov
+  'classic', // Dec
+]
 
-/** Resolves a season preference to a concrete sticker set. `'auto'` rotates deterministically
- * by calendar month; an explicit id returns that set, falling back to classic if unknown. */
+function setById(id: StickerSetId): StickerSet {
+  return STICKER_SETS.find((s) => s.id === id) ?? STICKER_SETS[0]
+}
+
+/** Resolves a season preference to a concrete sticker set. `'auto'` follows the calendar
+ * month table above; an explicit id returns that set, falling back to classic if unknown. */
 export function resolveStickerSet(season: StickerSeason, date: Date = new Date()): StickerSet {
-  if (season === 'auto') {
-    return STICKER_SETS[date.getMonth() % STICKER_SETS.length]
-  }
-  return STICKER_SETS.find((s) => s.id === season) ?? STICKER_SETS[0]
+  if (season === 'auto') return setById(AUTO_SET_BY_MONTH[date.getMonth()])
+  return setById(season)
 }

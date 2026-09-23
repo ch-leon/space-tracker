@@ -15,6 +15,9 @@ export interface SpeakOptions {
   synth?: SpeechSynthLike | null
   /** Injectable utterance constructor — jsdom has no global SpeechSynthesisUtterance. */
   utteranceCtor?: new (text: string) => SpeechSynthesisUtterance
+  /** Fires when the browser actually starts speaking (not merely when queued). Browsers may
+   *  silently drop an utterance queued outside a user gesture — use this for one-shot flags. */
+  onStart?: () => void
 }
 
 function defaultSynth(): SpeechSynthLike | null {
@@ -61,6 +64,10 @@ export function speak(text: string, opts: SpeakOptions): boolean {
   const utterance = new Ctor(text)
   utterance.rate = 0.9
   utterance.pitch = 1.1
+  if (opts.onStart) {
+    const onStart = opts.onStart
+    utterance.onstart = () => onStart()
+  }
 
   const voice = pickVoice(synth.getVoices())
   if (voice) {

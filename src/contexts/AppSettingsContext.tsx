@@ -1,11 +1,11 @@
 /* eslint-disable react-refresh/only-export-components -- context module exports a provider + hook by design */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { DayOfWeek, MiniAppId } from '../types'
+import type { DayOfWeek, MiniAppId, StickerSeason } from '../types'
 import { usePersistentState } from '../lib/storage'
 import { dowOf } from '../lib/date'
 import { hashStr } from '../lib/hash'
 import { CBSound } from '../lib/audio'
-import type { StickerSeason } from '../features/days/dayStickers'
+import { stopSpeaking } from '../lib/speech'
 
 interface AppSettingsValue {
   selectedDay: DayOfWeek
@@ -45,6 +45,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     CBSound.enabled = soundEnabled
+    // Speech is behind the same toggle: muting must also cut an utterance in flight.
+    if (!soundEnabled) stopSpeaking()
   }, [soundEnabled])
 
   const toggleMiniApp = useCallback(

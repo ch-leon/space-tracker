@@ -3,14 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DaysPage, DAYS_TUTORIAL_TEXT } from './DaysPage'
 import { AppProviders } from '../../contexts/AppProviders'
 import { speak, stopSpeaking } from '../../lib/speech'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { resolveStickerSet, STICKER_SETS } from './dayStickers'
 import type { Child } from '../../types'
 
 vi.mock('../../lib/speech', () => ({
-  speak: vi.fn(() => true),
+  speak: vi.fn(),
   stopSpeaking: vi.fn(),
   speechAvailable: vi.fn(() => false),
 }))
+
+// Default fake: behaves like a browser that really speaks — queues (true) and starts (onStart).
+const speakAndStart = (_text: string, opts: { onStart?: () => void }) => {
+  opts.onStart?.()
+  return true
+}
+// A muted/blocked browser: nothing queued, nothing started.
+const speakDropped = () => false
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
 const CHILD_B: Child = { id: 'kidB', name: 'Bo', avatar: 'data:,', color: '#d6532b' }
@@ -46,10 +55,10 @@ function confettiIsShowing(container: HTMLElement) {
 
 beforeEach(() => {
   localStorage.clear()
+  vi.mocked(speak).mockReset()
+  vi.mocked(speak).mockImplementation(speakAndStart)
   vi.useFakeTimers()
   vi.setSystemTime(FIXED_TODAY)
-  vi.mocked(speak).mockClear()
-  vi.mocked(speak).mockReturnValue(true)
   vi.mocked(stopSpeaking).mockClear()
 })
 
@@ -83,6 +92,16 @@ describe('DaysPage', () => {
     tapTray('Tue')
     tapSlot(/yesterday slot/i)
     expect(screen.getByRole('button', { name: /yesterday slot, empty/i })).toBeInTheDocument() // nothing was placed
+  })
+
+  it('lifting a placed sticker back out speaks its name (it is a pick too)', () => {
+    seed()
+    renderPage()
+    tapTray('Tue')
+    tapSlot(/yesterday slot/i)
+    vi.mocked(speak).mockClear()
+    tapSlot(/yesterday slot, Tue/i) // nothing held → lifts Tue back out
+    expect(speak).toHaveBeenCalledWith('Tuesday', expect.objectContaining({ enabled: true }))
   })
 
   it('tapping a filled slot with nothing held lifts it back to the tray', () => {
@@ -280,7 +299,7 @@ describe('DaysPage', () => {
     }
   })
 
-  it('does not speak on a wrong board', () => {
+  it('does not speak a win sentence on a wrong board', () => {
     seed()
     renderPage()
     tapTray('Mon') // wrong — should be Tue
@@ -362,7 +381,7 @@ describe('DaysPage — first-run spoken tutorial', () => {
   it('with sound off, speaks with enabled:false and does not persist the flag', () => {
     localStorage.setItem('st_sound', 'false')
     seed()
-    vi.mocked(speak).mockReturnValue(false) // reflects the real contract: nothing was actually queued
+    vi.mocked(speak).mockImplementation(speakDropped) // real contract: nothing queued, onStart never fires
     renderPage()
     const tutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)
     expect(tutorialCalls).toHaveLength(1)
@@ -390,6 +409,56 @@ describe('DaysPage — first-run spoken tutorial', () => {
     tapSlot(/yesterday slot/i)
     expect(screen.getByRole('button', { name: /yesterday slot, Tue/i })).toBeInTheDocument()
     expect(screen.queryByTitle('Tue')).not.toBeInTheDocument()
+  })
+
+  it('does not burn the flag when the browser queues but never starts the utterance (iOS/no-gesture)', () => {
+    seed()
+    vi.mocked(speak).mockImplementation(() => true) // queued, but onStart never fires
+    renderPage()
+    expect(vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)).toHaveLength(1)
+    expect(localStorage.getItem('st_days_tutorial_spoken') ?? '{}').not.toContain('kidA')
+  })
+
+  it('mute → unmute retries the tutorial once and then persists it', () => {
+    localStorage.setItem('st_sound', 'false')
+    seed()
+    vi.mocked(speak).mockImplementation(speakDropped)
+    let settings: ReturnType<typeof useAppSettings> | null = null
+    function Harness() {
+      settings = useAppSettings()
+      return <DaysPage />
+    }
+    render(
+      <AppProviders>
+        <Harness />
+      </AppProviders>,
+    )
+    expect(localStorage.getItem('st_days_tutorial_spoken') ?? '{}').not.toContain('kidA')
+    vi.mocked(speak).mockImplementation(speakAndStart)
+    act(() => settings!.setSoundEnabled(true))
+    const tutorialCalls = vi.mocked(speak).mock.calls.filter(([text]) => text === DAYS_TUTORIAL_TEXT)
+    expect(tutorialCalls).toHaveLength(2) // one muted attempt, one real
+    expect(tutorialCalls[1][1]).toEqual(expect.objectContaining({ enabled: true }))
+    expect(JSON.parse(localStorage.getItem('st_days_tutorial_spoken')!)).toEqual({ kidA: true })
+  })
+
+  it('muting mid-tutorial cuts the voice (stopSpeaking) without burning a later retry', () => {
+    seed()
+    vi.mocked(speak).mockImplementation(() => true) // speaking has been queued, not yet started
+    let settings: ReturnType<typeof useAppSettings> | null = null
+    function Harness() {
+      settings = useAppSettings()
+      return <DaysPage />
+    }
+    render(
+      <AppProviders>
+        <Harness />
+      </AppProviders>,
+    )
+    vi.mocked(stopSpeaking).mockClear()
+    act(() => settings!.setSoundEnabled(false))
+    expect(stopSpeaking).toHaveBeenCalled()
+    expect(localStorage.getItem('st_days_tutorial_spoken') ?? '{}').not.toContain('kidA')
   })
 
   it('calls stopSpeaking on unmount so leaving the page cuts the voice', () => {

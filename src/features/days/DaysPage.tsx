@@ -19,6 +19,9 @@ const SLOTS: { id: SlotId; label: string }[] = [
 
 const WIN_STARS = 5
 
+// Fixed 3-letter months for the postcard stamp — ICU short months vary by runtime ("SEPT").
+const MONTHS_SHORT = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'] as const
+
 // Pre-reader onboarding (issue #86): a short Yesterday/Today/Tomorrow tutorial, spoken
 // once per child profile. Exported so the test suite can assert on the exact text.
 export const DAYS_TUTORIAL_TEXT = 'Put the days in order! Yesterday, today, tomorrow. Tap a sticker, then tap a box.'
@@ -50,10 +53,10 @@ export function DaysPage() {
   const answer = useMemo(() => yesterdayTodayTomorrow(), [])
   // The postcard's date stamp — computed once so it doesn't drift across a re-render
   // mid-session (e.g. a check that lands right on a local-midnight boundary).
-  const dateStamp = useMemo(
-    () => `${dowOf().toUpperCase()} · ${new Date().getDate()} ${new Date().toLocaleString('en-AU', { month: 'short' }).toUpperCase()}`,
-    [],
-  )
+  const dateStamp = useMemo(() => {
+    const now = new Date()
+    return `${dowOf(now).toUpperCase()} · ${now.getDate()} ${MONTHS_SHORT[now.getMonth()]}`
+  }, [])
   const date = todayIso()
   const alreadyWonToday = playerId ? (daysWins[date] ?? []).includes(playerId) : false
 
@@ -69,13 +72,14 @@ export function DaysPage() {
     if (tutorialSpoken[playerId]) return
     if (tutorialAttemptRef.current.get(playerId) === soundEnabled) return
     tutorialAttemptRef.current.set(playerId, soundEnabled)
-    const spoken = speak(DAYS_TUTORIAL_TEXT, { enabled: soundEnabled })
-    // Only burn the flag when something was actually queued — sound off (or speech
-    // unavailable) must not mark the tutorial as delivered, so turning sound on later
-    // still speaks it once (the "skip/mute via sound toggle" behaviour).
-    if (spoken) {
-      setTutorialSpoken((prev) => ({ ...prev, [playerId]: true }))
-    }
+    // Burn the flag only when the browser actually STARTS speaking (`onStart`), never on
+    // queueing: sound off / speech unavailable / an utterance silently dropped outside a user
+    // gesture (iOS, Chrome without activation) must not mark the tutorial as delivered, so it
+    // still plays once on a later visit (the "skip/mute via sound toggle" behaviour).
+    speak(DAYS_TUTORIAL_TEXT, {
+      enabled: soundEnabled,
+      onStart: () => setTutorialSpoken((prev) => ({ ...prev, [playerId]: true })),
+    })
   }, [playerId, soundEnabled, tutorialSpoken, setTutorialSpoken])
 
   // Leaving the Days page mid-utterance shouldn't keep talking over whatever screen
@@ -124,10 +128,11 @@ export function DaysPage() {
       speak(fullDayName(held), { enabled: soundEnabled })
       checkBoard(next)
     } else if (current) {
-      // Nothing held — tapping a filled slot lifts it back out.
+      // Nothing held — tapping a filled slot lifts it back out (a pick, so say its name).
       setSlots((prev) => ({ ...prev, [slotId]: null }))
       setHeld(current)
       setStatus('idle')
+      speak(fullDayName(current), { enabled: soundEnabled })
     }
   }
 

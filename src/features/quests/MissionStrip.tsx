@@ -2,9 +2,20 @@ import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import { CBCaption, CBCompanionJourney, MC, mcPanel, type CompanionTraveler } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import { dowOf } from '../../lib/date'
+import { hashStr } from '../../lib/hash'
 import { newlyPassedMilestones } from '../../lib/journey'
 import { clipFor, locoClipFor, speciesFor } from '../creature/species'
 import type { Child, DayOfWeek } from '../../types'
+
+const SPARKLE_COUNT = 6
+
+/** Deterministic star scatter for a given context — stable across re-renders (no jitter). */
+function victorySparkles(context: string): { left: number; top: number }[] {
+  return Array.from({ length: SPARKLE_COUNT }, (_, i) => {
+    const h = hashStr(`${context}:${i}`)
+    return { left: 8 + (h % 84), top: 10 + (Math.floor(h / 84) % 70) }
+  })
+}
 
 const DAY_NAMES: Record<string, string> = {
   Mon: 'MONDAY',
@@ -75,6 +86,7 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
   }
 
   const victory = stats.pct >= 100
+  const sparkles = useMemo(() => (victory ? victorySparkles(context) : []), [victory, context])
 
   const journeyTravelers: CompanionTraveler[] = useMemo(
     () =>
@@ -101,10 +113,31 @@ export const MissionStrip = forwardRef<HTMLElement, MissionStripProps>(function 
       data-victory={victory || undefined}
       className="relative h-28 overflow-hidden sm:h-36"
       style={mcPanel({
-        background: victory ? '#e8f6ff' : MC.paper,
+        background: victory ? MC.warm : MC.paper,
       })}
     >
       <CBCompanionJourney key={context} travelers={journeyTravelers} pathCenter="58%" />
+
+      {victory && (
+        <div aria-hidden className="pointer-events-none absolute inset-0" data-testid="victory-sparkles">
+          {sparkles.map((s, i) => (
+            <span
+              key={i}
+              className="absolute font-display leading-none"
+              style={{
+                left: `${s.left}%`,
+                top: `${s.top}%`,
+                fontSize: 14,
+                color: MC.gold,
+                animation: 'cb-victory-sparkle 2.4s ease-in-out infinite',
+                animationDelay: `${i * 0.4}s`,
+              }}
+            >
+              ★
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="pointer-events-none absolute left-2 top-2">
         <CBCaption rot={-1.5} style={{ fontSize: 13, padding: '3px 10px' }}>

@@ -2,8 +2,11 @@ import { CB, type CBSpriteClip } from '../../design-system'
 
 /**
  * Static species catalog — starters (first-run picker) + collection unlocks.
- * Sheet PNGs live at public/sprites/<key>/<clip>.png; until they exist,
- * CBSprite renders the species emoji fallback.
+ * Sheet PNGs live at public/sprites/<key>/<clip>.png. A species mid-production (art not
+ * fully painted yet) declares `authored` so clipFor()/locoClipFor() route unpainted clips
+ * to idle instead of a src that 404s — CBSprite only falls back to the species emoji when
+ * a *requested* sheet fails to load, so an honest `authored` list is what keeps a species
+ * looking good (idle) rather than broken (emoji) at moments like victory.
  *
  * Production packs (Mechanical Companions bible) are 128×128 × 8-frame strips.
  * Legacy elemental starters remain 32×32 × 4 for old saves / emoji placeholders.
@@ -25,9 +28,23 @@ export interface CreatureSpecies {
   emoji: string
   /** Card accent — one of the CB palette colors. */
   color: string
+  /**
+   * Metadata for every clip name, always fully populated by careClips() — this is a
+   * catalog of what a clip *would* look like, not proof the PNG exists on disk. Use
+   * `authored` (below) to know which of these are real; use clipFor()/isClipAuthored()
+   * rather than indexing this directly when you need an honest answer.
+   */
   clips: Record<ClipName, CBSpriteClip>
   /** Optional locomotion strips (run / jump). Missing → locoClipFor falls back to idle. */
   loco?: Partial<Record<LocoClipName, CBSpriteClip>>
+  /**
+   * Clip/loco names whose sheets actually exist on disk (matches the species' manifest.json
+   * `missingClips`/authored set). When present, clipFor()/locoClipFor() fall back to idle for
+   * any name not listed here, even though `clips`/`loco` declare metadata for every name.
+   * When absent, every declared clip is treated as authored — this keeps fully-painted packs
+   * (sabertiger) and legacy emoji-placeholder species (ember/splash/sprout/zappy) unchanged.
+   */
+  authored?: readonly (ClipName | LocoClipName)[]
 }
 
 type FrameMeta = { frameWidth: number; frameHeight: number; frameCount: number }
@@ -75,6 +92,8 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     color: '#1E7AD4',
     clips: careClips('gearwolf', MC),
     loco: locoClips('gearwolf', MC, ['run']),
+    // Matches public/sprites/gearwolf/manifest.json — only idle + run are painted so far.
+    authored: ['idle', 'run'],
   },
   {
     key: 'ember',
@@ -135,12 +154,28 @@ export function allSpecies(): readonly CreatureSpecies[] {
   return ALL_SPECIES
 }
 
-/** Clip lookup with idle fallback so features never crash on not-yet-authored art. */
+/**
+ * True when `species` has a real sheet for `name` on disk. Species without an `authored`
+ * list are treated as fully painted (legacy + fully-shipped packs); species that declare
+ * one (e.g. gearwolf) are honest about what's still missing.
+ */
+export function isClipAuthored(species: CreatureSpecies, name: ClipName | LocoClipName): boolean {
+  return species.authored ? species.authored.includes(name) : true
+}
+
+/**
+ * Clip lookup with idle fallback so features never crash — or degrade to the emoji
+ * fallback mid-celebration — on not-yet-authored art. `clips` catalogs metadata for
+ * every clip name, but only `authored` names are real sheets; anything else resolves
+ * to idle even though `species.clips[name]` itself is defined.
+ */
 export function clipFor(species: CreatureSpecies, name: ClipName): CBSpriteClip {
+  if (!isClipAuthored(species, name)) return species.clips.idle
   return species.clips[name] ?? species.clips.idle
 }
 
 /** Locomotion clip; falls back to idle when run/jump is not authored yet. */
 export function locoClipFor(species: CreatureSpecies, name: LocoClipName): CBSpriteClip {
+  if (!isClipAuthored(species, name)) return species.clips.idle
   return species.loco?.[name] ?? species.clips.idle
 }

@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MissionStrip } from './MissionStrip'
 import { CBSound } from '../../lib/audio'
 import { dowOf } from '../../lib/date'
+import { MC } from '../../design-system'
+
+// jsdom normalises inline hex colors to rgb() when read back via el.style.background.
+function hexToRgb(hex: string): string {
+  const n = hex.replace('#', '')
+  const r = parseInt(n.slice(0, 2), 16)
+  const g = parseInt(n.slice(2, 4), 16)
+  const b = parseInt(n.slice(4, 6), 16)
+  return `rgb(${r}, ${g}, ${b})`
+}
 
 vi.mock('../../lib/audio', () => ({ CBSound: { play: vi.fn() } }))
 
@@ -133,7 +143,7 @@ describe('MissionStrip', () => {
     expect(screen.getByTestId('journey-goal')).toBeInTheDocument()
   })
 
-  it('marks victory when pct hits 100', () => {
+  it('marks victory when pct hits 100, tints the panel MC.warm, and shows 6 sparkles', () => {
     render(
       <MissionStrip
         selectedDay={dowOf()}
@@ -142,6 +152,43 @@ describe('MissionStrip', () => {
         stats={{ pct: 100 }}
       />,
     )
-    expect(screen.getByRole('region')).toHaveAttribute('data-victory')
+    const region = screen.getByRole('region')
+    expect(region).toHaveAttribute('data-victory')
+    expect(region.style.background).toBe(hexToRgb(MC.warm))
+    const sparkles = screen.getByTestId('victory-sparkles')
+    expect(sparkles).toHaveAttribute('aria-hidden')
+    expect(within(sparkles).getAllByText('★')).toHaveLength(6)
+  })
+
+  it('shows no victory chrome below 100%', () => {
+    render(
+      <MissionStrip
+        selectedDay={dowOf()}
+        filteredChild={undefined}
+        travelers={travelers.map((t) => ({ ...t, pct: 60 }))}
+        stats={{ pct: 60 }}
+      />,
+    )
+    const region = screen.getByRole('region')
+    expect(region).not.toHaveAttribute('data-victory')
+    expect(region.style.background).toBe(hexToRgb(MC.paper))
+    expect(screen.queryByTestId('victory-sparkles')).toBeNull()
+  })
+
+  it('audit #77: at victory, a gearwolf traveler still shows its idle sheet, not a missing celebrate clip', () => {
+    render(
+      <MissionStrip
+        selectedDay={dowOf()}
+        filteredChild={undefined}
+        travelers={[{ child: crew[1], speciesKey: 'gearwolf', pct: 100 }]}
+        stats={{ pct: 100 }}
+      />,
+    )
+    const traveler = screen.getByTestId('journey-traveler')
+    // CBSprite always renders a hidden probe <img src={clip.src}> regardless of load
+    // state — that src is the observable proof of which clip resolved.
+    const img = within(traveler).getByAltText('', { exact: true }) as HTMLImageElement
+    expect(img.src).toContain('/sprites/gearwolf/idle.png')
+    expect(img.src).not.toContain('celebrate')
   })
 })

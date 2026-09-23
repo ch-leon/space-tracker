@@ -4,6 +4,7 @@ import {
   COLLECTION_SPECIES,
   STARTER_SPECIES,
   clipFor,
+  isClipAuthored,
   locoClipFor,
   speciesFor,
 } from './species'
@@ -59,5 +60,33 @@ describe('starter species registry', () => {
     // @ts-expect-error — deliberately deleting to simulate missing art
     delete stripped.clips.celebrate
     expect(clipFor(stripped, 'celebrate')).toBe(stripped.clips.idle)
+  })
+
+  describe('authored-clip fallback (audit #77)', () => {
+    it('isClipAuthored reflects the gearwolf manifest: idle + run painted, celebrate not', () => {
+      const wolf = speciesFor('gearwolf')
+      expect(isClipAuthored(wolf, 'celebrate')).toBe(false)
+      expect(isClipAuthored(wolf, 'idle')).toBe(true)
+      expect(isClipAuthored(wolf, 'run')).toBe(true)
+    })
+
+    it('clipFor resolves an unauthored gearwolf clip to the idle sheet, not a 404ing src', () => {
+      const wolf = speciesFor('gearwolf')
+      expect(clipFor(wolf, 'celebrate').src).toBe('/sprites/gearwolf/idle.png')
+      expect(clipFor(wolf, 'celebrate').src.endsWith('/gearwolf/idle.png')).toBe(true)
+    })
+
+    it('a fully-authored species (sabertiger) keeps its real celebrate clip', () => {
+      const saber = speciesFor('sabertiger')
+      expect(isClipAuthored(saber, 'celebrate')).toBe(true)
+      expect(clipFor(saber, 'celebrate').src.endsWith('/sabertiger/celebrate.png')).toBe(true)
+    })
+
+    it('a legacy species with no authored list is unaffected (behaviour unchanged)', () => {
+      const ember = speciesFor('ember')
+      expect(ember.authored).toBeUndefined()
+      expect(isClipAuthored(ember, 'celebrate')).toBe(true)
+      expect(clipFor(ember, 'celebrate').src.endsWith('/ember/celebrate.png')).toBe(true)
+    })
   })
 })

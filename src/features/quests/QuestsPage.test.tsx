@@ -153,6 +153,43 @@ describe('QuestsPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('the mission strip victory idle persists after the celebration is dismissed (audit #77)', () => {
+    vi.useFakeTimers()
+    const today = dowOf()
+    const task: Activity = {
+      id: 'only',
+      type: 'TASK',
+      title: 'Only Task',
+      icon: '⭐',
+      timeBlock: 'MORNING',
+      days: [today],
+      stars: 10,
+      assignees: ['kidA'],
+    }
+    seedFamily([task])
+    renderPage()
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: /who did only task/i })).getByRole('button', { name: /^ava /i }),
+    )
+    act(() => {
+      vi.advanceTimersByTime(LANDING_BEAT_MS)
+    })
+    const dialog = screen.getByRole('dialog', { name: /full star day/i })
+
+    // Before dismiss: the strip is already won.
+    const region = screen.getByRole('region', { name: /journey/i })
+    expect(region).toHaveAttribute('data-victory')
+    expect(screen.getByTestId('victory-sparkles')).toBeInTheDocument()
+
+    fireEvent.click(dialog)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // After dismiss: a kid who walks back later still sees the win — no text needed.
+    expect(region).toHaveAttribute('data-victory')
+    expect(screen.getByTestId('victory-sparkles')).toBeInTheDocument()
+  })
+
   it('refires the celebration when switching crew filter after dismiss (BAK-142)', () => {
     vi.useFakeTimers()
     const today = dowOf()

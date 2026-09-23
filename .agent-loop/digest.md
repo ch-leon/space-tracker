@@ -4,6 +4,17 @@ Append-only log of merges and holds. Each entry carries an undo line.
 
 ---
 
+## 2026-09-23 21:03 — 20260923-201411-days-pre-reader-polish — HELD (medium) · kill switch
+branch: leon/gh-83-86-days-pre-reader-polish → main · PR: https://github.com/ch-leon/space-tracker/pull/87 · head 8e9d0d8
+Days pre-reader polish: #83 spoken day names · #84 sticker seasons + Family HQ override · #85 first-win
+postcard / quiet replay · #86 once-per-child voice tutorial · lands C7 speech wrapper (#36).
+Checks: delivery:check / typecheck / lint / test 55 files·492 / build all exit 0. Fresh review: round 1 BLOCKED
+(B1 mute did not stop in-flight speech) → fixed → round 2 PASS. Risk medium, no panel, no outward actions.
+Blocker: `merge-policy-check.sh` → MERGE_BLOCKED autonomy_disabled (`.agent-loop/project.yml`
+auto_merge_enabled:false since 2026-09-07). Next step: Leon says "merge" (or flips the switch) → squash-merge;
+undo after merge: `git revert <squash-sha>`.
+iPad check owed: tutorial + day names by ear on a production build.
+
 ## 2026-07-01 · BAK-120 · Skeleton + design system — **HELD (checks_failed)**
 
 - **PR:** https://github.com/ch-leon/space-tracker/pull/1 (branch `leon/bak-120-1-skeleton-design-system`)

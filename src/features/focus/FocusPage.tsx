@@ -5,9 +5,12 @@ import { useStars } from '../../hooks/useStars'
 import { usePersistentState } from '../../lib/storage'
 import { dowOf, todayIso } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { CB, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, cbPanel } from '../../design-system'
+import { hashStr } from '../../lib/hash'
 import { RocketArt } from '../quests/RocketArt'
 import { formatClock, MISSION_MODES, type MissionMode } from './modes'
+
+const MODE_ICON_SIZES = ['text-2xl', 'text-3xl', 'text-4xl', 'text-5xl']
 
 type Phase = 'idle' | 'running' | 'paused' | 'done'
 
@@ -137,21 +140,46 @@ export function FocusPage() {
       </fieldset>
 
       <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
-        <legend className="mb-1 font-body text-sm font-bold">Mission length</legend>
-        <div className="flex gap-2" role="group" aria-label="Mission length">
-          {MISSION_MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => selectMode(m.id)}
-              aria-pressed={modeId === m.id}
-              className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-xs disabled:opacity-40 cb-raise ${modeId === m.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
-            >
-              {m.label}
-              <br />
-              {m.minutes}m/★{m.stars}
-            </button>
-          ))}
+        <legend className="mb-1 font-body text-sm font-bold">Mission</legend>
+        <div className="flex gap-2" role="group" aria-label="Mission">
+          {MISSION_MODES.map((m, i) => {
+            const selected = modeId === m.id
+            const tilt = (hashStr(m.id) % 5) - 2
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => selectMode(m.id)}
+                aria-pressed={selected}
+                aria-label={`${m.label} mission, ${m.minutes} minutes, ${m.stars} stars`}
+                data-mode={m.id}
+                style={{
+                  ...cbPanel({ background: m.color, padding: '10px 6px' }),
+                  transform: `rotate(${tilt}deg)${selected ? ' scale(1.06)' : ''}`,
+                  outline: selected ? `4px solid ${CB.ink}` : undefined,
+                  outlineOffset: selected ? 3 : undefined,
+                  opacity: selected ? undefined : 0.82,
+                }}
+                className="relative flex flex-1 flex-col items-center gap-1 font-display disabled:opacity-40 cb-raise"
+              >
+                <span aria-hidden className={`leading-none ${MODE_ICON_SIZES[i]}`}>
+                  {m.icon}
+                </span>
+                <CBBurst
+                  size={40 + i * 6}
+                  fill={CB.paperHi}
+                  textColor={CB.ink}
+                  text={`★${m.stars}`}
+                  fontSize={12 + i}
+                  spikes={8 + i * 2}
+                  rot={-6 + i * 4}
+                />
+                <span className="text-[10px] tracking-wide text-cb-ink">
+                  {m.label} · {m.minutes}m
+                </span>
+              </button>
+            )
+          })}
         </div>
       </fieldset>
 

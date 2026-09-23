@@ -1,10 +1,20 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FocusPage } from './FocusPage'
 import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { todayIso } from '../../lib/date'
+import { MISSION_MODES } from './modes'
 import type { Child } from '../../types'
+
+/** jsdom normalizes hex colors assigned via inline style to rgb(); accept either. */
+function hexToRgb(hex: string): string {
+  const n = parseInt(hex.slice(1), 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  return `rgb(${r}, ${g}, ${b})`
+}
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
 
@@ -163,5 +173,53 @@ describe('FocusPage', () => {
     const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
     expect(stats.totalStarsEarned).toBe(2)
     expect(stats.bonusByDate[todayIso()][CHILD_A.id]).toBe(2)
+  })
+
+  describe('comic mode panels (picture-first MICRO/QUICK/DEEP/HERO)', () => {
+    it('renders a distinct icon and a matching star stamp per mode', () => {
+      seed()
+      const { container } = renderPage()
+      const icons = MISSION_MODES.map((m) => {
+        const btn = container.querySelector(`[data-mode="${m.id}"]`) as HTMLElement
+        expect(btn).not.toBeNull()
+        expect(within(btn).getByText(m.icon)).toBeInTheDocument()
+        expect(within(btn).getByText(`★${m.stars}`)).toBeInTheDocument()
+        return m.icon
+      })
+      expect(new Set(icons).size).toBe(icons.length)
+    })
+
+    it('gives each mode button its own data-mode and inline background color token', () => {
+      seed()
+      const { container } = renderPage()
+      for (const m of MISSION_MODES) {
+        const btn = container.querySelector(`[data-mode="${m.id}"]`) as HTMLElement
+        expect(btn).not.toBeNull()
+        const bg = btn.style.background.toLowerCase()
+        expect(bg === m.color.toLowerCase() || bg === hexToRgb(m.color)).toBe(true)
+      }
+    })
+
+    it('marks only the selected mode pressed, with a visible outline', () => {
+      seed()
+      const { container } = renderPage()
+      const quickBtn = container.querySelector('[data-mode="quick"]') as HTMLElement
+      expect(quickBtn.getAttribute('aria-pressed')).toBe('true')
+      expect(quickBtn.style.outline).not.toBe('')
+
+      for (const id of ['micro', 'deep', 'hero']) {
+        const btn = container.querySelector(`[data-mode="${id}"]`) as HTMLElement
+        expect(btn.getAttribute('aria-pressed')).toBe('false')
+      }
+    })
+
+    it('keeps minutes and stars in the accessible name for every mode', () => {
+      seed()
+      renderPage()
+      expect(screen.getByRole('button', { name: /5 minutes, 2 stars/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /10 minutes, 4 stars/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /15 minutes, 6 stars/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /25 minutes, 10 stars/i })).toBeInTheDocument()
+    })
   })
 })

@@ -442,7 +442,7 @@ describe('DaysPage — first-run spoken tutorial', () => {
     expect(JSON.parse(localStorage.getItem('st_days_tutorial_spoken')!)).toEqual({ kidA: true })
   })
 
-  it('muting mid-tutorial cuts the voice (stopSpeaking) without burning a later retry', () => {
+  it('muting while the tutorial is queued (not yet started) cuts the voice and keeps the retry', () => {
     seed()
     vi.mocked(speak).mockImplementation(() => true) // speaking has been queued, not yet started
     let settings: ReturnType<typeof useAppSettings> | null = null

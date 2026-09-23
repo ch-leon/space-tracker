@@ -83,9 +83,13 @@ export function DaysPage() {
   }, [playerId, soundEnabled, tutorialSpoken, setTutorialSpoken])
 
   // Leaving the Days page mid-utterance shouldn't keep talking over whatever screen
-  // comes next.
+  // comes next. Clearing the attempt map lets a remount retry — this is what makes the
+  // tutorial audible under StrictMode's dev double-invoke (mount → cleanup → mount).
   useEffect(() => {
-    return () => stopSpeaking()
+    return () => {
+      stopSpeaking()
+      tutorialAttemptRef.current.clear()
+    }
   }, [])
 
   function checkBoard(next: Record<SlotId, DayOfWeek | null>) {

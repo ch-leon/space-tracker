@@ -4,6 +4,17 @@ Append-only log of merges and holds. Each entry carries an undo line.
 
 ---
 
+## 2026-09-23 21:46 — 20260923-202124-quests-victory-lucky — HELD (medium) · kill switch
+branch: leon/gh-77-78-quests-victory-lucky → main · PR: https://github.com/ch-leon/space-tracker/pull/89 · head c0a0264
+Quests polish: #77 victory idle audit (gearwolf fell to 🐺 emoji at 100% because celebrate.png was never painted →
+species `authored` + idle fallback, manifest drift test, MC.warm + mixHash sparkles) · #78 lucky-day stamp + coin
+reveal once per today. Review round 1 BLOCKED (slap cancelled by seen-marking re-render; sparkles clumped; goal
+rounding moved the streak threshold with no displayed goal) → fixed / reverted → round 2 PASS. #78 "friendly goal"
+recorded N/A (no goal numeral rendered since the MC reskin) — Leon's call if wanted. Checks: delivery:check /
+typecheck / lint / test 53 files·456 / build all exit 0. Risk medium, no panel, no outward actions.
+Blocker: `merge-policy-check.sh` → MERGE_BLOCKED autonomy_disabled. Next step: Leon says "merge" → squash-merge;
+undo after merge: `git revert <squash-sha>`.
+
 ## 2026-07-01 · BAK-120 · Skeleton + design system — **HELD (checks_failed)**
 
 - **PR:** https://github.com/ch-leon/space-tracker/pull/1 (branch `leon/bak-120-1-skeleton-design-system`)

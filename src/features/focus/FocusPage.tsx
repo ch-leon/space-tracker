@@ -35,7 +35,7 @@ export function FocusPage() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [remainingMs, setRemainingMs] = useState(0)
   const [showConfetti, setShowConfetti] = useState(false)
-  const [celebrateSignal, setCelebrateSignal] = useState(0)
+  const [wins, setWins] = useState<Record<string, number>>({})
   const [log, setLog] = usePersistentState<LogEntry[]>('st_focus_log', [])
 
   const endsAtRef = useRef<number | null>(null)
@@ -59,9 +59,9 @@ export function FocusPage() {
     endsAtRef.current = null
     setRemainingMs(0)
     setPhase('done')
-    setCelebrateSignal((n) => n + 1)
     CBSound.play('fanfare')
     if (pilotId) {
+      setWins((w) => ({ ...w, [pilotId]: (w[pilotId] ?? 0) + 1 }))
       stars.addBonusStars(pilotId, mode.stars, dowOf(), todayIso())
       setLog((prev) =>
         [{ pilotId, modeId, minutes: mode.minutes, stars: mode.stars, at: new Date().toISOString() }, ...prev].slice(0, 6),
@@ -148,7 +148,7 @@ export function FocusPage() {
                 child={c}
                 size={44}
                 ring={pilotId === c.id ? CB.yellow : undefined}
-                celebrateSignal={pilotId === c.id ? celebrateSignal : 0}
+                celebrateSignal={wins[c.id] ?? 0}
               />
             </button>
           ))}
@@ -172,9 +172,16 @@ export function FocusPage() {
                 style={{
                   ...cbPanel({ background: m.color, padding: '10px 6px' }),
                   transform: `rotate(${tilt}deg)${selected ? ' scale(1.06)' : ''}`,
-                  outline: selected ? `4px solid ${CB.ink}` : undefined,
-                  outlineOffset: selected ? 3 : undefined,
-                  opacity: selected ? undefined : 0.82,
+                  // A boxShadow ring (not outline) so it never masks the native
+                  // :focus-visible outline; keeps cbPanel's own offset shadow as the
+                  // last layer so the panel doesn't go flat when selected.
+                  boxShadow: selected
+                    ? `0 0 0 4px ${CB.paperHi}, 0 0 0 8px ${CB.ink}, 5px 5px 0 0 ${CB.ink}`
+                    : undefined,
+                  // Only dim unselected modes while idle — once a mission is running,
+                  // dimming comes solely from disabled:opacity-40, so the selected
+                  // mode never ends up fainter than the ones you can't pick anymore.
+                  opacity: !selected && phase === 'idle' ? 0.82 : undefined,
                 }}
                 className="relative flex flex-1 flex-col items-center gap-1 font-display disabled:opacity-40 cb-raise"
               >
@@ -221,14 +228,14 @@ export function FocusPage() {
           )}
         </div>
         <div
-          className="relative mx-auto mt-4 h-4 w-full max-w-xs overflow-hidden border-[3px] border-cb-ink"
+          className="relative mx-auto mt-4 h-4 w-full max-w-xs border-[3px] border-cb-ink"
           style={{ background: `${CB.paperHi}33` }}
-          data-progress={fillPercent}
           role="progressbar"
-          aria-label={`Mission progress ${fillPercent} percent`}
+          aria-label="Mission progress"
           aria-valuenow={fillPercent}
           aria-valuemin={0}
           aria-valuemax={100}
+          aria-valuetext={`${fillPercent} percent`}
         >
           {/* Wake fill — dual-encodes progress with the rocket's position so a pre-reader
               can read "more yellow = more done" without the MM:SS digits. scaleX (never

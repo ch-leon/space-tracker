@@ -5,6 +5,7 @@ import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { todayIso } from '../../lib/date'
 import { MISSION_MODES } from './modes'
+import { CB } from '../../design-system'
 import type { Child } from '../../types'
 
 /** jsdom normalizes hex colors assigned via inline style to rgb(); accept either. */
@@ -217,12 +218,18 @@ describe('FocusPage', () => {
       }
     })
 
-    it('marks only the selected mode pressed, with a visible outline', () => {
+    it('marks only the selected mode pressed, with a visible selection ring (not the keyboard focus outline)', () => {
       seed()
       const { container } = renderPage()
       const quickBtn = container.querySelector('[data-mode="quick"]') as HTMLElement
       expect(quickBtn.getAttribute('aria-pressed')).toBe('true')
-      expect(quickBtn.style.outline).not.toBe('')
+      const boxShadow = quickBtn.style.boxShadow.toLowerCase()
+      expect(boxShadow).not.toBe('')
+      expect(boxShadow.includes(CB.ink.toLowerCase()) || boxShadow.includes(hexToRgb(CB.ink))).toBe(true)
+      // Distinguishes the new double-ring selection style from cbPanel's own base
+      // offset shadow (which every button — selected or not — already carries and
+      // has no 8px layer), so this actually fails without the fix.
+      expect(boxShadow).toContain('8px')
 
       for (const id of ['micro', 'deep', 'hero']) {
         const btn = container.querySelector(`[data-mode="${id}"]`) as HTMLElement
@@ -238,18 +245,33 @@ describe('FocusPage', () => {
       expect(screen.getByRole('button', { name: /15 minutes, 6 stars/i })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /25 minutes, 10 stars/i })).toBeInTheDocument()
     })
+
+    it('dims unselected modes only while idle, not once a mission is running', () => {
+      seed()
+      const { container } = renderPage()
+      click(/launch/i)
+
+      for (const m of MISSION_MODES) {
+        const btn = container.querySelector(`[data-mode="${m.id}"]`) as HTMLElement
+        // Once running, dimming comes only from the disabled: className — no inline
+        // opacity should linger and out-dim the disabled state (previously the
+        // selected mode ended up fainter than the unselected ones while running).
+        expect(btn.style.opacity).toBe('')
+      }
+    })
   })
 
   describe('countdown wake fill (progress without digits)', () => {
-    it('starts empty at idle: scaleX(0) and 0% progress', () => {
+    it('starts empty at idle: scaleX(0), 0% via ARIA', () => {
       seed()
       renderPage()
       const wake = screen.getByTestId('focus-wake')
       expect(scaleXOf(wake)).toBeCloseTo(0)
 
-      const track = wake.parentElement as HTMLElement
-      expect(track.getAttribute('data-progress')).toBe('0')
+      const track = screen.getByRole('progressbar')
+      expect(track.getAttribute('aria-label')).toBe('Mission progress')
       expect(track.getAttribute('aria-valuenow')).toBe('0')
+      expect(track.getAttribute('aria-valuetext')).toBe('0 percent')
     })
 
     it('fills to half after half the QUICK duration elapses', () => {
@@ -262,8 +284,9 @@ describe('FocusPage', () => {
       const wake = screen.getByTestId('focus-wake')
       expect(scaleXOf(wake)).toBeCloseTo(0.5, 5)
 
-      const track = wake.parentElement as HTMLElement
-      expect(track.getAttribute('data-progress')).toBe('50')
+      const track = screen.getByRole('progressbar')
+      expect(track.getAttribute('aria-valuenow')).toBe('50')
+      expect(track.getAttribute('aria-valuetext')).toBe('50 percent')
     })
 
     it('fills completely on mission completion', () => {
@@ -276,9 +299,9 @@ describe('FocusPage', () => {
       const wake = screen.getByTestId('focus-wake')
       expect(scaleXOf(wake)).toBeCloseTo(1)
 
-      const track = wake.parentElement as HTMLElement
-      expect(track.getAttribute('data-progress')).toBe('100')
+      const track = screen.getByRole('progressbar')
       expect(track.getAttribute('aria-valuenow')).toBe('100')
+      expect(track.getAttribute('aria-valuetext')).toBe('100 percent')
     })
 
     it('never animates width or left — transform/opacity only', () => {
@@ -287,6 +310,13 @@ describe('FocusPage', () => {
       const wake = screen.getByTestId('focus-wake')
       expect(wake.style.width).toBe('')
       expect(wake.style.left).toBe('')
+    })
+
+    it('does not clip the rocket riding above the track (no overflow-hidden)', () => {
+      seed()
+      renderPage()
+      const track = screen.getByRole('progressbar')
+      expect(track.className).not.toContain('overflow-hidden')
     })
   })
 
@@ -322,6 +352,28 @@ describe('FocusPage', () => {
 
       click(/launch again/i)
       expect(screen.queryByTestId('focus-complete-stamp')).toBeNull()
+    })
+
+    it('tracks wins per child, so switching pilots after a win does not false-burst the new pilot', () => {
+      seed([CHILD_A, CHILD_B])
+      renderPage()
+      enterParentMode()
+
+      // Ava (default pilot) wins via SKIP.
+      click(/launch/i)
+      click(/skip/i)
+
+      const avaButton = screen.getByRole('button', { name: /ava/i })
+      expect(within(avaButton).getByTestId('crew-burst')).toBeInTheDocument()
+      expect(screen.getAllByTestId('crew-burst')).toHaveLength(1) // Ava burst exactly once
+
+      click(/launch again/i)
+      click(/ben/i) // switch pilot to Ben, who has never completed a mission
+
+      const benButton = screen.getByRole('button', { name: /ben/i })
+      expect(within(benButton).queryByTestId('crew-burst')).toBeNull()
+      // Still just Ava's earlier burst — the counter never moved to Ben's dot.
+      expect(screen.getAllByTestId('crew-burst')).toHaveLength(1)
     })
   })
 

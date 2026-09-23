@@ -11,7 +11,7 @@ export interface MissionMode {
 
 export const MISSION_MODES: readonly MissionMode[] = [
   { id: 'micro', label: 'MICRO', minutes: 5, stars: 2, icon: '⚡', color: CB.yellow },
-  { id: 'quick', label: 'QUICK', minutes: 10, stars: 4, icon: '🚀', color: CB.blue },
+  { id: 'quick', label: 'QUICK', minutes: 10, stars: 4, icon: '🛸', color: CB.blue },
   { id: 'deep', label: 'DEEP', minutes: 15, stars: 6, icon: '🌙', color: CB.purple },
   { id: 'hero', label: 'HERO', minutes: 25, stars: 10, icon: '🦸', color: CB.red },
 ]

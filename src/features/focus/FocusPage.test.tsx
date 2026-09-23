@@ -16,6 +16,13 @@ function hexToRgb(hex: string): string {
   return `rgb(${r}, ${g}, ${b})`
 }
 
+/** Pulls the numeric factor out of an inline `transform: scaleX(x)` style. */
+function scaleXOf(el: HTMLElement): number {
+  const match = el.style.transform.match(/scaleX\(([\d.]+)\)/)
+  expect(match).not.toBeNull()
+  return Number(match![1])
+}
+
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
 
 function seed(children: Child[] = [CHILD_A]) {
@@ -220,6 +227,56 @@ describe('FocusPage', () => {
       expect(screen.getByRole('button', { name: /10 minutes, 4 stars/i })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /15 minutes, 6 stars/i })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /25 minutes, 10 stars/i })).toBeInTheDocument()
+    })
+  })
+
+  describe('countdown wake fill (progress without digits)', () => {
+    it('starts empty at idle: scaleX(0) and 0% progress', () => {
+      seed()
+      renderPage()
+      const wake = screen.getByTestId('focus-wake')
+      expect(scaleXOf(wake)).toBeCloseTo(0)
+
+      const track = wake.parentElement as HTMLElement
+      expect(track.getAttribute('data-progress')).toBe('0')
+      expect(track.getAttribute('aria-valuenow')).toBe('0')
+    })
+
+    it('fills to half after half the QUICK duration elapses', () => {
+      seed()
+      renderPage()
+      click(/launch/i) // QUICK is the default mode: 10 minutes
+
+      act(() => vi.advanceTimersByTime(5 * 60_000))
+
+      const wake = screen.getByTestId('focus-wake')
+      expect(scaleXOf(wake)).toBeCloseTo(0.5, 5)
+
+      const track = wake.parentElement as HTMLElement
+      expect(track.getAttribute('data-progress')).toBe('50')
+    })
+
+    it('fills completely on mission completion', () => {
+      seed()
+      renderPage()
+      click(/launch/i)
+
+      act(() => vi.advanceTimersByTime(10 * 60_000 + 500)) // past the end
+
+      const wake = screen.getByTestId('focus-wake')
+      expect(scaleXOf(wake)).toBeCloseTo(1)
+
+      const track = wake.parentElement as HTMLElement
+      expect(track.getAttribute('data-progress')).toBe('100')
+      expect(track.getAttribute('aria-valuenow')).toBe('100')
+    })
+
+    it('never animates width or left — transform/opacity only', () => {
+      seed()
+      renderPage()
+      const wake = screen.getByTestId('focus-wake')
+      expect(wake.style.width).toBe('')
+      expect(wake.style.left).toBe('')
     })
   })
 })

@@ -42,6 +42,10 @@ export function FocusPage() {
   const pilot = crew.find((c) => c.id === pilotId)
   const displayMs = phase === 'idle' ? mode.minutes * 60_000 : remainingMs
   const elapsedFraction = 1 - displayMs / (mode.minutes * 60_000)
+  // Explicit rather than trusting elapsedFraction to land exactly on 1 once remainingMs
+  // hits 0 — the wake's completeness must never be ambiguous.
+  const fill = phase === 'done' ? 1 : Math.min(1, Math.max(0, elapsedFraction))
+  const fillPercent = Math.round(fill * 100)
 
   const finish = () => {
     if (firedRef.current) return
@@ -185,11 +189,35 @@ export function FocusPage() {
 
       <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
         <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
-        <div className="relative mx-auto mt-4 h-1 w-full max-w-xs border-t-2 border-dashed border-white/50">
+        <div
+          className="relative mx-auto mt-4 h-4 w-full max-w-xs overflow-hidden border-[3px] border-cb-ink"
+          style={{ background: `${CB.paperHi}33` }}
+          data-progress={fillPercent}
+          role="progressbar"
+          aria-label={`Mission progress ${fillPercent} percent`}
+          aria-valuenow={fillPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          {/* Wake fill — dual-encodes progress with the rocket's position so a pre-reader
+              can read "more yellow = more done" without the MM:SS digits. scaleX (never
+              width/left) composites on the GPU; transition collapses under
+              prefers-reduced-motion via the global rule, so the fill still snaps to the
+              correct state instead of animating. */}
+          <div
+            data-testid="focus-wake"
+            aria-hidden
+            className="absolute inset-y-0 left-0 w-full origin-left"
+            style={{
+              background: `linear-gradient(90deg, ${CB.orange}, ${CB.yellow})`,
+              transform: `scaleX(${fill})`,
+              transition: 'transform 250ms linear',
+            }}
+          />
           {/* translateX(pct%) of the full-width wrapper composites on the GPU — this
               transition runs every 250ms tick for up to 25 minutes, so no layout props. */}
           <div
-            className="pointer-events-none absolute inset-x-0 -top-3"
+            className="pointer-events-none absolute inset-x-0 -top-5"
             style={{
               transform: `translateX(${Math.min(100, Math.max(0, elapsedFraction * 100))}%)`,
               transition: 'transform 250ms linear',

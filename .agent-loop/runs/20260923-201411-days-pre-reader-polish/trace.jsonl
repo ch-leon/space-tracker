@@ -1,0 +1,9 @@
+{"time":"2026-09-23T10:14:11Z","event":"run_started","detail":"D-A #83 spoken day names; branch leon/gh-83-days-spoken-day-names off c2cacfc; baseline 53 files/439 tests green after npm ci"}
+{"time":"2026-09-23T10:19:40Z","event":"implemented","issue":"#83","detail":"D-A speech lib (C7 contract, closes #36) + DaysPage speak on pick/place/win; commits 58def41 2a3f9ec; focused+full checks exit 0 (54 files/462 tests)"}
+{"time":"2026-09-23T10:26:13Z","event":"implemented","issue":"#84","detail":"D-B sticker sets (classic/space/autumn/birthday) + month auto-rotate + st_sticker_season Family HQ override; commit b391bc9 (rewritten for attribution); full checks exit 0 (55 files/475 tests)"}
+{"time":"2026-09-23T10:30:43Z","event":"implemented","issue":"#85","detail":"D-C first-win postcard stamp (inline, not persisted) + quieter replay (no confetti/postcard); commit ada9368; full checks exit 0 (55 files/477 tests)"}
+{"time":"2026-09-23T10:37:23Z","event":"implemented","issue":"#86","detail":"D-D first-run spoken tutorial once per child (st_days_tutorial_spoken), flag only burnt when actually spoken, stopSpeaking on unmount; commit 613ed99; full checks exit 0 (55 files/483 tests)"}
+{"time":"2026-09-23T10:58:04Z","event":"review_completed","axis":"standards","blocking":0,"non_blocking":5}
+{"time":"2026-09-23T10:58:04Z","event":"review_completed","axis":"spec","blocking":1,"detail":"B1 mute does not stop in-flight speech; N1-N7 non-blocking incl N6 tutorial flag burnt on queue (iOS risk)"}
+{"time":"2026-09-23T10:58:04Z","event":"review_completed","axis":"risk","highest":"medium","deep_review":false,"outward_actions":"none"}
+{"time":"2026-09-23T10:58:04Z","event":"fix_applied","sha":"cb72dcb","detail":"B1 + N1 N2 N4 N5 N6/S2 S1 T1 T2 T3 taken; typecheck/lint/test(55 files,492)/build/delivery:check all exit 0"}

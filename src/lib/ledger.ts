@@ -19,6 +19,15 @@ export function sumSpends(spends: StarSpend[]): number {
   return spends.reduce((total, s) => total + s.cost, 0)
 }
 
+/**
+ * Stars debited from one child's wallet. Rows with no `childId` stay unattributed
+ * and are ignored here — this function does not rewrite them.
+ */
+export function starsSpentBy(spends: readonly StarSpend[], childId: string): number {
+  if (!childId) return 0
+  return spends.reduce((total, spend) => total + (spend.childId === childId ? spend.cost : 0), 0)
+}
+
 /** All spends of one kind, order preserved. */
 export function spendsOfKind(spends: StarSpend[], kind: SpendKind): StarSpend[] {
   return spends.filter((s) => s.kind === kind)

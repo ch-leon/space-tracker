@@ -1,5 +1,10 @@
-import type { Activity, Completion, DayOfWeek } from '../types'
+import type { Activity, Completion, DayOfWeek, StarSpend } from '../types'
+import { dowOf } from './date'
 import { hashStr } from './hash'
+import { starsSpentBy } from './ledger'
+
+/** Focus/Days bonus stars already stored as date -> childId -> stars. */
+export type BonusByDate = Readonly<Record<string, Readonly<Record<string, number>>>>
 
 export const LUCKY_DAY_CHANCE = 0.2
 export const LUCKY_GOAL_MULTIPLIER = 0.75
@@ -129,4 +134,41 @@ export function streakBonus(streakLength: number): number {
  * but this guards against any transient drift rather than surfacing a negative wallet. */
 export function availableStars(totalEarned: number, totalSpent: number): number {
   return Math.max(0, totalEarned - totalSpent)
+}
+
+/** Lifetime stars credited to one child: their task completions plus their bonus awards. */
+export function starsEarnedBy(
+  activities: Activity[],
+  completions: Completion[],
+  bonusByDate: BonusByDate,
+  childId: string,
+): number {
+  if (!childId) return 0
+  const dates = new Set<string>()
+  for (const completion of completions) {
+    if (completion.childId === childId) dates.add(completion.date)
+  }
+  for (const [date, byChild] of Object.entries(bonusByDate)) {
+    if ((byChild?.[childId] ?? 0) !== 0) dates.add(date)
+  }
+  let total = 0
+  for (const date of dates) {
+    total += earnedForChildOnDay(activities, completions, childId, date, dowOf(new Date(`${date}T00:00:00`)))
+    total += bonusByDate[date]?.[childId] ?? 0
+  }
+  return total
+}
+
+/**
+ * Public wallet for one child: stars they earned minus stars spent in their name.
+ * Never negative. Unattributed spends are not debited from anyone.
+ */
+export function walletBalance(
+  childId: string,
+  activities: Activity[],
+  completions: Completion[],
+  bonusByDate: BonusByDate,
+  spends: readonly StarSpend[],
+): number {
+  return availableStars(starsEarnedBy(activities, completions, bonusByDate, childId), starsSpentBy(spends, childId))
 }

@@ -4,6 +4,7 @@ import { useStarLedger } from '../contexts/StarLedgerContext'
 import { usePersistentState } from '../lib/storage'
 import { toggleCompletionIn } from '../lib/completions'
 import { todayIso } from '../lib/date'
+import { starsSpentBy } from '../lib/ledger'
 import {
   availableStars,
   earnedForChildOnDay,
@@ -14,6 +15,7 @@ import {
   progressPercent,
   starGoalForDay,
   streakBonus,
+  walletBalance as deriveWalletBalance,
 } from '../lib/stars'
 import type { Completion, DayOfWeek } from '../types'
 
@@ -94,7 +96,7 @@ function applyDayOutcome(
  */
 export function useStars() {
   const { activities, completions, toggleCompletion: familyToggle } = useFamily()
-  const { totalSpent } = useStarLedger()
+  const { totalSpent, spends } = useStarLedger()
   const [stats, setStats] = usePersistentState<StarStats>('st_star_stats', INITIAL_STATS)
 
   // Mirrors FamilyContext's completions, but advanced SYNCHRONOUSLY inside
@@ -194,11 +196,20 @@ export function useStars() {
     [stats.totalStarsEarned, totalSpent],
   )
 
+  const walletBalance = useCallback(
+    (childId: string) => deriveWalletBalance(childId, activities, completions, stats.bonusByDate, spends),
+    [activities, completions, spends, stats.bonusByDate],
+  )
+
+  const spentBy = useCallback((childId: string) => starsSpentBy(spends, childId), [spends])
+
   return {
     statsFor,
     toggleTaskCompletion,
     addBonusStars,
     canAfford,
+    walletBalance,
+    spentBy,
     available: availableStars(stats.totalStarsEarned, totalSpent),
     totalStarsEarned: stats.totalStarsEarned,
     currentStreak: stats.currentStreak,

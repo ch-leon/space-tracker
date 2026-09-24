@@ -102,7 +102,7 @@ describe('useStars', () => {
 
     // Amounts stay well under the 10-or-15 earned (2026-07-06 is a lucky day, so the task
     // pays 15) — `availableStars` floors at 0, which would mask an arithmetic error.
-    act(() => result.current.ledger.addPurchase('movie', 5))
+    act(() => result.current.ledger.addPurchase('movie', 5, 'kid'))
     expect(result.current.stars.available).toBe(earned - 5)
 
     act(() => result.current.ledger.addPledge('goal1', 'kid', 3))
@@ -304,6 +304,28 @@ describe('useStars', () => {
 
     expect(result.current.stars.currentStreak).toBe(3)
     expect(result.current.stars.totalStarsEarned).toBe(50 + 5) // mission stars + streak-3 bonus
+  })
+
+  it('keeps two children on independent wallets and ignores an unattributed historical spend', () => {
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([{ id: 'hist', kind: 'PURCHASE', refId: 'movie', cost: 50, date: '2026-01-01' }]),
+    )
+    const { result } = setup()
+    act(() => {
+      for (const a of [...result.current.family.activities]) result.current.family.deleteActivity(a.id)
+    })
+    act(() => result.current.stars.addBonusStars('ava', 40, 'Mon', '2026-07-06'))
+    act(() => result.current.stars.addBonusStars('ben', 7, 'Mon', '2026-07-06'))
+
+    expect(result.current.stars.walletBalance('ava')).toBe(40)
+    expect(result.current.stars.walletBalance('ben')).toBe(7)
+
+    act(() => result.current.ledger.addPurchase('screen15', 10, 'ava'))
+    expect(result.current.stars.walletBalance('ava')).toBe(30)
+    expect(result.current.stars.walletBalance('ben')).toBe(7)
+    expect(result.current.ledger.purchases.find((p) => p.refId === 'screen15')).toMatchObject({ childId: 'ava', cost: 10 })
+    expect(result.current.ledger.spends.find((s) => s.id === 'hist')?.childId).toBeUndefined()
   })
 
   it('does not double-count a bonus if statsFor is called for the same date twice (pure read, no side effect)', () => {

@@ -4,11 +4,12 @@
   "role": "starter",
   "form": "natural",
   "bodyPlan": "quad",
-  "emoji": "🐺",
+  "emoji": "\ud83d\udc3a",
   "description": "Clockwork wolf. Pointed ears, bushy cream tail, Loyalty ice-blue core. Day-one starter.",
-  "virtue": "Speed · Loyalty",
+  "virtue": "Speed \u00b7 Loyalty",
   "facing": "side-right",
   "styleBible": "artifacts/sprite-theme/SPRITE_STYLE_BIBLE.md",
+  "lockStill": "artifacts/sprites/gearwolf/key-pose-hero-hd.png",
   "canvas": {
     "frameWidth": 128,
     "frameHeight": 128,
@@ -20,7 +21,11 @@
   },
   "identity": {
     "silhouette": "pointed ears, bushy cream tail tuft, diamond chest crystal",
-    "pelt": ["#2B2F36", "#4A5160", "#F0EBE3"],
+    "pelt": [
+      "#2B2F36",
+      "#4A5160",
+      "#F0EBE3"
+    ],
     "crystal": {
       "name": "Loyalty",
       "mid": "#1E7AD4",
@@ -33,8 +38,8 @@
       "frameCount": 8,
       "fps": 6,
       "loop": true,
-      "status": "provisional",
-      "note": "AI-assisted from key pose + palette snap. Frame 0/7 = locked key. Needs hand-pixel tail-wag polish."
+      "status": "partial",
+      "note": "On-model rest pose, 1-2px breathe only. Replace with a real tail-wag edited from the key still."
     },
     "run": {
       "file": "run.png",
@@ -42,66 +47,18 @@
       "fps": 10,
       "loop": true,
       "status": "provisional",
-      "note": "Prior AI-assisted strip. Pointed ears + Loyalty blue. Hand-pixel polish welcome."
-    },
-    "celebrate": {
-      "file": "celebrate.png",
-      "frameCount": 8,
-      "fps": 8,
-      "loop": true,
-      "status": "provisional",
-      "note": "Quad rear-up howl / hop attempt. Mid frames noisy — priority for Leon hand polish."
-    },
-    "jump": {
-      "file": "jump.png",
-      "frameCount": 8,
-      "fps": 10,
-      "loop": false,
-      "status": "provisional",
-      "note": "Plant → crouch → air → land → rest. Frame 0/7 = locked key."
-    },
-    "sad": {
-      "file": "sad.png",
-      "frameCount": 8,
-      "fps": 6,
-      "loop": true,
-      "status": "provisional",
-      "note": "Ears/head drop breathe. Frame 0 = locked key."
-    },
-    "sleep": {
-      "file": "sleep.png",
-      "frameCount": 8,
-      "fps": 4,
-      "loop": true,
-      "status": "provisional",
-      "note": "Belly curl breathe after f0 rest. Transition from stand is abrupt — polish later."
-    },
-    "eat": {
-      "file": "eat.png",
-      "frameCount": 8,
-      "fps": 8,
-      "loop": true,
-      "status": "provisional",
-      "note": "Head-to-bowl chew with tiny brass bowl prop."
-    },
-    "clean": {
-      "file": "clean.png",
-      "frameCount": 8,
-      "fps": 8,
-      "loop": true,
-      "status": "provisional",
-      "note": "Shake / spray cycle."
-    },
-    "train": {
-      "file": "train.png",
-      "frameCount": 8,
-      "fps": 8,
-      "loop": true,
-      "status": "provisional",
-      "note": "Ready-stance lunge. Stays quadruped."
+      "note": "AI-assisted from locked key pose. Pointed ears + Loyalty blue. Leon should hand-pixel polish; not biped."
     }
   },
-  "missingClips": [],
+  "missingClips": [
+    "celebrate",
+    "jump",
+    "sad",
+    "sleep",
+    "eat",
+    "clean",
+    "train"
+  ],
   "fallbackClip": "idle",
   "doNotShip": [
     "artifacts/sprites/gearwolf/explore/",

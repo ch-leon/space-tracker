@@ -1,6 +1,6 @@
 # Gearwolf — agent handoff
 
-Drop-in sprite pack. Any agent can copy these files. Do **not** open the workbench unless you are polishing provisional clips.
+Drop-in sprite pack. Any agent can copy these files. Do **not** open the workbench unless you are drawing the missing clips.
 
 Do **not** wire these into an app in the asset session. The live tracker lives in another project and has changed. This folder is art + instructions only.
 
@@ -8,22 +8,21 @@ Do **not** wire these into an app in the asset session. The live tracker lives i
 
 ```
 sprite-pack/gearwolf/
-  key-pose.png      128×128   RGBA  1 frame     LOCKED rest still
-  idle.png          1024×128  RGBA  8 frames    PROVISIONAL
-  run.png           1024×128  RGBA  8 frames    PROVISIONAL
-  celebrate.png     1024×128  RGBA  8 frames    PROVISIONAL
-  jump.png          1024×128  RGBA  8 frames    PROVISIONAL
-  sad.png           1024×128  RGBA  8 frames    PROVISIONAL
-  sleep.png         1024×128  RGBA  8 frames    PROVISIONAL
-  eat.png           1024×128  RGBA  8 frames    PROVISIONAL
-  clean.png         1024×128  RGBA  8 frames    PROVISIONAL
-  train.png         1024×128  RGBA  8 frames    PROVISIONAL
+  key-pose.png    128×128   RGBA  1 frame    LOCKED rest still
+  idle.png        1024×128  RGBA  8 frames   PARTIAL (breathe from the key pose)
   manifest.json
-  qa/*.jpg          contact sheets on paper for review
-  AGENT.md          ← this file
+  AGENT.md        ← this file
 ```
 
-Raw AI explorations (not runtime): `artifacts/sprites/gearwolf/explore/`
+Workbench (source, not runtime): `artifacts/sprites/gearwolf/`
+
+```
+key-pose-card.png       sign-off still
+key-pose-hero-hd.png    transparent HD lock
+key-pose-128.png        128 cell, feet on y=120
+idle-128.png            same strip as pack idle.png
+explore/                OFF-MODEL rejects — do not ship
+```
 
 Style law: `artifacts/sprite-theme/SPRITE_STYLE_BIBLE.md`
 
@@ -44,8 +43,8 @@ Shared machine language (never recolor): ink `#1A1714`, steel plates, brass cuff
 
 vs Sabertiger: no sabers, no rust stripes, pointed ears not short-round, blue core not orange, tail is a cream flag on a brass-hinged steel spine.
 
-**The locked still is `key-pose.png` (and any HD lock in the workbench).**  
-Every polish pass edits that still. Blank generations drift into ¾-view huskies, biped howls, or all-fur wolves. Those rejects live in `explore/` — do not promote them.
+**The locked still is `artifacts/sprites/gearwolf/key-pose-hero-hd.png`.**  
+Every new clip is an **edit of that still**. Blank generations drift into ¾-view huskies, biped howls, or all-fur wolves. Those rejects already live in `explore/` — do not promote them.
 
 ## Player contract
 
@@ -59,27 +58,41 @@ frame N rect = (N * 128, 0, 128, 128)
 
 | Clip | fps | loop | Status | Use |
 |---|---|---|---|---|
-| idle | 6 | yes | provisional | rest. Needs real hand-pixel tail-wag. |
-| run | 10 | yes | provisional | task rail, mini-game |
-| celebrate | 8 | yes | provisional | full-day / climb win — polish mid frames first |
-| jump | 10 | no | provisional | hop |
-| sad | 6 | yes | provisional | ears down |
-| sleep | 4 | yes | provisional | curl |
-| eat | 8 | yes | provisional | head to bowl |
-| clean | 8 | yes | provisional | shake |
-| train | 8 | yes | provisional | ready-stance lunge |
+| idle | 6 | yes | partial | rest. 8 cells, same pose, 1–2px breathe. Needs a real tail-wag. |
+| run | 10 | yes | missing | task rail, mini-game |
+| celebrate | 8 | yes | missing | full-day complete — rear-up howl + hop, stay quadruped |
+| jump | 10 | no | missing | hop |
+| sad | 6 | yes | missing | ears down, core one value darker |
+| sleep | 4 | yes | missing | curl |
+| eat | 8 | yes | missing | head to bowl |
+| clean | 8 | yes | missing | shake |
+| train | 8 | yes | missing | ready-stance lunge |
 
 Ground line: feet / contact on **y = 120** of the 128 canvas.
 
-## How to promote a clip to `ready`
+## How to finish the missing clips
 
-1. Edit `key-pose.png` into 8 poses. Same silhouette, same palette, side-right, quadruped.
+Production order: idle (real tail-wag) → run → celebrate → jump → sad → sleep → eat → clean → train.
+
+**Run status:** `run.png` is present as a **provisional** 8×128 strip (AI-assisted from the
+locked key pose). Identity: pointed ears, Loyalty blue core, quadruped side-right. Hand-pixel
+polish welcome — replace the file in place; metadata already points at it.
+
+Celebrate / jump / care clips remain missing.
+
+**2026-09-24 — rejected provisional attempt:** AI-generated full-pack strips were tried and
+pulled from `public/sprites/gearwolf/` (soft edges, cell bleed, floating limbs, pose
+drift vs the locked key). Do not re-promote blank generations. Finish clips by editing
+the locked key pose only, then palette-lock and hand-pixel to bible §12 before `ready`.
+
+For each clip:
+
+1. Edit `key-pose-hero-hd.png` (or `key-pose-128.png`) into 8 poses. Same silhouette, same palette, side-right, quadruped.
 2. Key to transparent PNG. No parchment, no baked shadow, no watermark.
 3. Fit each pose into a 128×128 cell. Plant contact on y=120. Center X.
 4. Composite `8 × 128 = 1024×128` strip named `<clip>.png`.
-5. Drop the strip into **this folder** and into `public/sprites/gearwolf/`.
-6. Set `manifest.json` `clips.<name>.status` to `"ready"`.
-7. Frame 1 of every loop is a rest pose.
+5. Drop the strip into **this folder** and set `manifest.json` `clips.<name>.status` to `"ready"`.
+6. Frame 1 of every loop is a rest pose.
 
 Celebrate howl must stay a **quad rear-up**, not a biped with fists. Sleep is a curl. Run width must not swing more than ~4px.
 
@@ -97,11 +110,7 @@ When a tracker session is ready:
 
 - Recolor brass or steel
 - Author new clips at 32×32
-- Promote files from `explore/` without palette snap + identity check
-- Start a crystal-swap form before Natural idle + run + celebrate are `ready`
+- Promote files from `explore/`
+- Start a crystal-swap form before Natural idle + run + celebrate exist
 - Use retired `artifacts/wolf-hd/` gunmetal frames as production art
 - Wire this pack into `chore-app` from the asset session
-
-## ART-1 note (2026-09-24)
-
-All nine clips now exist as **provisional** AI-assisted strips (palette-snapped to the bible, frame 0 anchored to the locked key where applicable). GitHub [#75](https://github.com/ch-leon/space-tracker/issues/75). Judge on `/sprites`, then hand-pixel to `ready` — celebrate mid-frames first.

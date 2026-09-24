@@ -8,8 +8,9 @@ Do not wire packs into an app from the asset session. The live tracker is a diff
 sprite-pack/
   README.md
   sabertiger/     collection · Natural · 9 clips ready
-  gearwolf/       starter    · Natural · key locked, idle partial
+  gearwolf/       starter    · Natural · 9 clips provisional (key locked)
 ```
+
 
 Each species folder:
 

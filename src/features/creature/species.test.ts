@@ -43,12 +43,12 @@ describe('starter species registry', () => {
     expect(locoClipFor(saber, 'run').src).toContain('/run.png')
   })
 
-  it('gearwolf has a provisional run loco clip and falls back to idle for jump', () => {
+  it('gearwolf Natural pack has run + jump loco clips', () => {
     const wolf = speciesFor('gearwolf')
     expect(wolf.loco?.run?.src).toContain('/run.png')
     expect(locoClipFor(wolf, 'run').src).toContain('/run.png')
-    expect(wolf.loco?.jump).toBeUndefined()
-    expect(locoClipFor(wolf, 'jump')).toBe(wolf.clips.idle)
+    expect(wolf.loco?.jump?.src).toContain('/jump.png')
+    expect(locoClipFor(wolf, 'jump').src).toContain('/jump.png')
   })
 
   it('speciesFor finds by key and falls back to the first starter for unknown keys', () => {
@@ -66,16 +66,23 @@ describe('starter species registry', () => {
   })
 
   describe('authored-clip fallback (audit #77)', () => {
-    it('isClipAuthored reflects the gearwolf manifest: idle + run painted, celebrate not', () => {
+    it('isClipAuthored reflects the gearwolf manifest: full Natural pack authored', () => {
       const wolf = speciesFor('gearwolf')
-      expect(isClipAuthored(wolf, 'celebrate')).toBe(false)
+      expect(isClipAuthored(wolf, 'celebrate')).toBe(true)
       expect(isClipAuthored(wolf, 'idle')).toBe(true)
       expect(isClipAuthored(wolf, 'run')).toBe(true)
+      expect(isClipAuthored(wolf, 'jump')).toBe(true)
     })
 
-    it('clipFor resolves an unauthored gearwolf clip to the idle sheet, not a 404ing src', () => {
+    it('clipFor resolves gearwolf celebrate to its real sheet now that it is authored', () => {
       const wolf = speciesFor('gearwolf')
-      expect(clipFor(wolf, 'celebrate').src).toBe('/sprites/gearwolf/idle.png')
+      expect(clipFor(wolf, 'celebrate').src).toBe('/sprites/gearwolf/celebrate.png')
+    })
+
+    it('clipFor still falls back to idle when a name is omitted from authored', () => {
+      const wolf = speciesFor('gearwolf')
+      const partial = { ...wolf, authored: ['idle', 'run'] as const }
+      expect(clipFor(partial, 'celebrate').src).toBe('/sprites/gearwolf/idle.png')
     })
 
     it('a fully-authored species (sabertiger) keeps its real celebrate clip', () => {

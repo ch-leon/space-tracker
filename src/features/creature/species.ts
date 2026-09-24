@@ -91,9 +91,10 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     emoji: '🐺',
     color: '#1E7AD4',
     clips: careClips('gearwolf', MC),
-    loco: locoClips('gearwolf', MC, ['run']),
-    // Matches public/sprites/gearwolf/manifest.json — only idle + run are painted so far.
-    authored: ['idle', 'run'],
+    loco: locoClips('gearwolf', MC, LOCO_CLIP_NAMES),
+    // Matches public/sprites/gearwolf/manifest.json — full Natural 9-clip pack exists
+    // (all `provisional` AI-assisted; hand-pixel polish still welcome before `ready`).
+    authored: ['idle', 'eat', 'clean', 'train', 'sleep', 'celebrate', 'sad', 'run', 'jump'],
   },
   {
     key: 'ember',

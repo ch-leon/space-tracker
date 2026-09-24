@@ -84,7 +84,10 @@ export interface StarSpend {
   cost: number
   /** YYYY-MM-DD. */
   date: string
-  /** PLEDGE only — which hero contributed. */
+  /**
+   * Hero who paid. New Shop PURCHASE rows and PLEDGE rows set this.
+   * Historical spends may omit it; those rows stay unattributed.
+   */
   childId?: string
 }
 

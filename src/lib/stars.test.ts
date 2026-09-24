@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Activity, Completion } from '../types'
+import type { Activity, Completion, StarSpend } from '../types'
 import {
   DEFAULT_STAR_GOAL,
   LUCKY_GAIN_MULTIPLIER,
@@ -13,7 +13,9 @@ import {
   possibleForDay,
   progressPercent,
   starGoalForDay,
+  starsEarnedBy,
   streakBonus,
+  walletBalance,
 } from './stars'
 
 const task = (over: Partial<Activity> = {}): Activity => ({
@@ -206,5 +208,37 @@ describe('availableStars', () => {
 
   it('never goes negative', () => {
     expect(availableStars(10, 40)).toBe(0)
+  })
+})
+
+describe('walletBalance', () => {
+  it('is starsEarnedBy minus starsSpentBy for each child, and the public balance never goes negative', () => {
+    const activities = [task({ id: 'a1', days: ['Mon'], stars: 10, assignees: ['ava', 'ben'] })]
+    const date = '2026-07-06' // Monday
+    const completions: Completion[] = [
+      { activityId: 'a1', childId: 'ava', date },
+      { activityId: 'a1', childId: 'ben', date },
+    ]
+    const bonusByDate = { '2026-07-06': { ava: 4 } }
+    const avaEarned = earnedForChildOnDay(activities, completions, 'ava', date, 'Mon') + 4
+    const benEarned = earnedForChildOnDay(activities, completions, 'ben', date, 'Mon')
+    expect(starsEarnedBy(activities, completions, bonusByDate, 'ava')).toBe(avaEarned)
+    expect(starsEarnedBy(activities, completions, bonusByDate, 'ben')).toBe(benEarned)
+
+    const spends: StarSpend[] = [
+      { id: 's1', kind: 'PURCHASE', refId: 'screen15', cost: 3, date, childId: 'ava' },
+      { id: 's2', kind: 'PURCHASE', refId: 'movie', cost: 100, date: '2026-01-01' },
+    ]
+    const before = JSON.stringify(spends)
+    expect(walletBalance('ava', activities, completions, bonusByDate, spends)).toBe(avaEarned - 3)
+    expect(walletBalance('ben', activities, completions, bonusByDate, spends)).toBe(benEarned)
+    expect(walletBalance('ava', activities, completions, bonusByDate, spends)).not.toBe(
+      walletBalance('ben', activities, completions, bonusByDate, spends),
+    )
+    expect(JSON.stringify(spends)).toBe(before)
+    expect(spends[1].childId).toBeUndefined()
+
+    const overspent: StarSpend[] = [{ id: 's3', kind: 'PURCHASE', refId: 'toy', cost: 999, date, childId: 'ben' }]
+    expect(walletBalance('ben', activities, completions, bonusByDate, overspent)).toBe(0)
   })
 })

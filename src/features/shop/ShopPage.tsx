@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { useStars } from '../../hooks/useStars'
+import { useFamily } from '../../contexts/FamilyContext'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { hashStr } from '../../lib/hash'
 import { CBSound } from '../../lib/audio'
 import { CB, CBBurst, CBCaption, CBDots, cbPanel } from '../../design-system'
+import { CrewFilter } from '../quests/CrewFilter'
 import { CATEGORY_LABEL, CATEGORY_ORDER, CB_REWARDS } from './rewards'
 import type { Reward } from '../../types'
 
@@ -12,30 +15,34 @@ const CATEGORY_COLOR: Record<Reward['category'], string> = { TREAT: CB.yellow, U
 
 export function ShopPage() {
   const stars = useStars()
+  const { children: crew } = useFamily()
+  const { filterChild, setFilterChild } = useAppSettings()
   const { purchases, addPurchase } = useStarLedger()
   const [justBought, setJustBought] = useState<string | null>(null)
   const [denied, setDenied] = useState<string | null>(null)
-  // Two-tap redeem: first tap arms ("SURE? ★N"), second tap spends. Stars are shared
-  // family money — a single accidental tap must not drain the bank.
+  // Two-tap redeem: first tap names the payer, second tap spends that child's wallet.
   const [confirming, setConfirming] = useState<string | null>(null)
+  const acting = filterChild ? crew.find((child) => child.id === filterChild) : undefined
+  const wallet = acting ? stars.walletBalance(acting.id) : 0
 
   function buy(reward: Reward) {
     const alreadyOwned = reward.oneTime && purchases.some((p) => p.refId === reward.id)
-    if (alreadyOwned) return
-    if (stars.canAfford(reward.cost) && confirming !== reward.id) {
+    if (alreadyOwned || !acting) return
+    const balance = stars.walletBalance(acting.id)
+    if (balance >= reward.cost && confirming !== reward.id) {
       CBSound.play('pop')
       setConfirming(reward.id)
       setTimeout(() => setConfirming((c) => (c === reward.id ? null : c)), 3000)
       return
     }
     setConfirming(null)
-    if (!stars.canAfford(reward.cost)) {
+    if (balance < reward.cost) {
       CBSound.play('nope')
       setDenied(reward.id)
       return
     }
     CBSound.play('coin')
-    addPurchase(reward.id, reward.cost)
+    addPurchase(reward.id, reward.cost, acting.id)
     setJustBought(reward.id)
     setTimeout(() => setJustBought((b) => (b === reward.id ? null : b)), 900)
   }
@@ -50,6 +57,9 @@ export function ShopPage() {
           <h1 className="font-display text-5xl uppercase leading-[0.9] text-cb-ink">
             SPEND YOUR <span className="text-cb-red">STARS!</span>
           </h1>
+          <div className="mt-4">
+            <CrewFilter crew={crew} filterChild={filterChild} onSelect={setFilterChild} />
+          </div>
         </div>
         <div
           className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
@@ -58,11 +68,15 @@ export function ShopPage() {
           <CBDots color={CB.paperHi} size={11} opacity={0.18} />
           <div className="relative text-4xl">⭐</div>
           <div className="relative">
-            <div className="font-display text-sm tracking-wide text-white">STAR BANK</div>
-            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: `3px 3px 0 ${CB.ink}` }}>
-              {stars.available}
+            <div className="font-display text-sm tracking-wide text-white">
+              {acting ? `${acting.name.toUpperCase()}'S STARS` : 'PICK A HERO'}
             </div>
-            <div className="font-body text-xs font-bold text-white/85">{stars.totalStarsEarned - stars.available} spent so far</div>
+            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: `3px 3px 0 ${CB.ink}` }}>
+              {wallet}
+            </div>
+            <div className="font-body text-xs font-bold text-white/85">
+              {acting ? `${stars.spentBy(acting.id)} spent so far` : 'Choose who is spending'}
+            </div>
           </div>
         </div>
       </div>
@@ -81,7 +95,7 @@ export function ShopPage() {
               {rewards.map((reward, i) => {
                 const boughtCount = purchases.filter((p) => p.refId === reward.id).length
                 const owned = Boolean(reward.oneTime) && boughtCount > 0
-                const afford = reward.cost <= stars.available
+                const afford = Boolean(acting) && reward.cost <= wallet
                 const color = CARD_COLORS[(ci + i) % CARD_COLORS.length]
                 const rot = ((hashStr(reward.id) % 100) / 100 - 0.5) * 1.6
 
@@ -126,11 +140,13 @@ export function ShopPage() {
                               textShadow: afford && confirming !== reward.id ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
                             }}
                           >
-                            {afford
-                              ? confirming === reward.id
-                                ? `SURE? ★${reward.cost}`
-                                : 'REDEEM!'
-                              : `NEED ★${reward.cost - stars.available}`}
+                            {!acting
+                              ? 'PICK A HERO'
+                              : afford
+                                ? confirming === reward.id
+                                  ? `YOU'LL SPEND ${acting.name.toUpperCase()}'S ★${reward.cost}`
+                                  : 'REDEEM!'
+                                : `NEED ★${reward.cost - wallet}`}
                           </button>
                         )}
                         {!reward.oneTime && boughtCount > 0 && (

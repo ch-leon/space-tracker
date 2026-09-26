@@ -1,0 +1,134 @@
+{
+  "contractVersion": 1,
+  "dispatchId": "PP-14:c1f7bcaa7fd708089836e55b7c71eac2c2e0517a8f234307b76382312e2eb85d",
+  "ticket": {
+    "id": "PP-14",
+    "notionUrl": "https://app.notion.com/p/3e60870d4c4481d68318f3bc2660a88e",
+    "title": "Permanent Preview host + Supabase dual-mode (rebase PR #25)",
+    "status": "Ready",
+    "authorizedBy": "2bcd872b-594c-8194-b178-000244937be2",
+    "authorizedAt": "2026-09-26T04:35:25.000Z",
+    "version": "c1f7bcaa7fd708089836e55b7c71eac2c2e0517a8f234307b76382312e2eb85d"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "35cf74bafeb1ae46471953700ccad7b94393886d",
+    "killSwitch": false
+  },
+  "delivery": {
+    "executor": "Cursor",
+    "environment": "Preview",
+    "risk": "High",
+    "attempt": 2,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert the implementation merge commit(s) that touch the allowlist and restore prior localStorage-only behaviour on main. Remove or Instant-Rollback the Preview deployment and clear Notion Preview URL if it pointed at the failed deploy. Do not apply irreversible Supabase data deletes; reverse migrations only with Leon-approved reverse migration if live schema beyond already-applied PR #25 note was applied.",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "Family can open a permanent Preview HTTPS URL of Space Tracker as an installable PWA, with the Supabase dual-mode path from draft PR #25 rebased onto tip main: signed-in households use Supabase (Postgres + Auth + Realtime + RLS); offline/demo keeps localStorage. Hosting stubs ship with the same slice so Leon can deploy once credentials and go-ahead exist.",
+    "context": "Attempt 2 after RUN-13 FAIL on draft PR #94 (fingerprint 1b48f5d1922f1601aa520a4dad8b2bdfe3b49f910308c71ff9af2e089e2e3e34): AC-2 missing Supabase-session Family/AppSettings tests; AC-3 test:rls skipped (no live cross-family proof). Preserve attempt-1 PR #94 and RUN-13 — do not overwrite. Rebase or recreate PR #25 onto base main@35cf74bafeb1ae46471953700ccad7b94393886d. Product decisions D-1–D-10 locked 2026-09-25/26 plus D-11–D-13 (2026-09-26): D-11 AC-3 requires live executed cross-family RLS via npm run test:rls against project aptmsbimtuccduodzmsj (or packet-declared equivalent) — skips = FAIL; Leon ensures live RLS env on Verify / space-tracker-mac (secrets never in packet/git/chat); D-12 allowlist expands with src/contexts/FamilyContext.test.tsx (may be new) keeping all prior 18 paths (19 total); D-13 AC-2 requires dual-mode automated tests with and without Supabase session for Family + AppSettings (Realtime as in PR #25 when session present); skips or localStorage-only = FAIL. Vercel; Hobby public OK; Preview-only; Leon deploy after merge; Supabase project aptmsbimtuccduodzmsj with Leon-set VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY on Vercel (never in packet/git/chat); Auth URLs after HTTPS; ADR waived; one PR; restart space-tracker-mac if Verify needs it. Branch: exactly leon/pp-14-preview-host-supabase-attempt-2. Source PR https://github.com/ch-leon/space-tracker/pull/25 is dirty vs main — Delivery rebases; if rebase requires files outside frozen allowlist, stop and return to PM for re-authorization. delivery.attempt 2 of retryLimit 2.",
+    "inScope": [
+      ".env.example",
+      "docs/hosting.md",
+      "public/_redirects",
+      "src/contexts/AppSettingsContext.test.tsx",
+      "src/contexts/AppSettingsContext.tsx",
+      "src/contexts/AuthContext.tsx",
+      "src/contexts/FamilyContext.test.tsx",
+      "src/contexts/FamilyContext.tsx",
+      "src/contexts/StarLedgerContext.tsx",
+      "src/features/shell/ParentModeControl.tsx",
+      "src/hooks/useCreature.ts",
+      "src/hooks/useStars.ts",
+      "src/lib/db/mappers.ts",
+      "src/lib/id.ts",
+      "src/lib/pin.test.ts",
+      "src/lib/pin.ts",
+      "supabase/migrations/20260904120000_stars_goals_creature_rls.sql",
+      "supabase/tests/stars-goals-creature-rls.test.ts",
+      "vercel.json"
+    ],
+    "outOfScope": [
+      "NG-1 — No Production URL / production branch auto-deploy in this first permanent-test slice (Preview only)",
+      "NG-2 — No automatic deploy-from-main; first Preview deploy is Leon-operated after merge under recorded go-ahead (D-5)",
+      "NG-3 — No baking service_role (or any privileged key) into the client or Vite env",
+      "NG-4 — No Code Heroes or unrelated projects",
+      "NG-5 — No rewriting Local-only product feature slices beyond what dual-mode + hosting stubs require",
+      "NG-6 — No household live smoke as a separate BAK-343 ticket inside this packet (follow-on Live AC after Preview URL exists)",
+      "NG-7 — No public beta / multi-family distribution beyond the one-household pilot",
+      "NG-8 — Host/visibility already decided (Vercel + Hobby public OK + Preview-only); no silent re-choice at dispatch",
+      "NG-9 — No docs/adr/0001-space-tracker-hosting.md in this packet (ADR waived D-8)"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "PR #25 rebased (or equivalent branch) onto tip main: implementation branch starts from packet base main SHA and carries the Supabase dual-mode + hosting-stub intent without silent scope expansion.",
+        "method": "Automated",
+        "verification": "git merge-base --is-ancestor <base> HEAD and changed-file list vs frozen allowlist.",
+        "expectedEvidence": "base SHA + changed-file list in implementation evidence."
+      },
+      {
+        "id": "AC-2",
+        "result": "When a Supabase session is present, Family + AppSettings use Supabase (+ Realtime as in PR #25); when not, the localStorage seam remains.",
+        "method": "Automated",
+        "verification": "Automated tests must mount Family and AppSettings both with a mocked/present Supabase session (signed-in path + Realtime subscription behaviour as implemented in PR #25) and without a session (localStorage path). Skips or localStorage-only coverage = FAIL.",
+        "expectedEvidence": "PASS test names showing dual-mode coverage for Family and AppSettings with session present and without session; skipped or localStorage-only suites = FAIL."
+      },
+      {
+        "id": "AC-3",
+        "result": "Stars/goals/creature tables/migration + client swaps land; cross-family RLS proofs fail closed for a different family.",
+        "method": "Automated",
+        "verification": "npm run test:rls must execute cross-family fail-closed proofs against live Supabase project aptmsbimtuccduodzmsj (or packet-declared equivalent); exit 0 with skipped RLS cases = FAIL; never commit service_role values. Related unit tests as applicable.",
+        "expectedEvidence": "Redacted PASS summary showing executed (not skipped) cross-family RLS cases; skipped RLS suite = FAIL."
+      },
+      {
+        "id": "AC-4",
+        "result": "vercel.json, public/_redirects, and docs/hosting.md document SPA fallback + required VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY (no secrets in git).",
+        "method": "Automated",
+        "verification": "files present on head; build reads env from documented names only.",
+        "expectedEvidence": "file list + build exit 0."
+      },
+      {
+        "id": "AC-5",
+        "result": "Required Local checks exit 0 on the implementation head: npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build.",
+        "method": "Automated",
+        "verification": "five-command suite.",
+        "expectedEvidence": "exit codes 0 / CI URL."
+      },
+      {
+        "id": "AC-6",
+        "result": "Diff contains only the frozen in-scope paths (plus required delivery evidence paths).",
+        "method": "Automated",
+        "verification": "changed-file allowlist gate.",
+        "expectedEvidence": "changed-file list."
+      },
+      {
+        "id": "AC-7",
+        "result": "After Leon-gated deploy, Preview URL returns 2xx for the app shell and identifies the merged commit (via /version.json if present on head, otherwise host deployment metadata tied to that SHA).",
+        "method": "Live",
+        "verification": "browser or delivery:smoke against Preview URL with expected commit.",
+        "expectedEvidence": "URL (non-secret) + commit match; may be DEFERRED to post-merge receipt per AGENTS.md."
+      },
+      {
+        "id": "AC-8",
+        "result": "Manifest + service worker from vite-plugin-pwa available on Preview HTTPS so iPad can Add to Home Screen.",
+        "method": "Live",
+        "verification": "fetch manifest 2xx + install journey on iPad/Safari.",
+        "expectedEvidence": "manifest JSON snippet + screenshot; Live may be DEFERRED to post-merge receipt."
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://app.notion.com/p/3d30870d4c448160880fd615d784a77f",
+        "version": "2026-09-26-pp14-ready-a2"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/35cf74bafeb1ae46471953700ccad7b94393886d/docs/superpowers/plans/2026-09-05-space-tracker-hosting-release-engineering.md",
+    "workflowCommit": "35cf74bafeb1ae46471953700ccad7b94393886d"
+  }
+}

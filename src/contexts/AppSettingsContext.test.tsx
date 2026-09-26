@@ -34,12 +34,12 @@ describe('AppSettingsContext', () => {
     expect(result.current.enabledMiniApps).toEqual(['quests', 'focus'])
   })
 
-  it('adopts a PIN on first entry, then validates it', () => {
+  it('adopts a PIN on first entry, then validates it', async () => {
     const { result } = setup()
     expect(result.current.hasPin).toBe(false)
     let ok = false
-    act(() => {
-      ok = result.current.enterParentMode('1234')
+    await act(async () => {
+      ok = await Promise.resolve(result.current.enterParentMode('1234'))
     })
     expect(ok).toBe(true)
     expect(result.current.parentMode).toBe(true)
@@ -49,13 +49,15 @@ describe('AppSettingsContext', () => {
     expect(result.current.parentMode).toBe(false)
 
     let wrong = true
-    act(() => {
-      wrong = result.current.enterParentMode('0000')
+    await act(async () => {
+      wrong = await Promise.resolve(result.current.enterParentMode('0000'))
     })
     expect(wrong).toBe(false)
     expect(result.current.parentMode).toBe(false)
 
-    act(() => result.current.enterParentMode('1234'))
+    await act(async () => {
+      await Promise.resolve(result.current.enterParentMode('1234'))
+    })
     expect(result.current.parentMode).toBe(true)
   })
 

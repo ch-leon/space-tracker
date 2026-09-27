@@ -1,18 +1,144 @@
 import type { ReactNode } from 'react'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthContext, type AuthValue } from './AuthContext'
 import { AppSettingsProvider, useAppSettings } from './AppSettingsContext'
 import { dowOf } from '../lib/date'
 import { stopSpeaking } from '../lib/speech'
 
 vi.mock('../lib/speech', () => ({ speak: vi.fn(() => false), stopSpeaking: vi.fn(), speechAvailable: vi.fn(() => false) }))
 
+type DbResult = { data: unknown; error: { message: string } | null }
+type DbCall = { table: string; op: string; args: unknown[] }
+type RealtimeSub = {
+  filter: { table?: string; filter?: string }
+  cb: () => void
+}
+
+const supabaseDouble = vi.hoisted(() => {
+  const calls: DbCall[] = []
+  const tables = new Map<string, DbResult>()
+  const realtime: RealtimeSub[] = []
+  const removeChannel = vi.fn()
+  const subscribe = vi.fn()
+  const channel = vi.fn()
+  let channelName: string | null = null
+
+  const channelApi = {
+    on(_event: string, filter: RealtimeSub['filter'], cb: () => void) {
+      realtime.push({ filter, cb })
+      return channelApi
+    },
+    subscribe() {
+      subscribe()
+      return channelApi
+    },
+  }
+
+  function from(table: string) {
+    const result = () => tables.get(table) ?? { data: null, error: null }
+    const builder = {
+      select(...args: unknown[]) {
+        calls.push({ table, op: 'select', args })
+        return builder
+      },
+      eq(...args: unknown[]) {
+        calls.push({ table, op: 'eq', args })
+        return builder
+      },
+      insert(...args: unknown[]) {
+        calls.push({ table, op: 'insert', args })
+        return builder
+      },
+      update(...args: unknown[]) {
+        calls.push({ table, op: 'update', args })
+        return builder
+      },
+      upsert(...args: unknown[]) {
+        calls.push({ table, op: 'upsert', args })
+        return builder
+      },
+      delete(...args: unknown[]) {
+        calls.push({ table, op: 'delete', args })
+        return builder
+      },
+      maybeSingle() {
+        calls.push({ table, op: 'maybeSingle', args: [] })
+        return Promise.resolve(result())
+      },
+      then(onFulfilled?: (value: DbResult) => unknown, onRejected?: (reason: unknown) => unknown) {
+        return Promise.resolve(result()).then(onFulfilled, onRejected)
+      },
+    }
+    return builder
+  }
+
+  channel.mockImplementation((name: string) => {
+    channelName = name
+    return channelApi
+  })
+
+  return {
+    calls,
+    tables,
+    realtime,
+    removeChannel,
+    subscribe,
+    channel,
+    from: vi.fn(from),
+    channelName: () => channelName,
+    reset() {
+      calls.length = 0
+      tables.clear()
+      realtime.length = 0
+      channelName = null
+      removeChannel.mockClear()
+      subscribe.mockClear()
+      channel.mockClear()
+      this.from.mockClear()
+    },
+  }
+})
+
+vi.mock('../lib/supabase', () => ({
+  isSupabaseConfigured: () => false,
+  supabase: null,
+  requireSupabase: () => supabaseDouble,
+}))
+
 const wrapper = ({ children }: { children: ReactNode }) => <AppSettingsProvider>{children}</AppSettingsProvider>
 const setup = () => renderHook(() => useAppSettings(), { wrapper })
+
+const signedOutAuth: AuthValue = {
+  mode: 'supabase',
+  status: 'ready',
+  family: null,
+  session: null,
+  signInWithMagicLink: async () => ({ error: null }),
+  signOut: async () => {},
+}
+
+const signedInAuth: AuthValue = {
+  mode: 'supabase',
+  status: 'ready',
+  family: { id: 'fam-session', name: 'Signed-in Crew' },
+  session: { user: { id: 'user-session' } } as AuthValue['session'],
+  signInWithMagicLink: async () => ({ error: null }),
+  signOut: async () => {},
+}
+
+function withAuth(auth: AuthValue) {
+  return ({ children }: { children: ReactNode }) => (
+    <AuthContext.Provider value={auth}>
+      <AppSettingsProvider>{children}</AppSettingsProvider>
+    </AuthContext.Provider>
+  )
+}
 
 beforeEach(() => {
   localStorage.clear()
   vi.mocked(stopSpeaking).mockClear()
+  supabaseDouble.reset()
 })
 
 describe('AppSettingsContext', () => {
@@ -34,12 +160,12 @@ describe('AppSettingsContext', () => {
     expect(result.current.enabledMiniApps).toEqual(['quests', 'focus'])
   })
 
-  it('adopts a PIN on first entry, then validates it', () => {
+  it('adopts a PIN on first entry, then validates it', async () => {
     const { result } = setup()
     expect(result.current.hasPin).toBe(false)
     let ok = false
-    act(() => {
-      ok = result.current.enterParentMode('1234')
+    await act(async () => {
+      ok = await Promise.resolve(result.current.enterParentMode('1234'))
     })
     expect(ok).toBe(true)
     expect(result.current.parentMode).toBe(true)
@@ -49,13 +175,15 @@ describe('AppSettingsContext', () => {
     expect(result.current.parentMode).toBe(false)
 
     let wrong = true
-    act(() => {
-      wrong = result.current.enterParentMode('0000')
+    await act(async () => {
+      wrong = await Promise.resolve(result.current.enterParentMode('0000'))
     })
     expect(wrong).toBe(false)
     expect(result.current.parentMode).toBe(false)
 
-    act(() => result.current.enterParentMode('1234'))
+    await act(async () => {
+      await Promise.resolve(result.current.enterParentMode('1234'))
+    })
     expect(result.current.parentMode).toBe(true)
   })
 
@@ -80,5 +208,70 @@ describe('AppSettingsContext', () => {
     const { result } = setup()
     act(() => result.current.setSoundEnabled(false))
     expect(result.current.soundEnabled).toBe(false)
+  })
+
+  it('without a Supabase session, sound and the parent PIN stay in localStorage', async () => {
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedOutAuth) })
+    act(() => result.current.setSoundEnabled(false))
+    expect(JSON.parse(localStorage.getItem('st_sound')!)).toBe(false)
+    expect(result.current.soundEnabled).toBe(false)
+
+    let adopted = false
+    await act(async () => {
+      adopted = await Promise.resolve(result.current.enterParentMode('1234'))
+    })
+    expect(adopted).toBe(true)
+    expect(localStorage.getItem('st_parent_pin')).not.toBeNull()
+    expect(supabaseDouble.channel).not.toHaveBeenCalled()
+    expect(supabaseDouble.from).not.toHaveBeenCalled()
+  })
+
+  it('with a Supabase session, app settings load from Supabase and subscribe to Realtime', async () => {
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: false,
+        enabled_mini_apps: ['quests', 'days'],
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+
+    const { result, unmount } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+
+    await waitFor(() => {
+      expect(result.current.soundEnabled).toBe(false)
+    })
+    expect(result.current.enabledMiniApps).toEqual(['quests', 'days'])
+    expect(result.current.hasPin).toBe(false)
+    expect(localStorage.getItem('st_sound')).toBeNull()
+    expect(supabaseDouble.channel).toHaveBeenCalledWith('settings-fam-session')
+    expect(supabaseDouble.channelName()).toBe('settings-fam-session')
+    expect(supabaseDouble.realtime.map((sub) => sub.filter.table)).toEqual(['app_settings'])
+    expect(supabaseDouble.realtime[0]?.filter.filter).toBe('family_id=eq.fam-session')
+    expect(supabaseDouble.subscribe).toHaveBeenCalledTimes(1)
+
+    const reads = () => supabaseDouble.calls.filter((call) => call.table === 'app_settings' && call.op === 'maybeSingle').length
+    const beforeReload = reads()
+    act(() => {
+      supabaseDouble.realtime[0]?.cb()
+    })
+    await waitFor(() => expect(reads()).toBeGreaterThan(beforeReload))
+
+    act(() => result.current.setSoundEnabled(true))
+    await waitFor(() => {
+      expect(supabaseDouble.calls.some((call) => call.table === 'app_settings' && call.op === 'upsert')).toBe(true)
+    })
+    const upsert = supabaseDouble.calls.find((call) => call.table === 'app_settings' && call.op === 'upsert')
+    expect(upsert?.args[0]).toMatchObject({
+      family_id: 'fam-session',
+      sound_enabled: true,
+      enabled_mini_apps: ['quests', 'days'],
+    })
+    expect(localStorage.getItem('st_sound')).toBeNull()
+
+    unmount()
+    expect(supabaseDouble.removeChannel).toHaveBeenCalledTimes(1)
   })
 })

@@ -205,6 +205,27 @@ test("a v2 run must agree with the approved packet on work item, version, attemp
   }
 });
 
+test("v2 runs require an explicit managed-cloud or self-hosted execution target", () => {
+  for (const target of ["managed-cloud", "self-hosted"]) {
+    const receipt = clone(claudeReceiptFixture);
+    receipt.run.executionTarget = target;
+    assert.deepEqual(checkReceipt(receipt), []);
+  }
+
+  const missing = clone(claudeReceiptFixture);
+  delete missing.run.executionTarget;
+  assertHas(checkReceipt(missing), "run.executionTarget", "required");
+
+  const unsupported = clone(claudeReceiptFixture);
+  unsupported.run.executionTarget = "remote-control";
+  assertHas(checkReceipt(unsupported), "run.executionTarget", "execution_target_not_allowed");
+
+  const packet = v2Packet();
+  const baseline = ticketVersion(packet);
+  assert.equal(ticketVersion(packet), baseline);
+  assert.doesNotMatch(canonicalJson(ticketSnapshot(packet)), /executionTarget/);
+});
+
 test("a v2 receipt cannot claim a verified outcome without verifier evidence", () => {
   const receipt = clone(receiptV2Fixture);
   assertHas(validateReceipt(receipt, v2Packet(), null), "verification", "required");

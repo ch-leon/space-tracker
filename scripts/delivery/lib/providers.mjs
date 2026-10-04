@@ -14,6 +14,11 @@ export const EXECUTABLE_PROVIDERS = Object.freeze(["Claude", "Codex", "Cursor"])
 // Run. `Manual` records human-run evidence; it is never dispatched to.
 export const RECEIPT_PROVIDERS = Object.freeze(["Claude", "Codex", "Cursor", "Manual"]);
 
+// Execution target is a Delivery Run fact, not part of the approved packet.
+// Managed Cloud does not require Remote Control; self-hosted covers the
+// separately approved worker lane.
+export const EXECUTION_TARGETS = Object.freeze(["managed-cloud", "self-hosted"]);
+
 // Values a Work Item may carry as its preferred provider. `Auto` is recorded
 // as a preference only; it is not an execution authorization.
 export const PREFERENCE_PROVIDERS = Object.freeze(["Auto", "Claude", "Codex", "Cursor"]);

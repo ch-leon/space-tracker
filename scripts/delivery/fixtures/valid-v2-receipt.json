@@ -15,6 +15,7 @@
     "packetVersion": "e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d",
     "requestedProvider": "Cursor",
     "actualProvider": "Cursor",
+    "executionTarget": "managed-cloud",
     "model": "cursor-composer-fixture",
     "sessionId": "cursor-session-fixture-1",
     "attempt": 1,

@@ -27,7 +27,7 @@
 **Files:**
 - Modify: `scripts/delivery/tests/provider-neutral.test.mjs`
 
-- [ ] **Step 1: Write the failing test.** Add a test after the existing v2 run identity tests:
+- [x] **Step 1: Write the failing test.** Add a test after the existing v2 run identity tests:
 
 ```js
 test("v2 runs require an explicit managed-cloud or self-hosted execution target", () => {
@@ -52,7 +52,7 @@ test("v2 runs require an explicit managed-cloud or self-hosted execution target"
 });
 ```
 
-- [ ] **Step 2: Run the focused test to prove it is red.**
+- [x] **Step 2: Run the focused test to prove it is red.**
 
 Run: `node --test scripts/delivery/tests/provider-neutral.test.mjs`
 
@@ -68,29 +68,29 @@ Expected: the new test fails because `executionTarget` is currently an unexpecte
 - Modify: `scripts/delivery/fixtures/valid-v2-claude-receipt.json`
 - Modify: `scripts/delivery/fixtures/valid-v2-codex-receipt.json`
 
-- [ ] **Step 1: Add the allowlist.** Export this from `scripts/delivery/lib/providers.mjs`:
+- [x] **Step 1: Add the allowlist.** Export this from `scripts/delivery/lib/providers.mjs`:
 
 ```js
 export const EXECUTION_TARGETS = Object.freeze(["managed-cloud", "self-hosted"]);
 ```
 
-- [ ] **Step 2: Add the required run field.** Import `EXECUTION_TARGETS` in `contracts.mjs`, add `executionTarget` to `SHAPES.run` after `actualProvider`, and in `validateRun` require a nonblank string and return `execution_target_not_allowed` unless the value is one of the two allowlisted targets.
+- [x] **Step 2: Add the required run field.** Import `EXECUTION_TARGETS` in `contracts.mjs`, add `executionTarget` to `SHAPES.run` after `actualProvider`, and in `validateRun` require a nonblank string and return `execution_target_not_allowed` unless the value is one of the two allowlisted targets.
 
-- [ ] **Step 3: Add fixture facts.** Set `run.executionTarget` to `managed-cloud` in the Cursor, Claude, and Codex v2 fixtures. The fixtures remain contract examples; they must not contain credentials or live URLs.
+- [x] **Step 3: Add fixture facts.** Set `run.executionTarget` to `managed-cloud` in the Cursor, Claude, and Codex v2 fixtures. The fixtures remain contract examples; they must not contain credentials or live URLs.
 
-- [ ] **Step 4: Run the focused tests.**
+- [x] **Step 4: Run the focused tests.**
 
 Run: `node --test scripts/delivery/tests/provider-neutral.test.mjs`
 
 Expected: all provider-neutral tests pass, including the new target test and the existing packet-identity tests.
 
-- [ ] **Step 5: Run delivery fixtures.**
+- [x] **Step 5: Run delivery fixtures.**
 
 Run: `npm run delivery:check`
 
 Expected: exit 0, all delivery tests pass, the valid v1 packet remains valid, and fixture checking returns `{"valid":true}`.
 
-- [ ] **Step 6: Commit the contract change.**
+- [x] **Step 6: Commit the contract change.**
 
 ```bash
 git add scripts/delivery/lib/providers.mjs scripts/delivery/lib/contracts.mjs scripts/delivery/tests/provider-neutral.test.mjs scripts/delivery/fixtures/valid-v2-receipt.json scripts/delivery/fixtures/valid-v2-claude-receipt.json scripts/delivery/fixtures/valid-v2-codex-receipt.json
@@ -106,13 +106,13 @@ git commit -m "feat(delivery): record v2 execution target" -m "Co-Authored-By: C
 - Modify: `.agents/skills/isolated-execution/SKILL.md`
 - Modify: `.agents/skills/verify-and-review/SKILL.md`
 
-- [ ] **Step 1: Document the contract boundary.** State that Cursor Managed Cloud is an allowed v2 isolation target, Remote Control is not a prerequisite, and the packet's product environment is distinct from `run.executionTarget`.
+- [x] **Step 1: Document the contract boundary.** State that Cursor Managed Cloud is an allowed v2 isolation target, Remote Control is not a prerequisite, and the packet's product environment is distinct from `run.executionTarget`.
 
-- [ ] **Step 2: Document the evidence rule.** Require every new v2 Delivery Run to record `executionTarget` as `managed-cloud` or `self-hosted`; reject inference from workspace paths or prose. Keep the v1 Cursor-only packet and verifier rules unchanged.
+- [x] **Step 2: Document the evidence rule.** Require every new v2 Delivery Run to record `executionTarget` as `managed-cloud` or `self-hosted`; reject inference from workspace paths or prose. Keep the v1 Cursor-only packet and verifier rules unchanged.
 
-- [ ] **Step 3: Document secret handling.** State that live RLS variables are injected only through the provider's runtime secret store and never appear in packets, Git, prompts, logs, receipts, or screenshots.
+- [x] **Step 3: Document secret handling.** State that live RLS variables are injected only through the provider's runtime secret store and never appear in packets, Git, prompts, logs, receipts, or screenshots.
 
-- [ ] **Step 4: Check documentation scope.**
+- [x] **Step 4: Check documentation scope.**
 
 Run: `git diff --check && rg -n "executionTarget|managed-cloud|self-hosted|Remote Control|SUPABASE_SERVICE_ROLE_KEY" AGENTS.md scripts/delivery/README.md .agents/skills/isolated-execution/SKILL.md .agents/skills/verify-and-review/SKILL.md`
 
@@ -123,41 +123,41 @@ Expected: only the intended guidance appears, with no secret values and no claim
 **Files:**
 - Create: `docs/operations/cursor-cloud-agent-verification.md`
 
-- [ ] **Step 1: Describe prerequisites.** Include a new contract-v2 packet marked `Ready`, exact base/branch/workspace isolation, separate implementer and verifier sessions, and the existing required checks.
+- [x] **Step 1: Describe prerequisites.** Include a new contract-v2 packet marked `Ready`, exact base/branch/workspace isolation, separate implementer and verifier sessions, and the existing required checks.
 
-- [ ] **Step 2: Describe the secret boundary.** List only `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`; require the service-role value to be a Cursor Runtime Secret and prohibit copying or printing values.
+- [x] **Step 2: Describe the secret boundary.** List only `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`; require the service-role value to be a Cursor Runtime Secret and prohibit copying or printing values.
 
-- [ ] **Step 3: Describe the run sequence and blockers.** Require managed-cloud target facts, live RLS `9 executed, 0 skipped` where the packet requires it, and a fail-closed result for missing secrets, network, provenance, or verifier evidence. Explain that the existing GitHub delivery-verification workflow remains a separate self-hosted-Mac check and is not migrated by this change.
+- [x] **Step 3: Describe the run sequence and blockers.** Require managed-cloud target facts, live RLS `9 executed, 0 skipped` where the packet requires it, and a fail-closed result for missing secrets, network, provenance, or verifier evidence. Explain that the existing GitHub delivery-verification workflow remains a separate self-hosted-Mac check and is not migrated by this change.
 
-- [ ] **Step 4: Document PP-14 handling.** State that PR #96 and attempt 3 are preserved; a changed environment or evidence chain requires a fresh packet/version rather than an attempt-4 rewrite.
+- [x] **Step 4: Document PP-14 handling.** State that PR #96 and attempt 3 are preserved; a changed environment or evidence chain requires a fresh packet/version rather than an attempt-4 rewrite.
 
 ### Task 5: Full verification and handoff
 
 **Files:**
 - No additional files unless a verification-only documentation correction is required.
 
-- [ ] **Step 1: Inspect the diff and protected artifacts.**
+- [x] **Step 1: Inspect the diff and protected artifacts.**
 
 Run: `git status --short && git diff --name-only origin/main...HEAD && git diff --check`
 
 Expected: only the design, plan, delivery contract/validator/tests/fixtures, skills, and runbook paths are present; no `Archive.zip`, secrets, `delivery/runs/`, PP-14 files, workflows, or product code are present.
 
-- [ ] **Step 2: Run the required delivery check.**
+- [x] **Step 2: Run the required delivery check.**
 
 Run: `npm run delivery:check`
 
 Expected: exit 0.
 
-- [ ] **Step 3: Run the required application checks.**
+- [x] **Step 3: Run the required application checks.**
 
 Run: `npm run typecheck && npm run lint && npm test && npm run build`
 
 Expected: each command exits 0. Existing warnings may be reported, but no new failure may be reclassified as a pass.
 
-- [ ] **Step 4: Verify v1 preservation and v2 target identity.**
+- [x] **Step 4: Verify v1 preservation and v2 target identity.**
 
 Run: `node scripts/delivery/validate-work-packet.mjs scripts/delivery/fixtures/valid-work-packet.json && node -e 'import("./scripts/delivery/fixtures/valid-v2-work-packet.json", { with: { type: "json" } }).then(({default: p}) => import("./scripts/delivery/lib/contracts.mjs").then(({ticketVersion}) => console.log(ticketVersion(p))))'`
 
 Expected: the v1 CLI returns `{"valid":true}` and the v2 identity is based only on the packet, not `executionTarget`.
 
-- [ ] **Step 5: Record the handoff.** Report the commit, fresh check results, the required Cursor dashboard secret setup still needing manual value entry if not already present, and the explicit next gate: a fresh PP-14 packet must be marked Ready before any Cloud Agent run.
+- [x] **Step 5: Record the handoff.** Report the commit, fresh check results, the required Cursor dashboard secret setup still needing manual value entry if not already present, and the explicit next gate: a fresh PP-14 packet must be marked Ready before any Cloud Agent run.

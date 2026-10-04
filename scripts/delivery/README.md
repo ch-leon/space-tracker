@@ -85,11 +85,20 @@ Auto routing is still not enabled: `validateManualDispatch("Auto")` continues to
 `automatic_routing_not_enabled` until that separate adapter is implemented.
 
 **A v2 receipt adds a `run` record** carrying the run ID, work item, packet version,
-requested and actual provider, model, session, attempt, claim/start/finish times,
-workspace, branch, base and head commits, changed files, idempotency key and a
-plain-language summary. `validateRunAppendOnly` rejects reusing an existing run ID or
-idempotency key for different facts; prior failed, cancelled or blocked runs stay
-valid history and are never rewritten.
+requested and actual provider, `executionTarget`, model, session, attempt,
+claim/start/finish times, workspace, branch, base and head commits, changed files,
+idempotency key and a plain-language summary. `executionTarget` is exactly
+`managed-cloud` or `self-hosted`; it is a run fact, not packet identity. Managed
+Cloud Agents are valid isolated execution targets and do not require Cursor Remote
+Control. `validateRunAppendOnly` rejects reusing an existing run ID or idempotency
+key for different facts; prior failed, cancelled or blocked runs stay valid history
+and are never rewritten.
+
+For a live RLS criterion, the selected execution target must have the declared
+Supabase runtime variables available through its provider secret boundary. The
+service-role key is never copied into a packet, repository, prompt, log, receipt,
+or screenshot. Missing secret access or network access is a blocker, not a reason
+to downgrade the criterion to a local-only claim.
 
 **Claims are checked offline.** `lib/claims.mjs` is a pure library: it takes a ledger
 as input and returns a proposed ledger, never touching the filesystem or a network.

@@ -40,6 +40,13 @@ authorization step. Do not make unsupported claims about a platform or agent.
    own `verification.json`. If identity or independence cannot be proven,
    verdict `FAIL`.
 
+   For contract-v2 evidence, also reconcile the Delivery Run's
+   `executionTarget`. Accept only `managed-cloud` or `self-hosted`; require the
+   fresh verifier's target fact independently, and do not infer it from a path,
+   model name, or prose. Managed-cloud live RLS evidence is valid only when the
+   required runtime secret and project reachability are observable without
+   exposing credential values.
+
 3. **Resolve the exact change.** Confirm the exact PR URL, repository, base
    branch/SHA, head ref, and current head SHA. The PR repository, base branch,
    and base SHA must equal `packet.project.repository`,

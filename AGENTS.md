@@ -8,7 +8,7 @@
 - The executor stops when sources conflict or the packet validator fails. Conflicts must be resolved by the appropriate owner before work resumes.
 - The Space Tracker Product Manager may authorise and mark an item `Ready` when its current packet is complete and validated, including large or High-risk repository work. Size is not an approval boundary; decomposition is a risk-control decision.
 - Product Manager `Ready` authorises the packet's declared implementation, independent verification, merge, deployment, smoke, rollback, and receipt path. No extra prompt is required for those declared steps.
-- The Product Manager must not implement or verify product code. The Delivery Manager must not change product intent and must not verify its own orchestration. Implementation and verification use separate fresh Cursor Auto agents.
+- The Product Manager must not implement or verify product code. The Delivery Manager must not change product intent and must not verify its own orchestration. Implementation and verification use separate fresh Cursor Auto agents; contract-v2 runs may use managed Cloud Agent or self-hosted isolation, and must record that target in the Delivery Run.
 - Consult Leon only for undeclared new spend, credential/account/permission changes, destructive remote actions, production data migrations without proven rollback, or unresolved material privacy, legal, or family-policy decisions. This never weakens CI, risk, fresh-review, evidence, smoke, or rollback gates.
 
 ## Required reading
@@ -79,6 +79,8 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 ## Independent verification
 
 - A fresh pre-merge verifier reviews the exact produced commit, reruns the packet's verification plan and required checks, and maps every acceptance criterion to objective evidence or an explicitly permitted deferral.
+- For new contract-v2 runs, `run.executionTarget` is required and must be exactly `managed-cloud` or `self-hosted`. `managed-cloud` means the provider-hosted isolated agent environment and does not require Cursor Remote Control. The packet's product environment (`Local`, `Preview`, or `Production`) is a separate fact; never infer the execution target from a workspace path or prose.
+- Live RLS acceptance criteria remain mandatory on managed Cloud Agent runs. Required credentials belong only in the provider runtime secret store and never in packets, Git, Notion, prompts, logs, receipts, or screenshots.
 - A `Live` acceptance criterion targeting Preview or Production may be marked `DEFERRED` only for the post-merge receipt gate. `Automated`, `Visual`, and `Local` `Live` criteria must have evidence before merge and may not be deferred.
 - The verifier's overall verdict remains strictly `PASS` or `FAIL`; `DEFERRED` is an eligible per-criterion state, never a third overall verdict. Verifier `PASS` means merge-ready, not `Done`.
 - The verifier does not fix its own findings or approve its own implementation.
@@ -106,4 +108,5 @@ Run any packet-specific checks and the applicable RLS checks as well. A check th
 - Non-Claude agents read `CLAUDE.md` for architecture and context only; they must not assume Claude-only commands or tools work for them. Cursor, Grok, GPT, and other agents consume this repository-owned contract through their platform adapters. Adapters may add invocation details but may not relax validation or approve their own evidence.
 - The Space Tracker Product Manager may author and refine product intent and mark an item `Ready`; it must not implement and must not verify product code. The Delivery Manager may validate, claim, dispatch, orchestrate, reconcile, and perform the gated automatic merge; it must not change product intent, implement, or verify. Implementation and verification use distinct fresh Cursor Auto agents.
 - Shared Grok computers and Bot names are not security isolation. Use the exact Space Tracker Notion and repository starting locations plus source and action allowlists. Stop on any unrelated project access, reuse, or routing, including Code Heroes.
+- Cursor Remote Control is an optional self-hosted-machine feature, not a prerequisite for managed Cloud Agent execution. An existing v1 packet that declares the Mac cannot be silently translated to managed Cloud; issue a fresh v2 packet and Ready authorization when the approved execution lane changes.
 - When a platform's capabilities or integrations differ, stop at the documented gate and report the limitation rather than inventing an equivalent or silently translating a workflow.

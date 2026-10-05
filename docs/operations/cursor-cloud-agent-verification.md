@@ -64,8 +64,11 @@ Ready packet
 ```
 
 The implementer and verifier must be separate fresh sessions. Both runs record
-the target mechanically in their v2 Delivery Run facts. A verifier must inspect
-the exact commit and evidence, not trust the implementer's summary.
+the target mechanically: the implementer's v2 Delivery Run records
+`run.executionTarget`, and the v2 verifier artifact records its own top-level
+`executionTarget`. The v1 verifier artifact remains exact and does not gain this
+field. A verifier must inspect the exact commit and evidence, not trust the
+implementer's summary.
 
 For a live RLS acceptance criterion, run the packet-declared suite against the
 declared Supabase project and record the safe result. For PP-14's RLS shape,
@@ -91,10 +94,10 @@ deployment, or `Done` by themselves.
 PR #96 and PP-14 attempt 3 remain unchanged. They were produced under an
 immutable v1 packet that declares the self-hosted Mac environment, and their
 missing retry/provenance evidence cannot be repaired by adding a Cloud Agent
-claim afterward. To use this lane for PP-14, the Product Manager must create a
-fresh packet/version with the managed-cloud verification method and authorize
-it `Ready`. That new run must preserve the old PR and attempt history rather
-than rewriting it as attempt 4.
+claim afterward. To use this lane for PP-14, Leon must create a fresh
+packet/version with the managed-cloud verification method and authorize it
+`Ready`. That new run must preserve the old PR and attempt history rather than
+rewriting it as attempt 4.
 
 The current GitHub `delivery-verification` workflow still runs on the approved
 self-hosted Mac. This runbook does not migrate that CI runner; an unavailable

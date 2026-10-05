@@ -4,7 +4,7 @@
 
 **Goal:** Make Cursor Managed Cloud an observable execution target for new contract-v2 Space Tracker runs without changing immutable v1 packets or PP-14 attempt 3.
 
-**Architecture:** Keep provider and execution target in the append-only v2 Delivery Run, not in the packet identity. Validate `executionTarget` against a small provider-neutral allowlist, then document the managed-cloud sequence and secret boundary in the repository contract and operator runbook.
+**Architecture:** Keep provider and execution target in append-only v2 run evidence, not in the packet identity. Validate the implementer's `run.executionTarget` and the independent verifier artifact's top-level `executionTarget` against a small provider-neutral allowlist, then document the managed-cloud sequence and secret boundary in the repository contract and operator runbook.
 
 **Tech Stack:** Node.js ESM delivery validators, Node test runner, JSON fixtures, Markdown repository contracts, Cursor Managed Cloud, Supabase runtime environment variables.
 
@@ -108,7 +108,7 @@ git commit -m "feat(delivery): record v2 execution target" -m "Co-Authored-By: C
 
 - [x] **Step 1: Document the contract boundary.** State that Cursor Managed Cloud is an allowed v2 isolation target, Remote Control is not a prerequisite, and the packet's product environment is distinct from `run.executionTarget`.
 
-- [x] **Step 2: Document the evidence rule.** Require every new v2 Delivery Run to record `executionTarget` as `managed-cloud` or `self-hosted`; reject inference from workspace paths or prose. Keep the v1 Cursor-only packet and verifier rules unchanged.
+- [x] **Step 2: Document the evidence rule.** Require every new v2 Delivery Run and its independent verifier artifact to record `executionTarget` as `managed-cloud` or `self-hosted`; reject inference from workspace paths or prose. Keep the v1 Cursor-only packet and verifier rules unchanged.
 
 - [x] **Step 3: Document secret handling.** State that live RLS variables are injected only through the provider's runtime secret store and never appear in packets, Git, prompts, logs, receipts, or screenshots.
 

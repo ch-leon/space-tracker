@@ -62,10 +62,11 @@ Draft -> Product Manager Ready -> Cursor Managed Cloud implementer
 ```
 
 The implementer and verifier use separate fresh Cloud Agent sessions and
-isolated workspaces from the exact packet base. The verifier records
-`executionTarget: "managed-cloud"` independently of the implementer. A
-self-hosted run records `"self-hosted"`; the two values must not be inferred
-from a local path or an agent's prose summary.
+isolated workspaces from the exact packet base. The implementer's v2 Delivery
+Run records `run.executionTarget`; the independent v2 verifier artifact records
+its own top-level `executionTarget`. A self-hosted run records `"self-hosted"`;
+the two values must not be inferred from a local path or an agent's prose
+summary. The existing v1 verifier artifact remains unchanged.
 
 ### 3. Live RLS and secrets
 

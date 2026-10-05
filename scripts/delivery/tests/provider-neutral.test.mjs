@@ -49,6 +49,7 @@ function verificationFor(packet, receipt) {
       receiptGate: "scripts/delivery/validate-receipt.mjs",
     };
   }
+  if (packet.contractVersion === 2) verification.executionTarget = "managed-cloud";
   return receipt.status === "Passed" ? verification : null;
 }
 

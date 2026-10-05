@@ -100,6 +100,11 @@ service-role key is never copied into a packet, repository, prompt, log, receipt
 or screenshot. Missing secret access or network access is a blocker, not a reason
 to downgrade the criterion to a local-only claim.
 
+For contract-v2 verification, the implementer's Delivery Run records
+`run.executionTarget`, and the independent verifier artifact records its own
+top-level `executionTarget`. Both values are required to be `managed-cloud` or
+`self-hosted`; the v1 verifier artifact remains unchanged and Cursor-only.
+
 **Claims are checked offline.** `lib/claims.mjs` is a pure library: it takes a ledger
 as input and returns a proposed ledger, never touching the filesystem or a network.
 It returns stable codes — `not_ready`, `packet_mismatch`, `kill_switch_on`,

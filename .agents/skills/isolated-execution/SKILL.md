@@ -58,6 +58,13 @@ write a final receipt.
    Attempt `1` is the initial execution only. Any attempt greater than `1` must
    arrive through `bounded-retry-and-debug` with an immutable verifier `FAIL`
    artifact and its authorization; do not casually reuse a branch or workspace.
+
+   A managed Cloud Agent is a valid destination for a new contract-v2 packet and
+   does not require Cursor Remote Control. The Delivery Run must record
+   `executionTarget: "managed-cloud"`; a self-hosted worker records
+   `executionTarget: "self-hosted"`. The product environment in the packet is a
+   separate value. If live RLS is in scope, load the declared Supabase variables
+   from the provider runtime secret store and never print or commit their values.
 4. **Bind authority and risk.** Confirm the Delivery Manager's claim, run, and
    dispatch confirmation match dispatch ID, packet hash, attempt, base SHA, and
    repository. Apply the highest label/path risk; database or RLS work needs the

@@ -1,5 +1,6 @@
 import { canonicalJson, validateWorkPacket } from "./contracts.mjs";
 import { SHA, DIGEST, RECEIPT_GATE, artifactPath, issue, exact, sorted, inspect, safeText, textAt, urlAt, timestamp, cursorIdentity, prUrl, checkCommands, validateCriterionEvidence, sha256 } from "./evidence.mjs";
+import { EXECUTION_TARGETS } from "./providers.mjs";
 
 export const FINDING_CATEGORIES = Object.freeze({
   "acceptance-failed": "acceptance", "evidence-missing": "acceptance", "required-check-failed": "check",
@@ -26,8 +27,11 @@ export function validateVerification(value, packet, options = {}) {
     if (errors.length) return sorted(errors);
     const packetErrors = validateWorkPacket(packet);
     if (packetErrors.length) return packetErrors.map((e) => ({ ...e, path: `packet.${e.path}` }));
-    if (!exact(errors, value, ["contractVersion", "dispatchId", "ticket", "packetPath", "prUrl", "repository", "baseCommit", "implementationCommit", "implementer", "verifier", "verdict", "acceptanceCriteria", "requiredChecks", "riskReview", "environmentEvidence", "findings", "failureFingerprint", "nextAction", "createdAt"], "")) return sorted(errors);
+    const verificationFields = ["contractVersion", "dispatchId", "ticket", "packetPath", "prUrl", "repository", "baseCommit", "implementationCommit", "implementer", "verifier", "verdict", "acceptanceCriteria", "requiredChecks", "riskReview", "environmentEvidence", "findings", "failureFingerprint", "nextAction", "createdAt"];
+    const isContractV2 = packet.contractVersion === 2;
+    if (!exact(errors, value, isContractV2 ? [...verificationFields, "executionTarget"] : verificationFields, "")) return sorted(errors);
     if (value.contractVersion !== 1) issue(errors, "contractVersion", "unsupported_contract_version");
+    if (isContractV2 && !EXECUTION_TARGETS.includes(value.executionTarget)) issue(errors, "executionTarget", "execution_target_not_allowed");
     exact(errors, value.ticket, ["id", "version"], "ticket");
     for (const [path, a, b] of [["dispatchId", value.dispatchId, packet.dispatchId], ["ticket.id", value.ticket?.id, packet.ticket.id], ["ticket.version", value.ticket?.version, packet.ticket.version], ["packetPath", value.packetPath, artifactPath(packet, "work-packet.json")], ["repository", value.repository, packet.project.repository], ["baseCommit", value.baseCommit, packet.project.baseCommit]]) if (a !== b) issue(errors, path, "packet_mismatch");
     if (!prUrl(value.prUrl, packet)) issue(errors, "prUrl", "invalid_url");

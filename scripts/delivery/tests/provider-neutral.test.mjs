@@ -49,6 +49,7 @@ function verificationFor(packet, receipt) {
       receiptGate: "scripts/delivery/validate-receipt.mjs",
     };
   }
+  if (packet.contractVersion === 2) verification.executionTarget = "managed-cloud";
   return receipt.status === "Passed" ? verification : null;
 }
 
@@ -203,6 +204,27 @@ test("a v2 run must agree with the approved packet on work item, version, attemp
     receipt.run[field] = value;
     assertHas(checkReceipt(receipt), `run.${field}`, "packet_mismatch");
   }
+});
+
+test("v2 runs require an explicit managed-cloud or self-hosted execution target", () => {
+  for (const target of ["managed-cloud", "self-hosted"]) {
+    const receipt = clone(claudeReceiptFixture);
+    receipt.run.executionTarget = target;
+    assert.deepEqual(checkReceipt(receipt), []);
+  }
+
+  const missing = clone(claudeReceiptFixture);
+  delete missing.run.executionTarget;
+  assertHas(checkReceipt(missing), "run.executionTarget", "required");
+
+  const unsupported = clone(claudeReceiptFixture);
+  unsupported.run.executionTarget = "remote-control";
+  assertHas(checkReceipt(unsupported), "run.executionTarget", "execution_target_not_allowed");
+
+  const packet = v2Packet();
+  const baseline = ticketVersion(packet);
+  assert.equal(ticketVersion(packet), baseline);
+  assert.doesNotMatch(canonicalJson(ticketSnapshot(packet)), /executionTarget/);
 });
 
 test("a v2 receipt cannot claim a verified outcome without verifier evidence", () => {

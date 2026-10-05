@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { types } from "node:util";
 import { validateVerification } from "./verification.mjs";
 import { validateCriterionEvidence, safeUrl, safeText, checkCommands } from "./evidence.mjs";
-import { EXECUTABLE_PROVIDERS, RECEIPT_PROVIDERS } from "./providers.mjs";
+import { EXECUTABLE_PROVIDERS, EXECUTION_TARGETS, RECEIPT_PROVIDERS } from "./providers.mjs";
 
 const CONTRACT_VERSION = 1;
 const SUPPORTED_CONTRACT_VERSIONS = new Set([1, 2]);
@@ -39,7 +39,7 @@ const SHAPES = {
   rollback: ["status", "failedVersion", "restoredVersion", "undoPath", "evidence"],
   failure: ["class", "summary"],
   run: [
-    "runId", "workItemId", "packetVersion", "requestedProvider", "actualProvider", "model",
+    "runId", "workItemId", "packetVersion", "requestedProvider", "actualProvider", "executionTarget", "model",
     "sessionId", "attempt", "claimedAt", "startedAt", "finishedAt", "workspace", "branch",
     "baseCommit", "headCommit", "changedFiles", "idempotencyKey", "summary",
   ],
@@ -935,6 +935,10 @@ function validateRun(errors, receipt, packet, allowNullArtifacts) {
     if (requiredString(errors, run, key, `run.${key}`) && !RECEIPT_PROVIDERS.includes(run[key])) {
       error(errors, `run.${key}`, "provider_not_allowed", `Provider must be one of ${RECEIPT_PROVIDERS.join(", ")}.`);
     }
+  }
+  if (requiredString(errors, run, "executionTarget", "run.executionTarget")
+      && !EXECUTION_TARGETS.includes(run.executionTarget)) {
+    error(errors, "run.executionTarget", "execution_target_not_allowed", `Execution target must be one of ${EXECUTION_TARGETS.join(", ")}.`);
   }
   for (const key of ["model", "sessionId", "workspace", "idempotencyKey"]) {
     requiredString(errors, run, key, `run.${key}`);

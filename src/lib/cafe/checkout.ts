@@ -17,7 +17,7 @@ export interface Denomination {
 }
 
 /** Smallest first, so the tray reads left to right. */
-export const DENOMINATIONS: Denomination[] = [
+export const DENOMINATIONS: readonly Denomination[] = [
   { value: 1, label: '$1', kind: 'coin', color: 'yellow' },
   { value: 2, label: '$2', kind: 'coin', color: 'orange' },
   { value: 5, label: '$5', kind: 'note', color: 'pink' },

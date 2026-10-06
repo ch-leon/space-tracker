@@ -5,7 +5,7 @@ import type { Ticket } from './types'
  * Match tickets. `items` is a bag — any build order counts. Ramps 3 → 8 items,
  * duplicates only near the end. m13–m15 add chips so the fryer has work.
  */
-export const MATCH_TICKETS: Ticket[] = [
+export const MATCH_TICKETS: readonly Ticket[] = [
   { id: 'm1', customer: 'Pip', face: '🐻', price: 3, items: ['bun-bottom', 'patty', 'bun-top'] },
   { id: 'm2', customer: 'Nunu', face: '🐰', price: 4, items: ['bun-bottom', 'patty', 'cheese', 'bun-top'] },
   { id: 'm3', customer: 'Bo', face: '🐨', price: 4, items: ['bun-bottom', 'patty', 'lettuce', 'bun-top'] },
@@ -27,7 +27,7 @@ export const MATCH_TICKETS: Ticket[] = [
  * Recipe tickets. `items` is ORDERED, 3–6 steps, bottom bun first, top bun last,
  * chips (when present) after the top bun as the final step.
  */
-export const RECIPE_TICKETS: Ticket[] = [
+export const RECIPE_TICKETS: readonly Ticket[] = [
   { id: 'r1', customer: 'Pip', face: '🐻', price: 3, items: ['bun-bottom', 'patty', 'bun-top'] },
   { id: 'r2', customer: 'Nunu', face: '🐰', price: 3, items: ['bun-bottom', 'cheese', 'bun-top'] },
   { id: 'r3', customer: 'Bo', face: '🐨', price: 4, items: ['bun-bottom', 'ketchup', 'patty', 'bun-top'] },

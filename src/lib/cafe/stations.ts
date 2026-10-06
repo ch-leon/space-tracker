@@ -1,19 +1,24 @@
 // src/lib/cafe/stations.ts
 import type { IngredientId, SlotState, StationDef, StationId, StationsState } from './types'
-import { getIngredient } from './ingredients'
+import { INGREDIENTS, getIngredient } from './ingredients'
 
 /**
  * Cooking stations. Everything here is pure and takes `now` as a parameter so tests
  * use a fixed clock and the UI derives progress from timestamps (a backgrounded tab
  * resumes correct). Nothing ever burns: a ready slot waits forever.
  */
-export const STATIONS: Record<StationId, StationDef> = {
-  grill: { id: 'grill', label: 'GRILL', accepts: ['patty'], cookMs: 3000, slots: 2 },
-  toaster: { id: 'toaster', label: 'TOASTER', accepts: ['bun-bottom', 'bun-top'], cookMs: 2000, slots: 1 },
-  fryer: { id: 'fryer', label: 'FRYER', accepts: ['chips'], cookMs: 4000, slots: 1 },
+export const STATION_IDS: readonly StationId[] = ['grill', 'toaster', 'fryer']
+
+/** What a station accepts is derived from `Ingredient.station` — one source of truth. */
+function acceptsOf(sid: StationId): readonly IngredientId[] {
+  return INGREDIENTS.filter((i) => i.station === sid).map((i) => i.id)
 }
 
-export const STATION_IDS: StationId[] = ['grill', 'toaster', 'fryer']
+export const STATIONS: Readonly<Record<StationId, StationDef>> = {
+  grill: { id: 'grill', label: 'GRILL', accepts: acceptsOf('grill'), cookMs: 3000, slots: 2 },
+  toaster: { id: 'toaster', label: 'TOASTER', accepts: acceptsOf('toaster'), cookMs: 2000, slots: 1 },
+  fryer: { id: 'fryer', label: 'FRYER', accepts: acceptsOf('fryer'), cookMs: 4000, slots: 1 },
+}
 
 export function stationFor(id: IngredientId): StationDef | undefined {
   const sid = getIngredient(id).station
@@ -21,11 +26,9 @@ export function stationFor(id: IngredientId): StationDef | undefined {
 }
 
 export function emptyStations(): StationsState {
-  return {
-    grill: Array.from({ length: STATIONS.grill.slots }, () => ({ kind: 'empty' as const })),
-    toaster: Array.from({ length: STATIONS.toaster.slots }, () => ({ kind: 'empty' as const })),
-    fryer: Array.from({ length: STATIONS.fryer.slots }, () => ({ kind: 'empty' as const })),
-  }
+  const slotsFor = (sid: StationId): SlotState[] =>
+    Array.from({ length: STATIONS[sid].slots }, () => ({ kind: 'empty' as const }))
+  return { grill: slotsFor('grill'), toaster: slotsFor('toaster'), fryer: slotsFor('fryer') }
 }
 
 /** Put `id` on `stationId` at time `now`. Null when the station is full or won't take it. */
@@ -42,24 +45,24 @@ export function startCooking(stations: StationsState, stationId: StationId, id: 
 
 /** Promote any cooking slot whose time is up. Returns the same reference if nothing changed. */
 export function tick(stations: StationsState, now: number): StationsState {
-  let changed = false
-  const out = { ...stations }
+  let out: Record<StationId, readonly SlotState[]> | null = null
   for (const sid of STATION_IDS) {
     const def = STATIONS[sid]
     const slots = stations[sid]
     let nextSlots: SlotState[] | null = null
-    slots.forEach((slot, i) => {
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i]
       if (slot.kind === 'cooking' && now - slot.startedAt >= def.cookMs) {
-        if (!nextSlots) nextSlots = slots.slice()
+        nextSlots ??= slots.slice()
         nextSlots[i] = { kind: 'ready', id: slot.id }
       }
-    })
+    }
     if (nextSlots) {
+      out ??= { ...stations }
       out[sid] = nextSlots
-      changed = true
     }
   }
-  return changed ? out : stations
+  return out ?? stations
 }
 
 /** Take a ready item off a slot. Null if the slot is empty or still cooking. */

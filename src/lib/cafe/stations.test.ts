@@ -1,6 +1,7 @@
 // src/lib/cafe/stations.test.ts
 import { describe, expect, it } from 'vitest'
-import { STATIONS, anyCooking, emptyStations, progress, startCooking, stationFor, takeReady, tick } from './stations'
+import { INGREDIENTS } from './ingredients'
+import { STATIONS, STATION_IDS, anyCooking, emptyStations, progress, startCooking, stationFor, takeReady, tick } from './stations'
 
 describe('station defs', () => {
   it('grill has 2 slots, toaster and fryer 1; all cook between 1 and 6 seconds', () => {
@@ -18,6 +19,17 @@ describe('station defs', () => {
     expect(stationFor('bun-top')?.id).toBe('toaster')
     expect(stationFor('chips')?.id).toBe('fryer')
     expect(stationFor('cheese')).toBeUndefined()
+  })
+
+  it('accepts is derived from Ingredient.station, both ways', () => {
+    for (const ing of INGREDIENTS) {
+      if (ing.station) expect(STATIONS[ing.station].accepts).toContain(ing.id)
+    }
+    for (const sid of STATION_IDS) {
+      for (const id of STATIONS[sid].accepts) {
+        expect(INGREDIENTS.find((i) => i.id === id)?.station).toBe(sid)
+      }
+    }
   })
 
   it('emptyStations has the right slot counts, all empty', () => {
@@ -62,6 +74,11 @@ describe('tick', () => {
     expect(early.grill[0].kind).toBe('cooking')
     const done = tick(s, STATIONS.grill.cookMs)
     expect(done.grill[0]).toEqual({ kind: 'ready', id: 'patty' })
+  })
+
+  it('returns the same reference when nothing is ready yet', () => {
+    const s = startCooking(emptyStations(), 'grill', 'patty', 0)!
+    expect(tick(s, STATIONS.grill.cookMs - 1)).toBe(s)
   })
 
   it('is idempotent and returns the same reference when nothing changes', () => {

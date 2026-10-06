@@ -1,5 +1,6 @@
 // src/lib/cafe/types.ts
 /** Shared domain types for the Cafe mini-game. Pure data, no React. */
+import type { CBColor } from '../../design-system/tokens'
 
 export type IngredientId =
   | 'bun-bottom'
@@ -17,8 +18,7 @@ export type IngredientId =
 export type StationId = 'grill' | 'toaster' | 'fryer'
 
 /** A key into the CB palette — never a raw hex. */
-export type CBColorKey =
-  | 'ink' | 'paper' | 'paperHi' | 'mute' | 'red' | 'blue' | 'yellow' | 'green' | 'pink' | 'purple' | 'orange'
+export type CBColorKey = CBColor
 
 export interface Ingredient {
   id: IngredientId
@@ -47,7 +47,7 @@ export interface Ticket {
   id: string
   customer: string
   face: string
-  items: IngredientId[]
+  items: readonly IngredientId[]
   /** Whole dollars. */
   price: number
 }
@@ -61,7 +61,7 @@ export interface PlateItem {
 export interface StationDef {
   id: StationId
   label: string
-  accepts: IngredientId[]
+  accepts: readonly IngredientId[]
   cookMs: number
   slots: number
 }
@@ -71,4 +71,4 @@ export type SlotState =
   | { kind: 'cooking'; id: IngredientId; startedAt: number }
   | { kind: 'ready'; id: IngredientId }
 
-export type StationsState = Record<StationId, SlotState[]>
+export type StationsState = Readonly<Record<StationId, readonly SlotState[]>>

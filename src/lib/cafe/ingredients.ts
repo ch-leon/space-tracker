@@ -5,7 +5,7 @@ import type { Ingredient, IngredientId } from './types'
  * Everything the cafe can stack. Tray order: bun parts first so the bottom bun is
  * always the easiest thing to find; chips last because it is a side, not a layer.
  */
-export const INGREDIENTS: Ingredient[] = [
+export const INGREDIENTS: readonly Ingredient[] = [
   { id: 'bun-bottom', name: 'Bottom Bun', emoji: '🍞', color: 'orange', thickness: 26, shape: 'base', station: 'toaster' },
   { id: 'patty', name: 'Patty', emoji: '🥩', color: 'mute', thickness: 26, shape: 'slab', station: 'grill' },
   { id: 'cheese', name: 'Cheese', emoji: '🧀', color: 'yellow', thickness: 16, shape: 'slab' },

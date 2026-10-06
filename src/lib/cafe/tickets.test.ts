@@ -24,6 +24,7 @@ describe('tickets', () => {
       expect(t.items[0]).toBe('bun-bottom')
       const layers = t.items.filter((id) => id !== 'chips')
       expect(layers[layers.length - 1]).toBe('bun-top')
+      if (t.items.includes('chips')) expect(t.items.at(-1)).toBe('chips')
     }
   })
 

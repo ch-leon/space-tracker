@@ -1,5 +1,6 @@
 // src/lib/cafe/ingredients.test.ts
 import { describe, expect, it } from 'vitest'
+import { CB } from '../../design-system/tokens'
 import { INGREDIENTS, getIngredient, STACK_ORDER } from './ingredients'
 
 describe('ingredients', () => {
@@ -12,7 +13,7 @@ describe('ingredients', () => {
   })
 
   it('every ingredient has a CB colour key, not a hex', () => {
-    for (const ing of INGREDIENTS) expect(ing.color).not.toMatch(/^#/)
+    for (const ing of INGREDIENTS) expect(Object.keys(CB)).toContain(ing.color)
   })
 
   it('getIngredient throws on an unknown id', () => {

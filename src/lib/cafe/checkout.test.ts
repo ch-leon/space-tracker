@@ -1,12 +1,13 @@
 // src/lib/cafe/checkout.test.ts
 import { describe, expect, it } from 'vitest'
+import { CB } from '../../design-system/tokens'
 import { DENOMINATIONS, formatMoney, getDenomination, isExact, shouldSoftReset, suggestChange, sumMoney } from './checkout'
 
 describe('checkout maths', () => {
   it('has AUD-style play money smallest first with CB colour keys', () => {
     expect(DENOMINATIONS.map((d) => d.value)).toEqual([1, 2, 5, 10])
     expect(DENOMINATIONS.map((d) => d.kind)).toEqual(['coin', 'coin', 'note', 'note'])
-    for (const d of DENOMINATIONS) expect(d.color).not.toMatch(/^#/)
+    for (const d of DENOMINATIONS) expect(Object.keys(CB)).toContain(d.color)
   })
 
   it('sumMoney adds the pile', () => {

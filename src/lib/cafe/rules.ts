@@ -42,8 +42,8 @@ export function remainingCount(ticket: Ticket, plate: readonly IngredientId[], i
 export function pickShift(pool: readonly Ticket[], n: number, rng: () => number = Math.random): Ticket[] {
   const copy = [...pool]
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
+    const j = Math.min(i, Math.floor(rng() * (i + 1)))
     ;[copy[i], copy[j]] = [copy[j], copy[i]]
   }
-  return copy.slice(0, n).sort((a, b) => a.items.length - b.items.length)
+  return copy.slice(0, Math.max(0, n)).sort((a, b) => a.items.length - b.items.length)
 }

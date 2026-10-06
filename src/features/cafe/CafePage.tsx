@@ -1,11 +1,30 @@
 // src/features/cafe/CafePage.tsx
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
-import { CB, CBCaption, CBCrewDot } from '../../design-system'
+import { usePersistentState } from '../../lib/storage'
+import { CB, CBCrewDot } from '../../design-system'
+import type { GameMode } from '../../lib/cafe/types'
+import { isUnlocked, type UnlockRecord } from '../../lib/cafe/unlocks'
+import { HomeScreen } from './HomeScreen'
+
+type Screen = 'home' | 'shift' | 'summary'
 
 export function CafePage() {
   const { children: crew } = useFamily()
-  const [playerId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
+  const [selectedId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
+  // Fall back to the first child if the selected one has been removed from the crew.
+  const player = crew.find((c) => c.id === selectedId) ?? crew[0]
+  const playerId = player?.id ?? null
+  const [unlocks] = usePersistentState<UnlockRecord>('st_cafe_unlocks', {})
+  const [screen, setScreen] = useState<Screen>('home')
+  const [mode, setMode] = useState<GameMode>('match')
+
+  const isOpen = useCallback((m: GameMode) => (playerId ? isUnlocked(unlocks, playerId, m) : m === 'match'), [playerId, unlocks])
+
+  const startMode = useCallback((next: GameMode) => {
+    setMode(next)
+    setScreen('shift')
+  }, [])
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -24,7 +43,9 @@ export function CafePage() {
           </button>
         ))}
       </div>
-      <CBCaption rot={-1.5}>LITTLE CAFE</CBCaption>
+
+      {screen === 'home' && <HomeScreen isOpen={isOpen} onPick={startMode} />}
+      {screen === 'shift' && <p className="font-display">SHIFT: {mode.toUpperCase()}</p>}
     </div>
   )
 }

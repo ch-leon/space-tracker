@@ -1,5 +1,5 @@
 // src/features/cafe/CafePage.test.tsx
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CafePage } from './CafePage'
 import { AppProviders } from '../../contexts/AppProviders'
@@ -33,5 +33,29 @@ describe('CafePage', () => {
     expect(screen.getByRole('group', { name: /player/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Ava' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Bo' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('home shows three mode cards; only Match is open for a fresh child', () => {
+    seed()
+    renderPage()
+    expect(screen.getByRole('button', { name: /match mode/i })).not.toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: /recipe mode, locked/i })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: /checkout mode, locked/i })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('unlocks are per child', () => {
+    localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidB: ['recipe'] }))
+    seed()
+    renderPage()
+    expect(screen.getByRole('button', { name: /recipe mode, locked/i })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Bo' }))
+    expect(screen.getByRole('button', { name: /recipe mode\./i })).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('tapping a locked card does nothing', () => {
+    seed()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /recipe mode, locked/i }))
+    expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument() // still on home
   })
 })

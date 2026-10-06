@@ -17,7 +17,7 @@ interface ModeInfo {
   fill: string
 }
 
-const MODES: ModeInfo[] = [
+const MODES: readonly ModeInfo[] = [
   { mode: 'match', icon: '🍔', name: 'Match', desc: 'Build the order. Any order you like!', lockedHint: '', fill: CB.yellow },
   { mode: 'recipe', icon: '🔢', name: 'Recipe', desc: 'Follow the steps, 1, 2, 3…', lockedHint: 'Finish a Match shift to open this', fill: CB.green },
   { mode: 'checkout', icon: '💰', name: 'Checkout', desc: 'Build it, then count out the coins.', lockedHint: 'Finish a Recipe shift to open this', fill: CB.pink },
@@ -40,7 +40,7 @@ export function HomeScreen({ isOpen, onPick }: Props) {
               onClick={() => open && onPick(m.mode)}
               aria-disabled={!open}
               aria-label={open ? `${m.name} mode. ${m.desc}` : `${m.name} mode, locked. ${m.lockedHint}`}
-              className="cb-lift cb-pop flex min-h-[120px] flex-col items-center justify-center gap-2 p-4 text-center"
+              className={`${open ? 'cb-lift cb-pop ' : ''}flex min-h-[120px] flex-col items-center justify-center gap-2 p-4 text-center`}
               style={cbPanel({
                 background: open ? m.fill : CB.paper,
                 transform: `rotate(${rotationFor(m.mode, 2)}deg)`,

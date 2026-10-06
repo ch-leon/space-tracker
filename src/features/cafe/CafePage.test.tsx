@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CafePage } from './CafePage'
 import { AppProviders } from '../../contexts/AppProviders'
+import { useFamily } from '../../contexts/FamilyContext'
 import type { Child } from '../../types'
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
@@ -57,5 +58,28 @@ describe('CafePage', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /recipe mode, locked/i }))
     expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument() // still on home
+  })
+
+  it('falls back to the first child when the selected one is removed', () => {
+    function RemoveBo() {
+      const { removeChild } = useFamily()
+      return (
+        <button type="button" onClick={() => removeChild('kidB')}>
+          remove Bo
+        </button>
+      )
+    }
+    seed()
+    render(
+      <AppProviders>
+        <RemoveBo />
+        <CafePage />
+      </AppProviders>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Bo' }))
+    expect(screen.getByRole('button', { name: 'Bo' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'remove Bo' }))
+    expect(screen.queryByRole('button', { name: 'Bo' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ava' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

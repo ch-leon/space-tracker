@@ -6,7 +6,7 @@ import { CB, cbPanel } from '../../design-system'
 import { cbColor } from './cafeColors'
 
 interface Props {
-  items: PlateItem[]
+  items: readonly PlateItem[]
   /** Match/Checkout: tidy the stack into burger order. Recipe keeps literal order. */
   autoStack: boolean
   onRemove: (key: string) => void
@@ -24,7 +24,7 @@ export function Plate({ items, autoStack, onRemove }: Props) {
     const area = areaRef.current
     const scaler = scalerRef.current
     if (!area || !scaler) return
-    const available = area.clientHeight
+    const available = area.clientHeight - 24 // the panel's 12px top + bottom padding
     const natural = scaler.offsetHeight
     if (!available || !natural) return
     setScale(Math.min(1, Math.max(MIN_SCALE, (available - 8) / natural)))
@@ -46,11 +46,12 @@ export function Plate({ items, autoStack, onRemove }: Props) {
 
   return (
     <div ref={areaRef} className="relative flex min-h-[220px] flex-1 items-end justify-center" style={cbPanel({ padding: 12, background: CB.blue })}>
-      <div ref={scalerRef} className="flex items-end gap-4" style={{ transform: `scale(${scale})`, transformOrigin: 'bottom center' }}>
-        <div className="flex flex-col-reverse items-center" role="list" aria-label="Plate">
+      <div ref={scalerRef} role="list" aria-label="Plate" className="flex items-end gap-4" style={{ transform: `scale(${scale})`, transformOrigin: 'bottom center' }}>
+        <div className="flex flex-col-reverse items-center">
           {layers.map((item) => {
             const ing = getIngredient(item.id)
-            const radius = ing.shape === 'dome' ? '50% 50% 6px 6px / 100% 100% 6px 6px' : ing.shape === 'base' ? '6px 6px 50% 50% / 6px 6px 60% 60%' : 0
+            // The bun curve is an illustration exception to the no-rounded-corners rule.
+            const radius = ing.shape === 'dome' ? '50% 50% 0 0 / 100% 100% 0 0' : ing.shape === 'base' ? '0 0 50% 50% / 0 0 60% 60%' : 0
             return (
               <span
                 key={item.key}
@@ -61,7 +62,7 @@ export function Plate({ items, autoStack, onRemove }: Props) {
                 <span className="text-sm" aria-hidden="true">{ing.emoji}</span>
                 <button
                   type="button"
-                  className="absolute inset-x-0 -top-3 -bottom-3 min-h-12 opacity-0"
+                  className="absolute inset-0 -inset-x-4 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cb-blue"
                   onClick={() => onRemove(item.key)}
                   aria-label={`Take off the ${ing.name}`}
                 />
@@ -72,22 +73,23 @@ export function Plate({ items, autoStack, onRemove }: Props) {
         {sides.map((item) => {
           const ing = getIngredient(item.id)
           return (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => onRemove(item.key)}
-              aria-label={`Take off the ${ing.name}`}
-              className="flex h-16 w-14 items-center justify-center border-[3px] border-cb-ink text-3xl"
-              style={{ background: cbColor(ing.color), boxShadow: `3px 3px 0 0 ${CB.ink}` }}
-            >
-              {ing.emoji}
-            </button>
+            <span key={item.key} role="listitem">
+              <button
+                type="button"
+                onClick={() => onRemove(item.key)}
+                aria-label={`Take off the ${ing.name}`}
+                className="flex h-16 w-14 items-center justify-center border-[3px] border-cb-ink text-3xl"
+                style={{ background: cbColor(ing.color), boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+              >
+                {ing.emoji}
+              </button>
+            </span>
           )
         })}
       </div>
       {items.length === 0 && (
         <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center font-body text-sm font-bold text-cb-paper-hi">
-          Tap food below to start building 👇
+          Tap food below to start building <span aria-hidden="true">👇</span>
         </p>
       )}
     </div>

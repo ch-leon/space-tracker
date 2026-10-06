@@ -24,7 +24,7 @@ export function Tray({ onPick, nudge }: Props) {
             onClick={() => onPick(ing.id)}
             aria-label={`Add ${ing.name}`}
             className={`cb-raise relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 border-[3px] border-cb-ink font-body text-[10px] font-bold text-cb-ink ${nudged ? 'animate-[cb-shake_0.5s]' : ''}`}
-            style={{ background: cbColor(ing.color), transform: `rotate(${rotationFor(ing.id, 2)}deg)` }}
+            style={{ background: cbColor(ing.color), rotate: `${rotationFor(ing.id, 2)}deg` }}
           >
             <span className="text-2xl" aria-hidden="true">{ing.emoji}</span>
             {ing.name.toUpperCase()}

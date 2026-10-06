@@ -1436,7 +1436,7 @@ export function Plate({ items, autoStack, onRemove }: Props) {
                 <span className="text-sm" aria-hidden="true">{ing.emoji}</span>
                 <button
                   type="button"
-                  className="absolute inset-x-0 -top-3 -bottom-3 min-h-12 opacity-0"
+                  className="absolute inset-0 -inset-x-4 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cb-blue"
                   onClick={() => onRemove(item.key)}
                   aria-label={`Take off the ${ing.name}`}
                 />

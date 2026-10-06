@@ -31,7 +31,7 @@ export function TicketCard({ mode, ticket, plate, customerNumber, customerTotal,
     <section aria-label={`Order for ${ticket.customer}`} className="flex items-start gap-3">
       <div
         className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-[3.5px] border-cb-ink text-3xl ${happy ? 'animate-[cb-slap_0.3s]' : ''}`}
-        style={{ background: CB.yellow }}
+        style={{ background: CB.yellow, ['--r' as string]: '0deg' }}
         aria-hidden="true"
       >
         {ticket.face}
@@ -64,6 +64,7 @@ export function TicketCard({ mode, ticket, plate, customerNumber, customerTotal,
                   {ing.station && <span aria-hidden="true">🔥</span>}
                   <span className="text-xs">{ing.name}</span>
                   {done && <span aria-hidden="true">✓</span>}
+                  {done && <span className="sr-only">, done</span>}
                 </li>
               )
             })}
@@ -76,7 +77,7 @@ export function TicketCard({ mode, ticket, plate, customerNumber, customerTotal,
               return (
                 <li
                   key={id}
-                  aria-label={`${total} ${ing.name}${left === 0 ? ', done' : ''}`}
+                  aria-label={`${total} ${ing.name}${left === 0 ? ', done' : `, ${left} to go`}`}
                   className={`relative flex h-12 w-12 items-center justify-center border-[3px] border-cb-ink text-2xl ${left === 0 ? 'opacity-50' : ''}`}
                   style={{ background: CB.paperHi }}
                 >
@@ -98,7 +99,7 @@ export function TicketCard({ mode, ticket, plate, customerNumber, customerTotal,
         </p>
       </CBBubble>
       {mode === 'checkout' && (
-        <div aria-label={`Costs ${ticket.price} dollars`}>
+        <div role="img" aria-label={`Costs ${ticket.price} ${ticket.price === 1 ? 'dollar' : 'dollars'}`}>
           <CBBurst size={64} fill={CB.green} textColor={CB.ink} text={formatMoney(ticket.price)} fontSize={18} rot={8} />
         </div>
       )}

@@ -11,7 +11,7 @@ type Screen = 'home' | 'shift' | 'summary'
 
 export function CafePage() {
   const { children: crew } = useFamily()
-  const [selectedId, setPlayerId] = useState<string | null>(crew[0]?.id ?? null)
+  const [selectedId, setSelectedId] = useState<string | null>(crew[0]?.id ?? null)
   // Fall back to the first child if the selected one has been removed from the crew.
   const player = crew.find((c) => c.id === selectedId) ?? crew[0]
   const playerId = player?.id ?? null
@@ -21,10 +21,14 @@ export function CafePage() {
 
   const isOpen = useCallback((m: GameMode) => (playerId ? isUnlocked(unlocks, playerId, m) : m === 'match'), [playerId, unlocks])
 
-  const startMode = useCallback((next: GameMode) => {
-    setMode(next)
-    setScreen('shift')
-  }, [])
+  const startMode = useCallback(
+    (next: GameMode) => {
+      if (!isOpen(next)) return
+      setMode(next)
+      setScreen('shift')
+    },
+    [isOpen],
+  )
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -34,7 +38,7 @@ export function CafePage() {
           <button
             key={c.id}
             type="button"
-            onClick={() => setPlayerId(c.id)}
+            onClick={() => setSelectedId(c.id)}
             aria-pressed={playerId === c.id}
             title={c.name}
             className="cb-bump"

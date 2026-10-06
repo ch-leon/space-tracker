@@ -51,7 +51,7 @@ progression, voice, creature tie-in, Rush mode) is on the later list.
 | Persistence | `usePersistentState` with `st_cafe_*` keys: `st_cafe_wins` (`date → childId[]`), `st_cafe_unlocks` (`childId → GameMode[]`). No Supabase change in this build. |
 | Stars | First finished shift per child per day: `stars.addBonusStars(playerId, 5, dowOf(), date)` then record in `st_cafe_wins`. Later shifts that day are free play; summary says "You already earned your cafe stars today" exactly as Days does. |
 | Unlocks | Match always open. Finishing Match unlocks Recipe; finishing Recipe unlocks Checkout. **Per child**, never re-locks. |
-| Audio cues | place → `pop`, nudge → `unpop`, serve → `tada`, coin → `coin`, paid → `fanfare`, sweep → `whoosh`, cook-done → `tick`. All via `CBSound.play`, gated by `soundEnabled`. |
+| Audio cues | place and cook-start → `pop`, nudge → `unpop`, serve → `tada`, coin → `coin`, paid → `fanfare`, sweep → `whoosh`, cook-done → `tick`. All via `CBSound.play`, gated by `soundEnabled`. |
 
 ## Game loop
 

@@ -4,6 +4,23 @@ Append-only log of merges and holds. Each entry carries an undo line.
 
 ---
 
+## 2026-10-07 — 20261007-cafe-minigame — **HELD** (medium — kill switch)
+- **PR:** https://github.com/ch-leon/space-tracker/pull/98 (branch `claude/little-counter-improvements-6fbad4`, 19 commits).
+- **Gate:** `MERGE_BLOCKED autonomy_disabled` (project.yml `auto_merge_enabled: false`); risk medium (feature, `src/`
+  only, no DB/auth/migration), no outward actions, no panel. Leon merges with "merge".
+- **Scope:** new `cafe` mini-app — port of BAKERSLCB/little-counter (calm kids' cafe: Match / Recipe / Checkout,
+  5-customer shifts, AUD play money) onto Comic Book, plus **cooking stations** (grill ×2 · toaster · fryer + chips;
+  timestamp-derived rings, nothing burns, refused ready item returns to the tray). 5 stars first shift per child per
+  day via `addBonusStars` (`st_cafe_wins`), per-child unlocks (`st_cafe_unlocks`). Pure lib in `src/lib/cafe/`
+  (TDD, injected clock). Spec `docs/superpowers/specs/2026-10-07-cafe-minigame-design.md`.
+- **Checks:** delivery:check / typecheck / lint / test 63 files·612 / build all exit 0. Fresh spec + quality reviews per
+  task batch (4 fix commits); final whole-branch review caught a Recipe soft-lock → fixed `b6ba19e` + regression test.
+  Browser: iPad 768×1024 Match + Checkout overlay, no scroll, ≥48px targets, no console errors; 320×568 scroll parity
+  with Days. Not eyeballed: slap-burst animations (hidden pane freezes CSS animation).
+- **Owed:** on the family iPad Cafe stays OFF until Family HQ → Mini-apps → 🍔 Cafe (persisted `st_mini_apps`).
+  BAK-141 adapter needs `CAFE` in `bonus_source` + `cafe` in `enabled_mini_apps` default.
+- **Undo (after squash-merge):** `git revert <merge-sha>`; before merge: close #98.
+
 ## 2026-09-24 — 20260923-202124-quests-victory-lucky — **MERGED** (medium)
 - **PR:** https://github.com/ch-leon/space-tracker/pull/89 → squashed to `main` as `0883790`.
 - **Gate:** Leon said "merge" in chat (2026-09-24) — the deterministic gate was `MERGE_BLOCKED autonomy_disabled`

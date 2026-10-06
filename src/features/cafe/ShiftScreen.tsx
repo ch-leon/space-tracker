@@ -37,6 +37,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const keyCounter = useRef(0)
   const timers = useRef<number[]>([])
   const nudgeTimer = useRef<number | null>(null)
+  const nudgeCounter = useRef(0)
 
   useEffect(() => {
     const pending = timers.current
@@ -56,11 +57,15 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const busy = celebrating || money
 
   const nudgeTile = useCallback((id: IngredientId) => {
-    setNudge({ id, token: Date.now() })
+    nudgeCounter.current += 1
+    setNudge({ id, token: nudgeCounter.current })
     CBSound.play('unpop')
     if (nudgeTimer.current !== null) clearTimeout(nudgeTimer.current)
+    // Fallback only: Tray clears the nudge itself via onNudgeEnd when the shake animation ends.
     nudgeTimer.current = window.setTimeout(() => setNudge(null), 500)
   }, [])
+
+  const handleNudgeEnd = useCallback(() => setNudge(null), [])
 
   const advance = useCallback(
     (takings: number) => {
@@ -99,7 +104,13 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
     (stationId: StationId, slot: number) => {
       if (busy) return
       const item = take(stationId, slot)
-      if (item && placeOnPlate(item)) confirmTake(stationId, slot)
+      if (!item) return
+      // Always clear the slot. If the plate refuses the item (Recipe mode, wrong step) placeOnPlate has
+      // already wobbled its tray tile and played unpop, so the item simply goes back to the tray (which
+      // is infinite, nothing is lost). A refused item must never keep occupying a station: a one-slot
+      // toaster shared by both buns would otherwise soft-lock Recipe mode.
+      placeOnPlate(item)
+      confirmTake(stationId, slot)
     },
     [busy, confirmTake, placeOnPlate, take],
   )
@@ -141,6 +152,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   return (
     <div className="relative">
       {/* Everything under the celebration / money round is unreachable by keyboard and AT while it is up. React 18 has no `inert` prop typing or boolean support, so set the attribute directly. */}
+      {/* React 18 renders inert only as a string attribute ('' = present); React 19 accepts a boolean — revisit on upgrade. */}
       <div className="flex flex-col gap-3" {...(busy ? { inert: '' } : {})}>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onExit} aria-label="Back to the front door" className="cb-raise border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2 text-xl">
@@ -184,7 +196,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
           </button>
         </div>
 
-        <Tray onPick={handlePick} nudge={nudge} />
+        <Tray onPick={handlePick} nudge={nudge} onNudgeEnd={handleNudgeEnd} />
       </div>
 
       <span className="sr-only" role="status" aria-live="polite">

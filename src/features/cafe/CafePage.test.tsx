@@ -226,7 +226,7 @@ describe('CafePage', () => {
       expect(screen.getAllByRole('button', { name: /grill slot \d, cooking patty/i })).toHaveLength(2)
     })
 
-    it('a ready item the plate does not want yet stays on the station (recipe)', () => {
+    it('a ready item the plate does not want yet returns to the tray (recipe)', () => {
       localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
       seed()
       renderPage()
@@ -236,9 +236,31 @@ describe('CafePage', () => {
       act(() => {
         vi.advanceTimersByTime(3100)
       })
+      vi.mocked(CBSound.play).mockClear()
       fireEvent.click(screen.getByRole('button', { name: /grill slot 1, patty ready/i }))
+      expect(CBSound.play).toHaveBeenCalledWith('unpop')
       expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /grill slot 1, patty ready/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /grill slot 1, empty/i })).toBeInTheDocument()
+    })
+
+    it('a refused ready top bun never soft-locks the one-slot toaster (recipe)', () => {
+      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /recipe mode\./i }))
+      // r1 = bottom bun, patty, top bun. Toast the top bun first: the plate refuses it.
+      fireEvent.click(screen.getByRole('button', { name: /^add top bun$/i }))
+      act(() => {
+        vi.advanceTimersByTime(2100)
+      })
+      vi.mocked(CBSound.play).mockClear()
+      fireEvent.click(screen.getByRole('button', { name: /toaster slot 1, top bun ready/i }))
+      expect(CBSound.play).toHaveBeenCalledWith('unpop')
+      expect(screen.getByRole('button', { name: /toaster slot 1, empty/i })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /take off the top bun/i })).not.toBeInTheDocument()
+      // The toaster is free again, so the bottom bun can go on.
+      fireEvent.click(screen.getByRole('button', { name: /^add bottom bun$/i }))
+      expect(screen.getByRole('button', { name: /toaster slot 1, cooking bottom bun/i })).toBeInTheDocument()
     })
 
     it('leaving the shift clears the stations', () => {
@@ -286,6 +308,19 @@ describe('CafePage', () => {
       expect(screen.getByText(/already earned today's cafe stars/i)).toBeInTheDocument()
       expect(screen.queryByText(/★ \+5/)).not.toBeInTheDocument()
       expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(0)
+    })
+
+    it('a real second shift the same day earns no new stars and shows the replay message', () => {
+      seed()
+      renderPage()
+      startMatch()
+      serveWholeMatchShift()
+      expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5)
+      fireEvent.click(screen.getByRole('button', { name: /another shift/i }))
+      serveWholeMatchShift()
+      expect(screen.getByText(/already earned today's cafe stars/i)).toBeInTheDocument()
+      expect(screen.queryByText(/★ \+5/)).not.toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5)
     })
 
     it('another child can still earn stars the same day', () => {

@@ -130,7 +130,7 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
 
       {sweptOnce && !paid && (
         <div className="flex flex-col items-center gap-2">
-          <button type="button" onClick={() => setShowHint((v) => !v)} className="cb-raise border-[3px] border-cb-ink bg-cb-yellow px-3 py-1 font-display">
+          <button type="button" onClick={() => setShowHint((v) => !v)} className="cb-raise min-h-12 border-[3px] border-cb-ink bg-cb-yellow px-3 py-1 font-display">
             {showHint ? 'THANKS! 👍' : 'SHOW ME A WAY 💡'}
           </button>
           {showHint && (

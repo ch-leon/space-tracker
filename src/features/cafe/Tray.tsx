@@ -9,19 +9,22 @@ interface Props {
   onPick: (id: IngredientId) => void
   /** The tile to wobble, plus a token so the same tile can wobble twice. */
   nudge: { id: IngredientId; token: number } | null
+  /** Called when the wobble animation finishes, so the parent can clear `nudge`. */
+  onNudgeEnd?: () => void
 }
 
 /** Every tile stays tappable at all times — a wrong tap wobbles, never greys out. */
-export function Tray({ onPick, nudge }: Props) {
+export function Tray({ onPick, nudge, onNudgeEnd }: Props) {
   return (
     <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Ingredient tray">
       {INGREDIENTS.map((ing) => {
         const nudged = nudge?.id === ing.id
         return (
           <button
-            key={nudged ? `${ing.id}-n${nudge.token}` : ing.id}
+            key={ing.id}
             type="button"
             onClick={() => onPick(ing.id)}
+            onAnimationEnd={nudged ? onNudgeEnd : undefined}
             aria-label={`Add ${ing.name}`}
             className={`cb-raise relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 border-[3px] border-cb-ink font-body text-[10px] font-bold text-cb-ink ${nudged ? 'animate-[cb-shake_0.5s]' : ''}`}
             style={{ background: cbColor(ing.color), rotate: `${rotationFor(ing.id, 2)}deg` }}

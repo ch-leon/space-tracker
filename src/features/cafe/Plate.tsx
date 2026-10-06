@@ -61,9 +61,10 @@ export function Plate({ items, autoStack, onRemove, className = '' }: Props) {
                 style={{ background: cbColor(ing.color), height: ing.thickness, borderRadius: radius, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
               >
                 <span className="text-sm" aria-hidden="true">{ing.emoji}</span>
+                {/* Layer taps are a bonus removal path; thin layers (12–14px) are below the 48px target by design — the full-size Undo button is the primary path. Hit boxes tile exactly to avoid stealing the layer above. */}
                 <button
                   type="button"
-                  className="absolute inset-0 -inset-x-4 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cb-blue"
+                  className="absolute inset-0 -inset-x-4 opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-cb-yellow"
                   onClick={() => onRemove(item.key)}
                   aria-label={`Take off the ${ing.name}`}
                 />

@@ -113,7 +113,7 @@ A station is a data row. Adding "drinks" later is one row plus one tray item.
 - At 100% the slot pops (`tick`), shows the cooked item (patty gets grill marks,
   bun gets toast colour, chips go gold) and **waits forever**. Nothing burns.
 - **Tapping a ready slot** sends the item to the plate through `canAccept`. If the
-  plate does not want it yet (Recipe mode, wrong step) the slot nudges and keeps it.
+  plate does not want it yet (Recipe mode, wrong step) the item goes back to the tray: the slot clears and the tile wobbles. A refused item must never block a station (a one-slot toaster shared by both buns would otherwise soft-lock Recipe mode).
 - Tapping a cooking slot does nothing (small wobble, no sound). No cancel: a kid can
   simply leave it.
 - Leaving the shift (🏠) clears all slots.

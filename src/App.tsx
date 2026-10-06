@@ -11,6 +11,7 @@ import { GoalsPage } from './features/goals/GoalsPage'
 import { ShopPage } from './features/shop/ShopPage'
 import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { CreaturePage } from './features/creature/CreaturePage'
+import { CafePage } from './features/cafe/CafePage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
 
@@ -28,6 +29,7 @@ const router = createBrowserRouter(
             { path: 'focus', element: <FocusPage /> },
             { path: 'days', element: <DaysPage /> },
             { path: 'creature', element: <CreaturePage /> },
+            { path: 'cafe', element: <CafePage /> },
             { path: 'goals', element: <GoalsPage /> },
             { path: 'shop', element: <ShopPage /> },
             { path: 'family', element: <FamilyHqPage /> },

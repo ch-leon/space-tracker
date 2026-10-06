@@ -1865,7 +1865,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
 
       <Tray onPick={handlePick} nudge={nudge} />
 
-      {celebrating && <Celebration face={ticket.face} customer={ticket.customer} />}
+      {celebrating && <Celebration face={ticket.face} />}
     </div>
   )
 }
@@ -2672,7 +2672,7 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
         {exact ? `PAY ${formatMoney(ticket.price)} 💰` : 'KEEP COUNTING…'}
       </button>
 
-      {paid && <Celebration face={ticket.face} customer={ticket.customer} text={'EXACTLY\nRIGHT!'} note={`${formatMoney(ticket.price)} — thank you!`} />}
+      {paid && <Celebration face={ticket.face} text={'EXACTLY\nRIGHT!'} note={`${formatMoney(ticket.price)} — thank you!`} />}
     </div>
   )
 }

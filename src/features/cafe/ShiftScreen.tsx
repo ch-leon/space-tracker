@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GameMode, IngredientId, PlateItem, StationId, Ticket } from '../../lib/cafe/types'
 import { canAccept, isComplete } from '../../lib/cafe/rules'
 import { stationFor } from '../../lib/cafe/stations'
+import { formatMoney } from '../../lib/cafe/checkout'
 import { CBSound } from '../../lib/audio'
 import { CB } from '../../design-system'
 import { TicketCard } from './TicketCard'
@@ -11,6 +12,7 @@ import { Tray } from './Tray'
 import { StationsColumn } from './StationsColumn'
 import { useStations } from './useStations'
 import { Celebration } from './Celebration'
+import { CheckoutPanel } from './CheckoutPanel'
 
 interface Props {
   mode: GameMode
@@ -27,7 +29,8 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const [plate, setPlate] = useState<PlateItem[]>([])
   const [nudge, setNudge] = useState<{ id: IngredientId; token: number } | null>(null)
   const [celebrating, setCelebrating] = useState(false)
-  const [earned] = useState(0)
+  const [earned, setEarned] = useState(0)
+  const [money, setMoney] = useState(false)
   const [liveText, setLiveText] = useState('')
   const { stations, now, start, take, confirmTake } = useStations()
   const keyCounter = useRef(0)
@@ -49,7 +52,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const ticket = tickets[index]
   const plateIds = useMemo(() => plate.map((p) => p.id), [plate])
   const complete = isComplete(mode, ticket, plateIds)
-  const busy = celebrating
+  const busy = celebrating || money
 
   const nudgeTile = useCallback((id: IngredientId) => {
     setNudge({ id, token: Date.now() })
@@ -117,9 +120,21 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
     CBSound.play('tada')
     after(CELEBRATION_MS, () => {
       setCelebrating(false)
+      if (mode === 'checkout') {
+        setMoney(true)
+        return
+      }
       advance(earned)
     })
-  }, [advance, after, busy, complete, earned, ticket.customer])
+  }, [advance, after, busy, complete, earned, mode, ticket.customer])
+
+  const handlePaid = useCallback(() => {
+    const takings = earned + ticket.price
+    setEarned(takings)
+    setMoney(false)
+    advance(takings)
+    setLiveText(`${ticket.customer} paid ${formatMoney(ticket.price)}. Thank you!`)
+  }, [advance, earned, ticket.customer, ticket.price])
 
   return (
     <div className="relative flex flex-col gap-3">
@@ -132,8 +147,8 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
             <span key={t.id} aria-hidden="true" className="h-3 w-3 rounded-full border-[2px] border-cb-ink" style={{ background: i < index ? CB.green : CB.paperHi }} />
           ))}
         </div>
-        <span className="font-display text-sm" role="img" aria-label={`Tip jar: ${index} ${index === 1 ? 'coin' : 'coins'}`}>
-          🫙 {index}
+        <span className="font-display text-sm" role="img" aria-label={mode === 'checkout' ? `Tip jar: $${earned}` : `Tip jar: ${index} ${index === 1 ? 'coin' : 'coins'}`}>
+          🫙 {mode === 'checkout' ? `$${earned}` : index}
         </span>
       </div>
 
@@ -172,6 +187,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
       </span>
 
       {celebrating && <Celebration face={ticket.face} />}
+      {money && <CheckoutPanel ticket={ticket} onPaid={handlePaid} />}
     </div>
   )
 }

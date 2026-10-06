@@ -295,4 +295,60 @@ describe('CafePage', () => {
       expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument()
     })
   })
+
+  describe('checkout mode', () => {
+    beforeEach(() => {
+      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe', 'checkout'] }))
+    })
+
+    function buildAndServePip() {
+      for (const name of ['bottom bun', 'patty', 'top bun']) addToPlate(name)
+      fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
+      act(() => {
+        vi.advanceTimersByTime(1700)
+      })
+    }
+
+    it('after a correct serve the money round appears with the price; pay enables on exact', () => {
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
+      buildAndServePip() // m1, $3
+      expect(screen.getByText(/is paying/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /keep counting/i })).toBeDisabled()
+      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
+      fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
+      expect(screen.getByRole('button', { name: /pay \$3/i })).toBeEnabled()
+    })
+
+    it('going over sweeps the pile and offers a hint', () => {
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
+      buildAndServePip()
+      fireEvent.click(screen.getByRole('button', { name: /add a \$5 note/i }))
+      expect(CBSound.play).toHaveBeenCalledWith('whoosh')
+      act(() => {
+        vi.advanceTimersByTime(800)
+      })
+      expect(screen.queryByRole('button', { name: /take back the \$5/i })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /show me a way/i }))
+      expect(screen.getByTestId('cafe-hint-pile')).toHaveTextContent('$1$2')
+    })
+
+    it('paying banks the price and moves to the next customer', () => {
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
+      buildAndServePip()
+      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
+      fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
+      fireEvent.click(screen.getByRole('button', { name: /pay \$3/i }))
+      act(() => {
+        vi.advanceTimersByTime(1700)
+      })
+      expect(screen.getByText(/customer 2 of 5/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/tip jar: \$3/i)).toBeInTheDocument()
+    })
+  })
 })

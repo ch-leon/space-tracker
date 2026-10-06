@@ -6,6 +6,7 @@ import { CB, cbPanel } from '../../design-system'
 import { cbColor } from './cafeColors'
 
 interface Props {
+  className?: string
   items: readonly PlateItem[]
   /** Match/Checkout: tidy the stack into burger order. Recipe keeps literal order. */
   autoStack: boolean
@@ -15,7 +16,7 @@ interface Props {
 const MIN_SCALE = 0.5
 
 /** The stack in the middle. Sides (chips) sit beside the burger, not in it. */
-export function Plate({ items, autoStack, onRemove }: Props) {
+export function Plate({ items, autoStack, onRemove, className = '' }: Props) {
   const areaRef = useRef<HTMLDivElement>(null)
   const scalerRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
@@ -45,7 +46,7 @@ export function Plate({ items, autoStack, onRemove }: Props) {
   const sides = ordered.filter((i) => getIngredient(i.id).shape === 'side')
 
   return (
-    <div ref={areaRef} className="relative flex min-h-[220px] flex-1 items-end justify-center" style={cbPanel({ padding: 12, background: CB.blue })}>
+    <div ref={areaRef} className={`relative flex min-h-[220px] flex-1 items-end justify-center ${className}`} style={cbPanel({ padding: 12, background: CB.blue })}>
       <div ref={scalerRef} role="list" aria-label="Plate" className="flex items-end gap-4" style={{ transform: `scale(${scale})`, transformOrigin: 'bottom center' }}>
         <div className="flex flex-col-reverse items-center">
           {layers.map((item) => {

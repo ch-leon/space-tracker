@@ -1,14 +1,15 @@
 // src/features/cafe/ShiftScreen.tsx
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GameMode, IngredientId, PlateItem, StationId, StationsState, Ticket } from '../../lib/cafe/types'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { GameMode, IngredientId, PlateItem, StationId, Ticket } from '../../lib/cafe/types'
 import { canAccept, isComplete } from '../../lib/cafe/rules'
-import { STATION_IDS, anyCooking, emptyStations, startCooking, stationFor, takeReady, tick } from '../../lib/cafe/stations'
+import { stationFor } from '../../lib/cafe/stations'
 import { CBSound } from '../../lib/audio'
 import { CB } from '../../design-system'
 import { TicketCard } from './TicketCard'
 import { Plate } from './Plate'
 import { Tray } from './Tray'
 import { StationsColumn } from './StationsColumn'
+import { useStations } from './useStations'
 import { Celebration } from './Celebration'
 
 interface Props {
@@ -27,40 +28,40 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const [nudge, setNudge] = useState<{ id: IngredientId; token: number } | null>(null)
   const [celebrating, setCelebrating] = useState(false)
   const [earned] = useState(0)
-  const [stations, setStations] = useState<StationsState>(emptyStations)
-  const [now, setNow] = useState(() => Date.now())
+  const [liveText, setLiveText] = useState('')
+  const { stations, now, start, take, confirmTake } = useStations()
   const keyCounter = useRef(0)
   const timers = useRef<number[]>([])
+  const nudgeTimer = useRef<number | null>(null)
 
   useEffect(() => {
     const pending = timers.current
-    return () => pending.forEach(clearTimeout)
+    return () => {
+      pending.forEach(clearTimeout)
+      if (nudgeTimer.current !== null) clearTimeout(nudgeTimer.current)
+    }
   }, [])
 
   const after = useCallback((ms: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, ms))
   }, [])
 
-  // Redraw rings while anything cooks. Progress is derived from timestamps, so a
-  // backgrounded tab resumes correct; this loop only decides how often to repaint.
-  useEffect(() => {
-    if (!anyCooking(stations)) return
-    const id = window.setInterval(() => {
-      const t = Date.now()
-      setNow(t)
-      setStations((prev) => tick(prev, t))
-    }, 100)
-    return () => clearInterval(id)
-  }, [stations])
-
   const ticket = tickets[index]
-  const plateIds = plate.map((p) => p.id)
+  const plateIds = useMemo(() => plate.map((p) => p.id), [plate])
   const complete = isComplete(mode, ticket, plateIds)
   const busy = celebrating
+
+  const nudgeTile = useCallback((id: IngredientId) => {
+    setNudge({ id, token: Date.now() })
+    CBSound.play('unpop')
+    if (nudgeTimer.current !== null) clearTimeout(nudgeTimer.current)
+    nudgeTimer.current = window.setTimeout(() => setNudge(null), 500)
+  }, [])
 
   const advance = useCallback(
     (takings: number) => {
       setPlate([])
+      setLiveText('')
       if (index + 1 >= tickets.length) onFinish(tickets.length, takings)
       else setIndex((i) => i + 1)
     },
@@ -70,9 +71,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const placeOnPlate = useCallback(
     (id: IngredientId): boolean => {
       if (!canAccept(mode, ticket, plateIds, id)) {
-        setNudge({ id, token: Date.now() })
-        CBSound.play('unpop')
-        after(500, () => setNudge(null))
+        nudgeTile(id)
         return false
       }
       keyCounter.current += 1
@@ -80,48 +79,25 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
       CBSound.play('pop')
       return true
     },
-    [after, mode, plateIds, ticket],
+    [mode, nudgeTile, plateIds, ticket],
   )
 
   const handlePick = useCallback(
     (id: IngredientId) => {
       if (busy) return
-      const def = stationFor(id)
-      if (!def) {
-        placeOnPlate(id)
-        return
-      }
-      const t = Date.now()
-      const next = startCooking(stations, def.id, id, t)
-      if (!next) {
-        setNudge({ id, token: t })
-        CBSound.play('unpop')
-        after(500, () => setNudge(null))
-        return
-      }
-      setNow(t)
-      setStations(next)
-      CBSound.play('pop')
+      if (!stationFor(id)) placeOnPlate(id)
+      else if (!start(id)) nudgeTile(id)
     },
-    [after, busy, placeOnPlate, stations],
+    [busy, nudgeTile, placeOnPlate, start],
   )
-
-  // Cook-done cue: play `tick` whenever the number of ready slots goes UP (never on take).
-  const readyCount = STATION_IDS.reduce((n, sid) => n + stations[sid].filter((s) => s.kind === 'ready').length, 0)
-  const prevReady = useRef(0)
-  useEffect(() => {
-    if (readyCount > prevReady.current) CBSound.play('tick')
-    prevReady.current = readyCount
-  }, [readyCount])
 
   const handleTakeReady = useCallback(
     (stationId: StationId, slot: number) => {
       if (busy) return
-      const taken = takeReady(stations, stationId, slot)
-      if (!taken) return
-      if (placeOnPlate(taken.id)) setStations(taken.stations)
+      const item = take(stationId, slot)
+      if (item && placeOnPlate(item)) confirmTake(stationId, slot)
     },
-    [busy, placeOnPlate, stations],
+    [busy, confirmTake, placeOnPlate, take],
   )
 
   const handleRemove = useCallback((key: string) => {
@@ -137,12 +113,13 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const handleServe = useCallback(() => {
     if (!complete || busy) return
     setCelebrating(true)
+    setLiveText(`${ticket.customer} is happy with their order.`)
     CBSound.play('tada')
     after(CELEBRATION_MS, () => {
       setCelebrating(false)
       advance(earned)
     })
-  }, [advance, after, busy, complete, earned])
+  }, [advance, after, busy, complete, earned, ticket.customer])
 
   return (
     <div className="relative flex flex-col gap-3">
@@ -150,12 +127,12 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
         <button type="button" onClick={onExit} aria-label="Back to the front door" className="cb-raise border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2 text-xl">
           🏠
         </button>
-        <div className="flex flex-1 justify-center gap-1" aria-label={`Customer ${index + 1} of ${tickets.length}`}>
+        <div className="flex flex-1 justify-center gap-1" role="img" aria-label={`Customer ${index + 1} of ${tickets.length}`}>
           {tickets.map((t, i) => (
             <span key={t.id} aria-hidden="true" className="h-3 w-3 rounded-full border-[2px] border-cb-ink" style={{ background: i < index ? CB.green : CB.paperHi }} />
           ))}
         </div>
-        <span className="font-display text-sm" aria-label={`Tip jar: ${index} coins`}>
+        <span className="font-display text-sm" role="img" aria-label={`Tip jar: ${index} ${index === 1 ? 'coin' : 'coins'}`}>
           🫙 {index}
         </span>
       </div>
@@ -163,8 +140,8 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
       <TicketCard mode={mode} ticket={ticket} plate={plateIds} customerNumber={index + 1} customerTotal={tickets.length} happy={celebrating} />
 
       <div className="flex flex-col gap-3 sm:flex-row">
-        <StationsColumn stations={stations} now={now} onTakeReady={handleTakeReady} />
-        <Plate items={plate} autoStack={mode !== 'recipe'} onRemove={handleRemove} />
+        <StationsColumn stations={stations} now={now} onTakeReady={handleTakeReady} className="order-2 sm:order-1" />
+        <Plate items={plate} autoStack={mode !== 'recipe'} onRemove={handleRemove} className="order-1 sm:order-2" />
       </div>
 
       <div className="flex items-stretch gap-3">
@@ -190,7 +167,11 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
 
       <Tray onPick={handlePick} nudge={nudge} />
 
-      {celebrating && <Celebration face={ticket.face} customer={ticket.customer} />}
+      <span className="sr-only" role="status" aria-live="polite">
+        {liveText}
+      </span>
+
+      {celebrating && <Celebration face={ticket.face} />}
     </div>
   )
 }

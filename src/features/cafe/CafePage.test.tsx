@@ -123,6 +123,18 @@ describe('CafePage', () => {
     addToPlate('patty')
     addToPlate('top bun')
     expect(screen.getByRole('button', { name: /serve it/i })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
+    act(() => {
+      vi.advanceTimersByTime(1700)
+    })
+    expect(screen.getByText(/customer 2 of 5/i)).toBeInTheDocument()
+  })
+
+  it('crew picker is locked during a shift', () => {
+    seed()
+    renderPage()
+    startMatch()
+    expect(screen.getByRole('button', { name: 'Bo' })).toBeDisabled()
   })
 
   it('a wrong tap wobbles the tile and adds nothing', () => {
@@ -172,6 +184,7 @@ describe('CafePage', () => {
       act(() => {
         vi.advanceTimersByTime(3100)
       })
+      expect(CBSound.play).toHaveBeenCalledWith('tick')
       const ready = screen.getByRole('button', { name: /grill slot 1, patty ready/i })
       fireEvent.click(ready)
       expect(screen.getByRole('button', { name: /take off the patty/i })).toBeInTheDocument()

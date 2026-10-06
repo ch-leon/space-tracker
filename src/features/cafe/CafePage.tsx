@@ -1,9 +1,9 @@
 // src/features/cafe/CafePage.tsx
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { usePersistentState } from '../../lib/storage'
 import { CB, CBCrewDot } from '../../design-system'
-import type { GameMode } from '../../lib/cafe/types'
+import type { GameMode, Ticket } from '../../lib/cafe/types'
 import { isUnlocked, type UnlockRecord } from '../../lib/cafe/unlocks'
 import { pickShift } from '../../lib/cafe/rules'
 import { MATCH_TICKETS, RECIPE_TICKETS, SHIFT_LENGTH } from '../../lib/cafe/tickets'
@@ -22,12 +22,7 @@ export function CafePage() {
   const [screen, setScreen] = useState<Screen>('home')
   const [mode, setMode] = useState<GameMode>('match')
   const [shiftKey, setShiftKey] = useState(0)
-  const tickets = useMemo(
-    () => pickShift(mode === 'recipe' ? RECIPE_TICKETS : MATCH_TICKETS, SHIFT_LENGTH),
-    // shiftKey is the deliberate re-deal trigger
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mode, shiftKey],
-  )
+  const [tickets, setTickets] = useState<readonly Ticket[]>([])
   const goHome = useCallback(() => setScreen('home'), [])
   const finishShift = useCallback(() => {
     setScreen('home') // Task 11 replaces this with the summary
@@ -39,6 +34,7 @@ export function CafePage() {
     (next: GameMode) => {
       if (!isOpen(next)) return
       setMode(next)
+      setTickets(pickShift(next === 'recipe' ? RECIPE_TICKETS : MATCH_TICKETS, SHIFT_LENGTH))
       setShiftKey((k) => k + 1)
       setScreen('shift')
     },
@@ -56,7 +52,8 @@ export function CafePage() {
             onClick={() => setSelectedId(c.id)}
             aria-pressed={playerId === c.id}
             title={c.name}
-            className="cb-bump"
+            disabled={screen !== 'home'}
+            className="cb-bump disabled:opacity-60"
           >
             <CBCrewDot child={c} size={36} ring={playerId === c.id ? CB.yellow : undefined} />
           </button>

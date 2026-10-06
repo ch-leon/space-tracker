@@ -1,11 +1,14 @@
 // src/features/cafe/CafePage.tsx
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { usePersistentState } from '../../lib/storage'
 import { CB, CBCrewDot } from '../../design-system'
 import type { GameMode } from '../../lib/cafe/types'
 import { isUnlocked, type UnlockRecord } from '../../lib/cafe/unlocks'
+import { pickShift } from '../../lib/cafe/rules'
+import { MATCH_TICKETS, RECIPE_TICKETS, SHIFT_LENGTH } from '../../lib/cafe/tickets'
 import { HomeScreen } from './HomeScreen'
+import { ShiftScreen } from './ShiftScreen'
 
 type Screen = 'home' | 'shift' | 'summary'
 
@@ -18,6 +21,17 @@ export function CafePage() {
   const [unlocks] = usePersistentState<UnlockRecord>('st_cafe_unlocks', {})
   const [screen, setScreen] = useState<Screen>('home')
   const [mode, setMode] = useState<GameMode>('match')
+  const [shiftKey, setShiftKey] = useState(0)
+  const tickets = useMemo(
+    () => pickShift(mode === 'recipe' ? RECIPE_TICKETS : MATCH_TICKETS, SHIFT_LENGTH),
+    // shiftKey is the deliberate re-deal trigger
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mode, shiftKey],
+  )
+  const goHome = useCallback(() => setScreen('home'), [])
+  const finishShift = useCallback(() => {
+    setScreen('home') // Task 11 replaces this with the summary
+  }, [])
 
   const isOpen = useCallback((m: GameMode) => (playerId ? isUnlocked(unlocks, playerId, m) : m === 'match'), [playerId, unlocks])
 
@@ -25,6 +39,7 @@ export function CafePage() {
     (next: GameMode) => {
       if (!isOpen(next)) return
       setMode(next)
+      setShiftKey((k) => k + 1)
       setScreen('shift')
     },
     [isOpen],
@@ -49,7 +64,7 @@ export function CafePage() {
       </div>
 
       {screen === 'home' && <HomeScreen isOpen={isOpen} onPick={startMode} />}
-      {screen === 'shift' && <p className="font-display">SHIFT: {mode.toUpperCase()}</p>}
+      {screen === 'shift' && <ShiftScreen key={shiftKey} mode={mode} tickets={tickets} onExit={goHome} onFinish={finishShift} />}
     </div>
   )
 }

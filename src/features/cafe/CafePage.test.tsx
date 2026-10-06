@@ -48,6 +48,24 @@ function addToPlate(name: string) {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`${name} ready`, 'i') }))
 }
 
+/** Serve m1..m5 (the mocked deal). Cooks what needs cooking, then serves. */
+function serveWholeMatchShift() {
+  const orders: string[][] = [
+    ['bottom bun', 'patty', 'top bun'],
+    ['bottom bun', 'patty', 'cheese', 'top bun'],
+    ['bottom bun', 'patty', 'lettuce', 'top bun'],
+    ['bottom bun', 'patty', 'cheese', 'tomato', 'top bun'],
+    ['bottom bun', 'patty', 'ketchup', 'top bun'],
+  ]
+  for (const order of orders) {
+    for (const name of order) addToPlate(name)
+    fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
+    act(() => {
+      vi.advanceTimersByTime(1700)
+    })
+  }
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.useFakeTimers()
@@ -226,6 +244,55 @@ describe('CafePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
       startMatch()
       expect(screen.getByRole('button', { name: /fryer slot 1, empty/i })).toBeInTheDocument()
+    })
+  })
+
+  describe('end of shift', () => {
+    it('finishing a match shift shows the summary, awards 5 stars once, unlocks recipe', () => {
+      seed()
+      renderPage()
+      startMatch()
+      serveWholeMatchShift()
+      expect(screen.getByText(/you served 5/i)).toBeInTheDocument()
+      expect(screen.getByText(/★ \+5/)).toBeInTheDocument()
+      expect(screen.getByText(/recipe mode is open/i)).toBeInTheDocument()
+      const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
+      expect(stats.totalStarsEarned).toBe(5)
+      expect(JSON.parse(localStorage.getItem('st_cafe_wins')!)['2026-10-07']).toEqual(['kidA'])
+      expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe'] })
+    })
+
+    it('a second shift the same day is free play: no new stars, replay message', () => {
+      localStorage.setItem('st_cafe_wins', JSON.stringify({ '2026-10-07': ['kidA'] }))
+      seed()
+      renderPage()
+      startMatch()
+      serveWholeMatchShift()
+      expect(screen.getByText(/already earned today's cafe stars/i)).toBeInTheDocument()
+      expect(screen.queryByText(/★ \+5/)).not.toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(0)
+    })
+
+    it('another child can still earn stars the same day', () => {
+      localStorage.setItem('st_cafe_wins', JSON.stringify({ '2026-10-07': ['kidA'] }))
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: 'Bo' }))
+      startMatch()
+      serveWholeMatchShift()
+      expect(screen.getByText(/★ \+5/)).toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem('st_cafe_wins')!)['2026-10-07']).toEqual(['kidA', 'kidB'])
+    })
+
+    it('summary buttons: another shift re-deals, back home returns to cards', () => {
+      seed()
+      renderPage()
+      startMatch()
+      serveWholeMatchShift()
+      fireEvent.click(screen.getByRole('button', { name: /another shift/i }))
+      expect(screen.getByRole('button', { name: /keep building/i })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
+      expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument()
     })
   })
 })

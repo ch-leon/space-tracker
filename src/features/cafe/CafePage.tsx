@@ -3,14 +3,19 @@ import { useCallback, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { usePersistentState } from '../../lib/storage'
 import { CB, CBCrewDot } from '../../design-system'
+import { useStars } from '../../hooks/useStars'
+import { dowOf, todayIso } from '../../lib/date'
 import type { GameMode, Ticket } from '../../lib/cafe/types'
-import { isUnlocked, type UnlockRecord } from '../../lib/cafe/unlocks'
+import { isUnlocked, newlyUnlocked, unlockAfterShift, type UnlockRecord } from '../../lib/cafe/unlocks'
 import { pickShift } from '../../lib/cafe/rules'
 import { MATCH_TICKETS, RECIPE_TICKETS, SHIFT_LENGTH } from '../../lib/cafe/tickets'
 import { HomeScreen } from './HomeScreen'
 import { ShiftScreen } from './ShiftScreen'
+import { SummaryScreen } from './SummaryScreen'
 
 type Screen = 'home' | 'shift' | 'summary'
+
+const WIN_STARS = 5
 
 export function CafePage() {
   const { children: crew } = useFamily()
@@ -18,15 +23,15 @@ export function CafePage() {
   // Fall back to the first child if the selected one has been removed from the crew.
   const player = crew.find((c) => c.id === selectedId) ?? crew[0]
   const playerId = player?.id ?? null
-  const [unlocks] = usePersistentState<UnlockRecord>('st_cafe_unlocks', {})
+  const [unlocks, setUnlocks] = usePersistentState<UnlockRecord>('st_cafe_unlocks', {})
+  const stars = useStars()
+  const [wins, setWins] = usePersistentState<Record<string, string[]>>('st_cafe_wins', {})
+  const [summary, setSummary] = useState<{ served: number; earned: number; justUnlocked: GameMode | null; starsAwarded: number } | null>(null)
   const [screen, setScreen] = useState<Screen>('home')
   const [mode, setMode] = useState<GameMode>('match')
   const [shiftKey, setShiftKey] = useState(0)
   const [tickets, setTickets] = useState<readonly Ticket[]>([])
   const goHome = useCallback(() => setScreen('home'), [])
-  const finishShift = useCallback(() => {
-    setScreen('home') // Task 11 replaces this with the summary
-  }, [])
 
   const isOpen = useCallback((m: GameMode) => (playerId ? isUnlocked(unlocks, playerId, m) : m === 'match'), [playerId, unlocks])
 
@@ -39,6 +44,27 @@ export function CafePage() {
       setScreen('shift')
     },
     [isOpen],
+  )
+
+  const finishShift = useCallback(
+    (served: number, earned: number) => {
+      const date = todayIso()
+      let starsAwarded = 0
+      let justUnlocked: GameMode | null = null
+      if (playerId) {
+        const alreadyWon = (wins[date] ?? []).includes(playerId)
+        if (!alreadyWon) {
+          stars.addBonusStars(playerId, WIN_STARS, dowOf(), date)
+          setWins((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), playerId] }))
+          starsAwarded = WIN_STARS
+        }
+        justUnlocked = newlyUnlocked(unlocks, playerId, mode)
+        setUnlocks((prev) => unlockAfterShift(prev, playerId, mode))
+      }
+      setSummary({ served, earned, justUnlocked, starsAwarded })
+      setScreen('summary')
+    },
+    [mode, playerId, setUnlocks, setWins, stars, unlocks, wins],
   )
 
   return (
@@ -62,6 +88,17 @@ export function CafePage() {
 
       {screen === 'home' && <HomeScreen isOpen={isOpen} onPick={startMode} />}
       {screen === 'shift' && <ShiftScreen key={shiftKey} mode={mode} tickets={tickets} onExit={goHome} onFinish={finishShift} />}
+      {screen === 'summary' && summary && (
+        <SummaryScreen
+          served={summary.served}
+          earned={summary.earned}
+          mode={mode}
+          justUnlocked={summary.justUnlocked}
+          starsAwarded={summary.starsAwarded}
+          onPlayAgain={() => startMode(mode)}
+          onHome={goHome}
+        />
+      )}
     </div>
   )
 }

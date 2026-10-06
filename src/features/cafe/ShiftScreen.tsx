@@ -1,12 +1,14 @@
 // src/features/cafe/ShiftScreen.tsx
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { GameMode, IngredientId, PlateItem, Ticket } from '../../lib/cafe/types'
+import type { GameMode, IngredientId, PlateItem, StationId, StationsState, Ticket } from '../../lib/cafe/types'
 import { canAccept, isComplete } from '../../lib/cafe/rules'
+import { STATION_IDS, anyCooking, emptyStations, startCooking, stationFor, takeReady, tick } from '../../lib/cafe/stations'
 import { CBSound } from '../../lib/audio'
 import { CB } from '../../design-system'
 import { TicketCard } from './TicketCard'
 import { Plate } from './Plate'
 import { Tray } from './Tray'
+import { StationsColumn } from './StationsColumn'
 import { Celebration } from './Celebration'
 
 interface Props {
@@ -25,6 +27,8 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const [nudge, setNudge] = useState<{ id: IngredientId; token: number } | null>(null)
   const [celebrating, setCelebrating] = useState(false)
   const [earned] = useState(0)
+  const [stations, setStations] = useState<StationsState>(emptyStations)
+  const [now, setNow] = useState(() => Date.now())
   const keyCounter = useRef(0)
   const timers = useRef<number[]>([])
 
@@ -36,6 +40,18 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const after = useCallback((ms: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, ms))
   }, [])
+
+  // Redraw rings while anything cooks. Progress is derived from timestamps, so a
+  // backgrounded tab resumes correct; this loop only decides how often to repaint.
+  useEffect(() => {
+    if (!anyCooking(stations)) return
+    const id = window.setInterval(() => {
+      const t = Date.now()
+      setNow(t)
+      setStations((prev) => tick(prev, t))
+    }, 100)
+    return () => clearInterval(id)
+  }, [stations])
 
   const ticket = tickets[index]
   const plateIds = plate.map((p) => p.id)
@@ -70,9 +86,42 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const handlePick = useCallback(
     (id: IngredientId) => {
       if (busy) return
-      placeOnPlate(id)
+      const def = stationFor(id)
+      if (!def) {
+        placeOnPlate(id)
+        return
+      }
+      const t = Date.now()
+      const next = startCooking(stations, def.id, id, t)
+      if (!next) {
+        setNudge({ id, token: t })
+        CBSound.play('unpop')
+        after(500, () => setNudge(null))
+        return
+      }
+      setNow(t)
+      setStations(next)
+      CBSound.play('pop')
     },
-    [busy, placeOnPlate],
+    [after, busy, placeOnPlate, stations],
+  )
+
+  // Cook-done cue: play `tick` whenever the number of ready slots goes UP (never on take).
+  const readyCount = STATION_IDS.reduce((n, sid) => n + stations[sid].filter((s) => s.kind === 'ready').length, 0)
+  const prevReady = useRef(0)
+  useEffect(() => {
+    if (readyCount > prevReady.current) CBSound.play('tick')
+    prevReady.current = readyCount
+  }, [readyCount])
+
+  const handleTakeReady = useCallback(
+    (stationId: StationId, slot: number) => {
+      if (busy) return
+      const taken = takeReady(stations, stationId, slot)
+      if (!taken) return
+      if (placeOnPlate(taken.id)) setStations(taken.stations)
+    },
+    [busy, placeOnPlate, stations],
   )
 
   const handleRemove = useCallback((key: string) => {
@@ -113,7 +162,10 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
 
       <TicketCard mode={mode} ticket={ticket} plate={plateIds} customerNumber={index + 1} customerTotal={tickets.length} happy={celebrating} />
 
-      <Plate items={plate} autoStack={mode !== 'recipe'} onRemove={handleRemove} />
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <StationsColumn stations={stations} now={now} onTakeReady={handleTakeReady} />
+        <Plate items={plate} autoStack={mode !== 'recipe'} onRemove={handleRemove} />
+      </div>
 
       <div className="flex items-stretch gap-3">
         <button

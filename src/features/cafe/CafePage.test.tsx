@@ -1,5 +1,5 @@
 // src/features/cafe/CafePage.test.tsx
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CafePage } from './CafePage'
 import { AppProviders } from '../../contexts/AppProviders'
@@ -34,9 +34,18 @@ function renderPage() {
 function startMatch() {
   fireEvent.click(screen.getByRole('button', { name: /match mode/i }))
 }
-/** Adds an ingredient to the plate. Task 10 teaches this to cook first when needed. */
+
+const COOK_MS: Record<string, number> = { patty: 3000, 'bottom bun': 2000, 'top bun': 2000, chips: 4000 }
+
+/** Adds an ingredient to the plate, cooking it at its station first when it needs it. */
 function addToPlate(name: string) {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`^add ${name}$`, 'i') }))
+  const cook = COOK_MS[name]
+  if (cook === undefined) return
+  act(() => {
+    vi.advanceTimersByTime(cook + 100)
+  })
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`${name} ready`, 'i') }))
 }
 
 beforeEach(() => {
@@ -143,5 +152,67 @@ describe('CafePage', () => {
     startMatch()
     fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
     expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument()
+  })
+
+  describe('stations', () => {
+    it('tapping a cookable tile puts it on its station, not the plate', () => {
+      seed()
+      renderPage()
+      startMatch()
+      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
+      expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /grill slot 1, cooking patty/i })).toBeInTheDocument()
+    })
+
+    it('a cooking slot becomes ready after its cook time and tapping it plates the item', () => {
+      seed()
+      renderPage()
+      startMatch()
+      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
+      act(() => {
+        vi.advanceTimersByTime(3100)
+      })
+      const ready = screen.getByRole('button', { name: /grill slot 1, patty ready/i })
+      fireEvent.click(ready)
+      expect(screen.getByRole('button', { name: /take off the patty/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /grill slot 1, empty/i })).toBeInTheDocument()
+    })
+
+    it('a full station nudges instead of accepting a third patty', () => {
+      seed()
+      renderPage()
+      startMatch()
+      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
+      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
+      vi.mocked(CBSound.play).mockClear()
+      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
+      expect(CBSound.play).toHaveBeenCalledWith('unpop')
+      expect(screen.getAllByRole('button', { name: /grill slot \d, cooking patty/i })).toHaveLength(2)
+    })
+
+    it('a ready item the plate does not want yet stays on the station (recipe)', () => {
+      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /recipe mode\./i }))
+      // r1 = bun-bottom, patty, bun-top. Cook a patty first; the recipe wants the bun first.
+      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
+      act(() => {
+        vi.advanceTimersByTime(3100)
+      })
+      fireEvent.click(screen.getByRole('button', { name: /grill slot 1, patty ready/i }))
+      expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /grill slot 1, patty ready/i })).toBeInTheDocument()
+    })
+
+    it('leaving the shift clears the stations', () => {
+      seed()
+      renderPage()
+      startMatch()
+      fireEvent.click(screen.getByRole('button', { name: /add chips/i }))
+      fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
+      startMatch()
+      expect(screen.getByRole('button', { name: /fryer slot 1, empty/i })).toBeInTheDocument()
+    })
   })
 })

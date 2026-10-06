@@ -1,8 +1,9 @@
 // src/features/cafe/SummaryScreen.tsx
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { GameMode } from '../../lib/cafe/types'
 import { CB, CBBurst, CBCaption, CBConfetti, CBDots, cbPanel } from '../../design-system'
 import { CBSound } from '../../lib/audio'
+import { formatMoney } from '../../lib/cafe/checkout'
 
 interface Props {
   served: number
@@ -24,18 +25,21 @@ const UNLOCK_TEXT: Record<GameMode, string> = {
 
 /** End of shift: a full jar and a thank you. No stars out of five, no ranking. */
 export function SummaryScreen({ served, earned, mode, justUnlocked, starsAwarded, onPlayAgain, onHome }: Props) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     CBSound.play('fanfare')
+    // Move focus to the heading so the summary is announced on arrival.
+    headingRef.current?.focus()
   }, [])
 
   return (
     <div className="relative flex flex-col items-center gap-4 text-center">
       {starsAwarded > 0 && <CBConfetti />}
       <CBCaption rot={-2}>SHIFT OVER!</CBCaption>
-      <h2 className="font-display text-3xl">YOU SERVED {served}!</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="font-display text-3xl outline-none">YOU SERVED {served}!</h2>
       <p className="font-body text-sm font-bold text-cb-mute">Every single one left happy. 💛</p>
 
-      <div className="relative flex h-40 w-32 flex-col-reverse items-center justify-start overflow-hidden" style={cbPanel({ background: CB.paperHi, padding: 0 })} role="img" aria-label={`A jar with ${served} tokens${earned > 0 ? ` and $${earned} in the till` : ''}`}>
+      <div className="relative flex h-40 w-32 flex-col-reverse items-center justify-start overflow-hidden" style={cbPanel({ background: CB.paperHi, padding: 0 })} role="img" aria-label={`A jar with ${served} tokens${earned > 0 ? ` and ${formatMoney(earned)} in the till` : ''}`}>
         <div className="relative w-full" style={{ height: '100%', background: CB.yellow }}>
           <CBDots />
           <div className="absolute inset-0 flex flex-wrap content-end justify-center gap-1 p-2 text-2xl" aria-hidden="true">
@@ -45,7 +49,7 @@ export function SummaryScreen({ served, earned, mode, justUnlocked, starsAwarded
           </div>
         </div>
       </div>
-      {earned > 0 && <p className="font-display">💰 ${earned} IN THE TILL</p>}
+      {earned > 0 && <p className="font-display">💰 {formatMoney(earned)} IN THE TILL</p>}
 
       {starsAwarded > 0 ? (
         <CBBurst size={110} fill={CB.green} textColor={CB.ink} text={`AMAZING!\n★ +${starsAwarded}`} fontSize={16} rot={-4} slap />

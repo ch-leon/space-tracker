@@ -80,37 +80,38 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
   const pay = useCallback(() => {
     if (!exact || paid) return
     setPaid(true)
-    CBSound.play('fanfare')
+    CBSound.play('tada')
     after(PAID_MS, onPaid)
   }, [after, exact, onPaid, paid])
 
-  const money = (value: number, key: string, onClick: (() => void) | undefined, ghost: boolean, labelPrefix: string) => {
+  /** A piece of play money. `ghost` pieces are decorative (the hint pile), never interactive. */
+  const money = (value: number, key: string, label: string, onClick?: () => void, ghost = false) => {
     const den = getDenomination(value)
     const shape = den.kind === 'coin' ? 'h-14 w-14 rounded-full' : 'h-12 w-20'
+    const common = `flex items-center justify-center border-[3px] border-cb-ink font-display text-lg ${shape}`
+    const style = { background: cbColor(den.color), transform: `rotate(${rotationFor(key, 4)}deg)` }
+    if (ghost) {
+      return (
+        <span key={key} aria-hidden="true" className={`${common} opacity-40`} style={style}>
+          {den.label}
+        </span>
+      )
+    }
     return (
-      <button
-        key={key}
-        type="button"
-        onClick={onClick}
-        disabled={!onClick}
-        aria-hidden={ghost || undefined}
-        aria-label={ghost ? undefined : `${labelPrefix} ${den.label}${labelPrefix.startsWith('Add') ? ` ${den.kind}` : ''}`}
-        className={`cb-raise flex items-center justify-center border-[3px] border-cb-ink font-display text-lg ${shape} ${ghost ? 'opacity-40' : ''}`}
-        style={{ background: cbColor(den.color), transform: `rotate(${rotationFor(key, 4)}deg)` }}
-      >
+      <button key={key} type="button" onClick={onClick} aria-label={label} className={`cb-raise ${common}`} style={style}>
         {den.label}
       </button>
     )
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col gap-3" style={cbPanel({ padding: 12, background: CB.paper })}>
+    <div className="flex flex-col gap-3" style={cbPanel({ position: 'absolute', inset: 0, zIndex: 10, padding: 12, background: CB.paper, overflowY: 'auto' })}>
       <div className="flex items-start gap-3">
         <span className="text-4xl" aria-hidden="true">{ticket.face}</span>
         <CBBubble tail="bl" style={{ flex: 1 }}>
           <b>{ticket.customer}</b> is paying…
         </CBBubble>
-        <div aria-label={`The order costs ${ticket.price} dollars`}>
+        <div role="img" aria-label={`The order costs ${ticket.price} dollars`}>
           <CBBurst size={64} fill={CB.green} textColor={CB.ink} text={formatMoney(ticket.price)} fontSize={18} rot={8} />
         </div>
       </div>
@@ -120,7 +121,7 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
         style={cbPanel({ background: CB.paperHi, padding: 8 })}
       >
         {picked.length === 0 && !sweeping && <p className="font-body text-sm font-bold text-cb-mute">Tap money below to make {formatMoney(ticket.price)} 👇</p>}
-        {picked.map((item) => money(item.value, item.key, () => remove(item.key), false, 'Take back the'))}
+        {picked.map((item) => money(item.value, item.key, `Take back the ${getDenomination(item.value).label}`, () => remove(item.key)))}
       </div>
 
       <p className="text-center font-display text-lg" aria-live="polite">
@@ -133,15 +134,20 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
             {showHint ? 'THANKS! 👍' : 'SHOW ME A WAY 💡'}
           </button>
           {showHint && (
-            <span data-testid="cafe-hint-pile" className="flex gap-2">
-              {suggestChange(ticket.price).map((value, i) => money(value, `g${i}`, undefined, true, ''))}
+            <span
+              data-testid="cafe-hint-pile"
+              role="img"
+              aria-label={`Try ${suggestChange(ticket.price).map(formatMoney).join(' and ')}`}
+              className="flex gap-2"
+            >
+              {suggestChange(ticket.price).map((value, i) => money(value, `g${i}`, '', undefined, true))}
             </span>
           )}
         </div>
       )}
 
       <div className="flex flex-wrap justify-center gap-3" role="group" aria-label="Play money">
-        {DENOMINATIONS.map((den) => money(den.value, `t${den.value}`, () => add(den.value), false, 'Add a'))}
+        {DENOMINATIONS.map((den) => money(den.value, `t${den.value}`, `Add a ${den.label} ${den.kind}`, () => add(den.value)))}
       </div>
 
       <button

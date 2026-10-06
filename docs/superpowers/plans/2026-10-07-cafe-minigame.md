@@ -2598,7 +2598,7 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
   const pay = useCallback(() => {
     if (!exact || paid) return
     setPaid(true)
-    CBSound.play('fanfare')
+    CBSound.play('tada')
     after(PAID_MS, onPaid)
   }, [after, exact, onPaid, paid])
 
@@ -2622,7 +2622,7 @@ export function CheckoutPanel({ ticket, onPaid }: Props) {
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col gap-3" style={cbPanel({ padding: 12, background: CB.paper })}>
+    <div className="flex flex-col gap-3" style={cbPanel({ position: 'absolute', inset: 0, zIndex: 10, padding: 12, background: CB.paper, overflowY: 'auto' })}>
       <div className="flex items-start gap-3">
         <span className="text-4xl" aria-hidden="true">{ticket.face}</span>
         <CBBubble tail="bl" style={{ flex: 1 }}>

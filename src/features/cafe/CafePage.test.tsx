@@ -1,5 +1,5 @@
 // src/features/cafe/CafePage.test.tsx
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CafePage } from './CafePage'
 import { AppProviders } from '../../contexts/AppProviders'
@@ -7,6 +7,8 @@ import { useFamily } from '../../contexts/FamilyContext'
 import type { Child } from '../../types'
 import type { Ticket } from '../../lib/cafe/types'
 import { CBSound } from '../../lib/audio'
+import { MATCH_TICKETS, RECIPE_TICKETS } from '../../lib/cafe/tickets'
+import { getIngredient } from '../../lib/cafe/ingredients'
 
 vi.mock('../../lib/audio', () => ({ CBSound: { enabled: true, play: vi.fn() } }))
 vi.mock('../../lib/cafe/rules', async () => {
@@ -48,22 +50,25 @@ function addToPlate(name: string) {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(`${name} ready`, 'i') }))
 }
 
-/** Serve m1..m5 (the mocked deal). Cooks what needs cooking, then serves. */
-function serveWholeMatchShift() {
-  const orders: string[][] = [
-    ['bottom bun', 'patty', 'top bun'],
-    ['bottom bun', 'patty', 'cheese', 'top bun'],
-    ['bottom bun', 'patty', 'lettuce', 'top bun'],
-    ['bottom bun', 'patty', 'cheese', 'tomato', 'top bun'],
-    ['bottom bun', 'patty', 'ketchup', 'top bun'],
-  ]
-  for (const order of orders) {
-    for (const name of order) addToPlate(name)
+/** The plate order for a ticket, as the tray/station button names. */
+function orderFor(ticket: Ticket): string[] {
+  return ticket.items.map((id) => getIngredient(id).name.toLowerCase())
+}
+
+/** Serve the first five tickets of a pool (the mocked deal). Cooks what needs cooking, then serves. */
+function serveShift(pool: readonly Ticket[], afterServe?: (ticket: Ticket) => void) {
+  for (const ticket of pool.slice(0, 5)) {
+    for (const name of orderFor(ticket)) addToPlate(name)
     fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
     act(() => {
       vi.advanceTimersByTime(1700)
     })
+    afterServe?.(ticket)
   }
+}
+
+function serveWholeMatchShift() {
+  serveShift(MATCH_TICKETS)
 }
 
 beforeEach(() => {
@@ -262,6 +267,16 @@ describe('CafePage', () => {
       expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe'] })
     })
 
+    it('finishing a recipe shift unlocks checkout', () => {
+      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /recipe mode\./i }))
+      serveShift(RECIPE_TICKETS)
+      expect(screen.getByText(/checkout mode is open/i)).toBeInTheDocument()
+      expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe', 'checkout'] })
+    })
+
     it('a second shift the same day is free play: no new stars, replay message', () => {
       localStorage.setItem('st_cafe_wins', JSON.stringify({ '2026-10-07': ['kidA'] }))
       seed()
@@ -315,6 +330,7 @@ describe('CafePage', () => {
       fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
       buildAndServePip() // m1, $3
       expect(screen.getByText(/is paying/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /undo/i }).closest('[inert]')).not.toBeNull() // covered shift is unreachable
       expect(screen.getByRole('button', { name: /keep counting/i })).toBeDisabled()
       fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
       fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
@@ -333,7 +349,54 @@ describe('CafePage', () => {
       })
       expect(screen.queryByRole('button', { name: /take back the \$5/i })).not.toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: /show me a way/i }))
-      expect(screen.getByTestId('cafe-hint-pile')).toHaveTextContent('$1$2')
+      const pile = screen.getByTestId('cafe-hint-pile')
+      expect(within(pile).getAllByText(/^\$\d+$/).map((el) => el.textContent)).toEqual(['$1', '$2'])
+    })
+
+    it('taking a piece back removes it from the total', () => {
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
+      buildAndServePip()
+      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
+      expect(screen.getByText(/you have \$2/i)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /take back the \$2/i }))
+      expect(screen.getByText(/you have \$0/i)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /take back the \$2/i })).not.toBeInTheDocument()
+    })
+
+    it('double-tapping Pay banks the price once', () => {
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
+      buildAndServePip()
+      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
+      fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
+      const pay = screen.getByRole('button', { name: /pay \$3/i })
+      fireEvent.click(pay)
+      fireEvent.click(pay)
+      act(() => {
+        vi.advanceTimersByTime(1700)
+      })
+      expect(screen.getByLabelText(/tip jar: \$3/i)).toBeInTheDocument()
+    })
+
+    it('a full checkout shift ends with the till total and no new unlock', () => {
+      seed()
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
+      serveShift(MATCH_TICKETS, (ticket) => {
+        for (let left = ticket.price; left > 0; left -= left >= 2 ? 2 : 1) {
+          fireEvent.click(screen.getByRole('button', { name: left >= 2 ? /add a \$2 coin/i : /add a \$1 coin/i }))
+        }
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(`pay \\$${ticket.price}`, 'i') }))
+        act(() => {
+          vi.advanceTimersByTime(1700)
+        })
+      })
+      const total = MATCH_TICKETS.slice(0, 5).reduce((sum, t) => sum + t.price, 0)
+      expect(screen.getByText(new RegExp(`\\$${total} in the till`, 'i'))).toBeInTheDocument()
+      expect(screen.queryByText(/mode is open/i)).not.toBeInTheDocument()
     })
 
     it('paying banks the price and moves to the next customer', () => {

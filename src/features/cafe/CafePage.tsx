@@ -24,7 +24,7 @@ export function CafePage() {
   const player = crew.find((c) => c.id === selectedId) ?? crew[0]
   const playerId = player?.id ?? null
   const [unlocks, setUnlocks] = usePersistentState<UnlockRecord>('st_cafe_unlocks', {})
-  const stars = useStars()
+  const { addBonusStars } = useStars()
   const [wins, setWins] = usePersistentState<Record<string, string[]>>('st_cafe_wins', {})
   const [summary, setSummary] = useState<{ served: number; earned: number; justUnlocked: GameMode | null; starsAwarded: number } | null>(null)
   const [screen, setScreen] = useState<Screen>('home')
@@ -48,13 +48,14 @@ export function CafePage() {
 
   const finishShift = useCallback(
     (served: number, earned: number) => {
-      const date = todayIso()
+      const now = new Date()
+      const date = todayIso(now)
       let starsAwarded = 0
       let justUnlocked: GameMode | null = null
       if (playerId) {
         const alreadyWon = (wins[date] ?? []).includes(playerId)
         if (!alreadyWon) {
-          stars.addBonusStars(playerId, WIN_STARS, dowOf(), date)
+          addBonusStars(playerId, WIN_STARS, dowOf(now), date)
           setWins((prev) => ({ ...prev, [date]: [...(prev[date] ?? []), playerId] }))
           starsAwarded = WIN_STARS
         }
@@ -64,7 +65,7 @@ export function CafePage() {
       setSummary({ served, earned, justUnlocked, starsAwarded })
       setScreen('summary')
     },
-    [mode, playerId, setUnlocks, setWins, stars, unlocks, wins],
+    [addBonusStars, mode, playerId, setUnlocks, setWins, unlocks, wins],
   )
 
   return (

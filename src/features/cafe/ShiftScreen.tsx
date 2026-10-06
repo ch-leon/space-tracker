@@ -32,6 +32,7 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
   const [earned, setEarned] = useState(0)
   const [money, setMoney] = useState(false)
   const [liveText, setLiveText] = useState('')
+  // Stations keep cooking through the celebration and the money round, by design: nothing is lost.
   const { stations, now, start, take, confirmTake } = useStations()
   const keyCounter = useRef(0)
   const timers = useRef<number[]>([])
@@ -133,54 +134,58 @@ export function ShiftScreen({ mode, tickets, onExit, onFinish }: Props) {
     setEarned(takings)
     setMoney(false)
     advance(takings)
+    // After advance(), which clears the live text; this announces the payment for the customer just served.
     setLiveText(`${ticket.customer} paid ${formatMoney(ticket.price)}. Thank you!`)
   }, [advance, earned, ticket.customer, ticket.price])
 
   return (
-    <div className="relative flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={onExit} aria-label="Back to the front door" className="cb-raise border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2 text-xl">
-          🏠
-        </button>
-        <div className="flex flex-1 justify-center gap-1" role="img" aria-label={`Customer ${index + 1} of ${tickets.length}`}>
-          {tickets.map((t, i) => (
-            <span key={t.id} aria-hidden="true" className="h-3 w-3 rounded-full border-[2px] border-cb-ink" style={{ background: i < index ? CB.green : CB.paperHi }} />
-          ))}
+    <div className="relative">
+      {/* Everything under the celebration / money round is unreachable by keyboard and AT while it is up. React 18 has no `inert` prop typing or boolean support, so set the attribute directly. */}
+      <div className="flex flex-col gap-3" {...(busy ? { inert: '' } : {})}>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onExit} aria-label="Back to the front door" className="cb-raise border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2 text-xl">
+            🏠
+          </button>
+          <div className="flex flex-1 justify-center gap-1" role="img" aria-label={`Customer ${index + 1} of ${tickets.length}`}>
+            {tickets.map((t, i) => (
+              <span key={t.id} aria-hidden="true" className="h-3 w-3 rounded-full border-[2px] border-cb-ink" style={{ background: i < index ? CB.green : CB.paperHi }} />
+            ))}
+          </div>
+          <span className="font-display text-sm" role="img" aria-label={mode === 'checkout' ? `Tip jar: ${formatMoney(earned)}` : `Tip jar: ${index} ${index === 1 ? 'coin' : 'coins'}`}>
+            🫙 {mode === 'checkout' ? formatMoney(earned) : index}
+          </span>
         </div>
-        <span className="font-display text-sm" role="img" aria-label={mode === 'checkout' ? `Tip jar: $${earned}` : `Tip jar: ${index} ${index === 1 ? 'coin' : 'coins'}`}>
-          🫙 {mode === 'checkout' ? `$${earned}` : index}
-        </span>
+
+        <TicketCard mode={mode} ticket={ticket} plate={plateIds} customerNumber={index + 1} customerTotal={tickets.length} happy={celebrating} />
+
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <StationsColumn stations={stations} now={now} onTakeReady={handleTakeReady} className="order-2 sm:order-1" />
+          <Plate items={plate} autoStack={mode !== 'recipe'} onRemove={handleRemove} className="order-1 sm:order-2" />
+        </div>
+
+        <div className="flex items-stretch gap-3">
+          <button
+            type="button"
+            onClick={handleUndo}
+            disabled={plate.length === 0}
+            aria-label="Undo: take off the top thing"
+            className="cb-raise w-16 border-[3px] border-cb-ink bg-cb-paper-hi font-display text-2xl disabled:opacity-40"
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            onClick={handleServe}
+            disabled={!complete}
+            className="cb-raise flex-1 border-[3.5px] border-cb-ink py-3 font-display text-xl disabled:opacity-60"
+            style={{ background: complete ? CB.green : CB.paper }}
+          >
+            {complete ? 'SERVE IT! 🛎️' : 'KEEP BUILDING…'}
+          </button>
+        </div>
+
+        <Tray onPick={handlePick} nudge={nudge} />
       </div>
-
-      <TicketCard mode={mode} ticket={ticket} plate={plateIds} customerNumber={index + 1} customerTotal={tickets.length} happy={celebrating} />
-
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <StationsColumn stations={stations} now={now} onTakeReady={handleTakeReady} className="order-2 sm:order-1" />
-        <Plate items={plate} autoStack={mode !== 'recipe'} onRemove={handleRemove} className="order-1 sm:order-2" />
-      </div>
-
-      <div className="flex items-stretch gap-3">
-        <button
-          type="button"
-          onClick={handleUndo}
-          disabled={plate.length === 0}
-          aria-label="Undo: take off the top thing"
-          className="cb-raise w-16 border-[3px] border-cb-ink bg-cb-paper-hi font-display text-2xl disabled:opacity-40"
-        >
-          ↶
-        </button>
-        <button
-          type="button"
-          onClick={handleServe}
-          disabled={!complete}
-          className="cb-raise flex-1 border-[3.5px] border-cb-ink py-3 font-display text-xl disabled:opacity-60"
-          style={{ background: complete ? CB.green : CB.paper }}
-        >
-          {complete ? 'SERVE IT! 🛎️' : 'KEEP BUILDING…'}
-        </button>
-      </div>
-
-      <Tray onPick={handlePick} nudge={nudge} />
 
       <span className="sr-only" role="status" aria-live="polite">
         {liveText}

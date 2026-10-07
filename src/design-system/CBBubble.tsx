@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { CB } from './tokens'
+import { MC } from './tokens'
 
 export interface CBBubbleProps {
   children: ReactNode
@@ -7,39 +7,24 @@ export interface CBBubbleProps {
   style?: CSSProperties
 }
 
-/** Speech bubble with a little 45°-rotated tail. */
-export function CBBubble({ children, tail = 'bl', style }: CBBubbleProps) {
+/** Soft speech chip. Circles and rounded panels only — no ink tail stamp. */
+export function CBBubble({ children, style }: CBBubbleProps) {
   return (
-    <div style={{ position: 'relative', ...style }}>
-      <div
-        style={{
-          background: '#fff',
-          border: `3px solid ${CB.ink}`,
-          borderRadius: 16,
-          padding: '8px 14px',
-          fontFamily: 'var(--font-body)',
-          fontWeight: 700,
-          fontSize: 14,
-          color: CB.ink,
-          lineHeight: 1.3,
-        }}
-      >
-        {children}
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          width: 15,
-          height: 15,
-          background: '#fff',
-          borderRight: `3px solid ${CB.ink}`,
-          borderBottom: `3px solid ${CB.ink}`,
-          transform: 'rotate(45deg)',
-          left: tail === 'bl' ? 22 : 'auto',
-          right: tail === 'br' ? 22 : 'auto',
-          bottom: -9,
-        }}
-      />
+    <div
+      style={{
+        display: 'inline-block',
+        background: MC.paperHi,
+        border: `2px solid ${MC.ink}`,
+        borderRadius: 16,
+        boxShadow: '0 4px 12px rgba(26, 35, 50, 0.12)',
+        color: MC.ink,
+        fontFamily: 'var(--font-body)',
+        fontWeight: 700,
+        padding: '8px 12px',
+        ...style,
+      }}
+    >
+      {children}
     </div>
   )
 }

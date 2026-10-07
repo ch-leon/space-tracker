@@ -1,4 +1,4 @@
-import { CB, CBCaption, cbPanel } from '../../design-system'
+import { MC, mcPanel } from '../../design-system'
 
 interface ComingSoonPanelProps {
   title: string
@@ -9,12 +9,17 @@ interface ComingSoonPanelProps {
 /** Placeholder for a surface not built yet, so routing/nav is fully real end-to-end. */
 export function ComingSoonPanel({ title, emoji, issue }: ComingSoonPanelProps) {
   return (
-    <div style={cbPanel({ padding: 32, maxWidth: 480, background: CB.paperHi })}>
-      <CBCaption rot={-1.5}>{issue}</CBCaption>
-      <h1 className="mt-4 font-display text-3xl">
+    <div style={mcPanel({ padding: 32, maxWidth: 480, background: MC.paperHi })}>
+      <span
+        className="rounded-xl px-3 py-1.5 font-display text-xs"
+        style={{ border: `2px solid ${MC.ink}`, background: MC.gold, color: MC.ink }}
+      >
+        {issue}
+      </span>
+      <h1 className="mt-4 font-display text-xl" style={{ color: MC.ink }}>
         <span aria-hidden>{emoji}</span> {title}
       </h1>
-      <p className="mt-2 font-body font-bold text-cb-mute">Coming soon!</p>
+      <p className="mt-2 font-body text-sm" style={{ color: MC.mute }}>Coming soon!</p>
     </div>
   )
 }

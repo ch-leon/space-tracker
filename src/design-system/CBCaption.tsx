@@ -1,29 +1,29 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { CB } from './tokens'
+import { MC } from './tokens'
 
 export interface CBCaptionProps {
   children: ReactNode
   color?: string
+  /** Kept so existing call sites compile. The app skin does not rotate labels. */
   rot?: number
   style?: CSSProperties
 }
 
-/** Caption tab (yellow eyebrow). Rotate-only — skew breaks Bangers width measuring. */
-export function CBCaption({ children, color = CB.yellow, rot = -1.2, style }: CBCaptionProps) {
+/** MC pill label. Same call shape as the old comic caption, without ink or tilt. */
+export function CBCaption({ children, color = MC.gold, style }: CBCaptionProps) {
   return (
     <div
       style={{
         display: 'inline-block',
         background: color,
-        border: `3px solid ${CB.ink}`,
-        color: CB.ink,
+        border: `2px solid ${MC.ink}`,
+        borderRadius: 12,
+        color: MC.ink,
         fontFamily: 'var(--font-display)',
         letterSpacing: '0.03em',
-        padding: '4px 16px',
+        padding: '4px 12px',
         whiteSpace: 'nowrap',
         flexShrink: 0,
-        transform: `rotate(${rot}deg)`,
-        boxShadow: `3px 3px 0 0 ${CB.ink}`,
         ...style,
       }}
     >

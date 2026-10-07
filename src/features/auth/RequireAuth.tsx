@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { CB, cbPanel } from '../../design-system'
+import { MC, mcPanel } from '../../design-system'
 
 /**
  * Blocks Quests / shell data paths until a family session exists (BAK-339).
@@ -13,8 +13,8 @@ export function RequireAuth() {
 
   if (status === 'loading') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-cb-paper">
-        <div style={cbPanel({ padding: 24, background: CB.paperHi })}>
+      <div className="flex min-h-screen items-center justify-center bg-mc-paper">
+        <div style={mcPanel({ padding: 24, background: MC.paperHi })}>
           <p className="font-display text-2xl">LOADING CREW…</p>
         </div>
       </div>

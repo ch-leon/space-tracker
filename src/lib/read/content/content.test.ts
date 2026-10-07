@@ -1,7 +1,7 @@
 // src/lib/read/content/content.test.ts
 import { describe, expect, it } from 'vitest'
 import { LETTER_ORDER, phonemeOf } from './letters'
-import { PICTURES } from './pictures'
+import { PICTURES, namesOf, soundsLike } from './pictures'
 import { WORDS, wordForItem, wordItemId } from './words'
 import { ANIMALS, SENTENCES, THINGS, sentenceForItem, sentenceItemId, sentenceText } from './sentences'
 import { RELATIONS } from '../types'
@@ -12,6 +12,8 @@ const DIGRAPHS = [
   'er', 'ar', 'or', 'ur', 'ir', 'ow', 'ou', 'oi', 'oy', 'aw', 'ew', 'll', 'ss', 'ff', 'zz',
 ]
 const TAUGHT = new Set(LETTER_ORDER.map((l) => l.letter))
+// The companion species emoji (src/features/creature/species.ts): a picture must never look like one.
+const COMPANION_EMOJI = ['🐺', '🐯', '🔥', '💧', '🌱', '⚡']
 
 describe('Read & Feed content', () => {
   it('gives every letter at least 2 pictures spelled with it (x: words containing it)', () => {
@@ -79,5 +81,30 @@ describe('Read & Feed content', () => {
     expect(sentenceForItem(sentenceItemId(SENTENCES[0]))).toBe(SENTENCES[0])
     expect(() => wordForItem('word-zzz')).toThrow(/Unknown word item/)
     expect(() => sentenceForItem('sentence-x')).toThrow(/Unknown sentence item/)
+  })
+
+  it('keeps words decodable: no silent e, nk, s-as-z endings, soft c/g or vowel teams', () => {
+    for (const w of WORDS) {
+      expect(/e$|nk|[bdgmnlrv]s$|c[eiy]|g[eiy]|ea|ey|oe|ui|au|igh/.test(w.text), `${w.text} is not decodable`).toBe(false)
+    }
+  })
+
+  it('never starts a picture with a letter team, silent letter or soft c/g', () => {
+    for (const p of PICTURES) expect(/^(sh|ch|th|ph|kn|wr|gn|c[eiy]|g[eiy])/.test(p.word), p.word).toBe(false)
+  })
+
+  it('never uses a companion species emoji', () => {
+    const used = new Set([...PICTURES.map((p) => p.emoji), ...WORDS.map((w) => w.emoji)])
+    for (const e of COMPANION_EMOJI) expect(used.has(e), e).toBe(false)
+  })
+
+  it("knows a picture's other names, so they can't make a second right answer", () => {
+    const pic = (word: string) => PICTURES.find((p) => p.word === word)!
+    expect(namesOf(pic('iguana'))).toContain('lizard')
+    expect(soundsLike(pic('iguana'), 'l')).toBe(true)
+    expect(soundsLike(pic('juice'), 'ks')).toBe(true) // "juice box"
+    expect(soundsLike(pic('cat'), 'k')).toBe(true)
+    expect(soundsLike(pic('cat'), 's')).toBe(false)
+    for (const p of PICTURES) for (const name of namesOf(p)) expect(TAUGHT.has(name[0]), `${p.word}: ${name}`).toBe(true)
   })
 })

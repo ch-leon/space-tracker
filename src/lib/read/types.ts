@@ -23,6 +23,8 @@ export interface Picture {
   word: string
   emoji: string
   phoneme: PhonemeId
+  /** Other names a child might use for the picture; none of them may make it a second right answer. */
+  aka?: readonly string[]
 }
 
 /** Blending-stage word: decodable with single-letter sounds. */

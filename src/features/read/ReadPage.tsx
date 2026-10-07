@@ -9,7 +9,7 @@ import { usePersistentState } from '../../lib/storage'
 import { dowOf, todayIso } from '../../lib/date'
 import { newId } from '../../lib/id'
 import { CBSound } from '../../lib/audio'
-import { speak, stopSpeaking } from '../../lib/speech'
+import { primeSpeech, speak, stopSpeaking } from '../../lib/speech'
 import { playClip, playSequence, preloadClips, unlockAudio } from '../../lib/clips'
 import { CBConfetti, CBCrewDot, MC, mcPanel } from '../../design-system'
 import { PHONEMES, phonemeOf } from '../../lib/read/content/letters'
@@ -122,6 +122,7 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
   function play() {
     if (!playerId) return
     unlockAudio() // inside the tap: iOS only unlocks audio during a gesture
+    primeSpeech({ enabled: soundEnabled }) // and drops the first utterance spoken outside one
     preloadClips(PHONEMES)
     roundIdRef.current = newId('round')
     setPaysStars(!(wins[todayIso()] ?? []).includes(playerId))

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { speak, speechAvailable, stopSpeaking, type SpeechSynthLike } from './speech'
+import { primeSpeech, speak, speechAvailable, stopSpeaking, type SpeechSynthLike } from './speech'
 
 // jsdom has neither SpeechSynthesis nor SpeechSynthesisUtterance — a fake utterance
 // constructor stands in so tests can inspect what would have been spoken.
@@ -7,6 +7,7 @@ class FakeUtterance {
   text: string
   rate = 1
   pitch = 1
+  volume = 1
   lang = ''
   voice: SpeechSynthesisVoice | null = null
   onstart: (() => void) | null = null
@@ -162,5 +163,34 @@ describe('speak onStart', () => {
     expect(speak('hello', { enabled: false, synth, utteranceCtor, onStart })).toBe(false)
     expect(synth.speak).not.toHaveBeenCalled()
     expect(onStart).not.toHaveBeenCalled()
+  })
+})
+
+describe('primeSpeech', () => {
+  const utteranceCtor = FakeUtterance as unknown as new (text: string) => SpeechSynthesisUtterance
+
+  it('queues one silent utterance and cancels nothing', () => {
+    const synth = fakeSynth()
+    expect(primeSpeech({ enabled: true, synth, utteranceCtor })).toBe(true)
+    expect(synth.speak).toHaveBeenCalledTimes(1)
+    expect(synth.cancel).not.toHaveBeenCalled()
+    const utterance = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    expect(utterance.text).toBe(' ')
+    expect(utterance.volume).toBe(0)
+  })
+
+  it('is a no-op when disabled', () => {
+    const synth = fakeSynth()
+    expect(primeSpeech({ enabled: false, synth, utteranceCtor })).toBe(false)
+    expect(synth.speak).not.toHaveBeenCalled()
+    expect(synth.cancel).not.toHaveBeenCalled()
+  })
+
+  it('is a no-op when speech is unavailable', () => {
+    expect(primeSpeech({ enabled: true, synth: null, utteranceCtor })).toBe(false)
+    expect(primeSpeech({ enabled: true })).toBe(false) // jsdom: no window.speechSynthesis
+    const synth = fakeSynth()
+    expect(primeSpeech({ enabled: true, synth })).toBe(false) // jsdom: no SpeechSynthesisUtterance
+    expect(synth.speak).not.toHaveBeenCalled()
   })
 })

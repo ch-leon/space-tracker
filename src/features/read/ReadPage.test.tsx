@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReadPage, WIN_STARS } from './ReadPage'
 import { AppProviders } from '../../contexts/AppProviders'
-import { speak } from '../../lib/speech'
+import { primeSpeech, speak } from '../../lib/speech'
 import { playClip, playSequence } from '../../lib/clips'
 import { SENTENCES } from '../../lib/read/content/sentences'
 import type { ReadRequest, SceneChoice } from '../../lib/read/pick'
@@ -14,6 +14,7 @@ vi.mock('../../lib/speech', () => ({
   speak: vi.fn(() => true),
   stopSpeaking: vi.fn(),
   speechAvailable: vi.fn(() => false),
+  primeSpeech: vi.fn(() => true),
 }))
 
 vi.mock('../../lib/clips', () => ({
@@ -120,6 +121,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date(2026, 9, 7, 10, 0))
   vi.mocked(speak).mockClear()
+  vi.mocked(primeSpeech).mockClear()
   vi.mocked(playClip).mockClear()
   vi.mocked(playSequence).mockClear()
 })
@@ -135,6 +137,15 @@ describe('ReadPage', () => {
     await tap('▶ PLAY')
     expect(screen.getByLabelText('letter s')).toBeInTheDocument()
     expect(playClip).toHaveBeenCalledWith('s')
+  })
+
+  it('primes speech inside the PLAY tap', async () => {
+    seed()
+    renderPage()
+    expect(primeSpeech).not.toHaveBeenCalled()
+    await tap('▶ PLAY')
+    expect(primeSpeech).toHaveBeenCalledTimes(1)
+    expect(primeSpeech).toHaveBeenCalledWith({ enabled: true })
   })
 
   it('a right tap says the picture word after the sound, then moves on', async () => {

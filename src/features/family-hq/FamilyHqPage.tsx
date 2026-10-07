@@ -150,7 +150,7 @@ export function FamilyHqPage() {
                             type="button"
                             title="Delete"
                             onClick={() => {
-                              if (window.confirm(`Delete \"${a.title}\"? This can't be undone.`)) deleteActivity(a.id)
+                              if (window.confirm(`Delete "${a.title}"? This can't be undone.`)) deleteActivity(a.id)
                             }}
                             className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-0.5 text-mc-night"
                           >

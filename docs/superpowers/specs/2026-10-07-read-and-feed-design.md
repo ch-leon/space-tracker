@@ -96,18 +96,27 @@ so a picture never has two right answers.
   octopus 🐙, kangaroo 🦘, rocket 🚀). Each picture carries the phoneme it is filed under;
   x uses words that contain it (fox, box, six). The right picture for *c* is a c-word (cat),
   not a k-word, even though both say /k/.
-- Choices: one picture for the target phoneme plus two pictures whose phonemes differ from
+- Pictures carry the **other names a child is likely to use** (`aka`: 🦎 iguana is also
+  "lizard", 👸 queen is also "princess", 🐊 crocodile is also "alligator"). Pictures kids
+  reliably call something else were replaced (alligator → crocodile, nut/net → ninja,
+  gift → ghost, sock → snail, hen → helicopter; cup is ☕).
+- Choices: one picture for the target phoneme plus two pictures whose first sounds differ from
   the target and from each other, preferring sounds the child has already met (sounds in
-  unlocked groups). Distractor
-  checks compare **phonemes, not letters** (a kangaroo is never a wrong answer for *c*).
+  unlocked groups). **No wrong picture may sound like the target under any likely name**
+  (word or `aka`), and a /k/ request never offers a /kw/ picture (queen, question). Where a
+  letter has a picture with only one likely name, that picture is the right answer. Checks
+  compare **phonemes, not letters** (a kangaroo is never a wrong answer for *c*).
 
 ### Stage 2 — Blending
 
-- At least 50 decodable words with an emoji: CVC plus a few VC/VCC (ant, cat, pig, sun, bed,
-  bus, fox, web…). A word's group is the earliest letter-sound group that contains all its
-  letters, so words unlock in step with sounds (group 1: ant, pan, pin, tap, tin).
+- At least 50 decodable words with an emoji (59 shipped): CVC plus a few VC/VCC/CCVC (ant,
+  cat, pig, sun, bed, bus, fox, web, drum, flag…). Words are ordered by the earliest
+  letter-sound group that contains all their letters; each such block unlocks in near-equal
+  groups of up to 6, in list order, so words unlock in step with sounds and no step is bigger
+  than a letter step (12 groups: 5,6,5,6,6,5,5,5,5,5,5,1; group 1: ant, pan, pin, tap, tin).
 - Choices: the target plus two other unlocked words, preferring words that share a letter
-  in the same position (cat / cap / cot), so the first letter alone is not enough.
+  in the same position (cat / cap / cot), and **always including a same-first-letter word**
+  when one is unlocked, so the first letter alone is not enough.
 
 ### Stage 3 — Sentences
 
@@ -117,9 +126,10 @@ so a picture never has two right answers.
 - Animals: cat, dog, pig, hen, bug, fox, rat. Things: box, bed, hat, cup, bag, pot, bus, tub, van.
 - Tricky words (*the, a, is, under, next, to*) are spoken when touched, like every word.
 - Choices: the target scene, the same animal and thing in another position, and another
-  animal in the same position.
-- A **scene** is two emoji placed by a pure layout function: *in* — the animal peeks out
-  from inside the thing; *on* — on top; *under* — below; *next to* — side by side.
+  animal in the same position. *In* is only used with containers (box, cup, bag, pot, tub) —
+  in sentences and in distractors — so "on the bed" is never shown against "in bed".
+- A **scene** is two emoji placed by a pure layout function: *in* — the animal shows its top
+  half over the container's rim; *on* — on top; *under* — below; *next to* — side by side.
 
 ## Progress
 
@@ -167,16 +177,19 @@ interface ReadProgress {
   exampleWord, trimMs? }` — `input` is the exact text sent to the voice.
 - `scripts/phonics/generate.mjs`: Node 20, no new npm dependencies (`fetch` + `ffmpeg` on
   PATH). `--only b,d,g,k,p,t` for the spike; `--all` for the set.
-- Provider: OpenAI speech API, model and voice configurable (default `gpt-4o-mini-tts` with
-  an Australian-accent, "pure sound only, no vowel after it" instruction). Reads
-  `OPENAI_API_KEY` from the shell at generation time only. Spend is cents.
+- Provider: OpenAI speech API, model and voice configurable (default `gpt-4o-mini-tts`,
+  voice `coral`, an Australian-English teacher instruction). Short sounds are voiced with a
+  trailing "uh" (`buh`, `tuh`) that the trim cuts off. Needs `--only <ids>` or `--all`.
+  Reads `OPENAI_API_KEY` from the shell at generation time only (export it with
+  `read -rs OPENAI_API_KEY && export OPENAI_API_KEY` so it stays out of shell history). Spend is cents.
+  The manifest is written after each successful clip.
 - Post-processing by class (ffmpeg, after stripping leading silence):
 
   | Class | Phonemes | Trim |
   |---|---|---|
   | short | b d g k p t j h w y kw | keep ≤ 150 ms from onset + 20 ms fade (cuts the "uh" tail) |
   | long | s m n f l r v z ks | ≤ 700 ms + fade |
-  | vowel | a e i o u | ≤ 400 ms + fade; strategy `isolated` (ask for the short vowel alone) or `word-onset` (cut from the start of apple / egg / ink / octopus / up) |
+  | vowel | a e i o u | ≤ 400 ms + fade; strategy `isolated` (ask for the short vowel alone) or `word-onset` (cut from the start of apple / egg / it / octopus / up) |
 
 ### Spike and listen gate
 
@@ -191,22 +204,28 @@ heard it.
 ### Playback
 
 - `src/lib/clips.ts`: `preloadClips(ids)` (fetch + `decodeAudioData`), `playClip(id)` →
-  `Promise<void>` resolving at the end, `playSequence(ids, gapMs)`. Uses the **same**
-  `AudioContext` as `CBSound` (exported from `audio.ts` as `getAudioContext()`), so iOS has
-  one context, unlocked by the crew-dot tap. Safe no-op without Web Audio (jsdom). A fake
-  player is injectable for tests.
-- Words and sentences use the existing `speak()` wrapper (en-AU preferred).
-- Clips join the PWA precache (`includeAssets` in `vite.config.ts`) so the game works offline
-  after the first load.
+  `Promise<void>` resolving at the end (or after the clip length + 1 s if the context never
+  plays), `playSequence(ids, gapMs, onStep)`, `stopClips()`. Ids are typed `PhonemeId`. Uses
+  the **same** `AudioContext` as `CBSound` (exported from `audio.ts` as `getAudioContext()`),
+  so iOS has one context, unlocked inside the ▶ PLAY tap. Safe no-op without Web Audio (jsdom).
+- Words and sentences use the existing `speak()` wrapper (en-AU preferred), which reports
+  when an utterance ends. `primeSpeech()` speaks a silent utterance inside the PLAY tap so iOS
+  allows later speech.
+- Each right/wrong beat lasts at least 1.4 s / 0.9 s **and** until its audio has finished
+  (capped at 4 s). Leaving the page, switching child or starting a round stops clips and speech.
+- Clips join the PWA precache (`includeAssets` in `vite.config.ts`), and Google Fonts
+  (Andika) are runtime-cached, so the game works offline after the first load.
 
 ## Screen (iPad portrait 768×1024, nothing scrolls)
 
 1. Crew dots.
-2. Sign (`mcPanel`): a single letter ~160 px with a 🔊 button (letter stage); letter tiles
-   ~96 px, each its own ≥ 64 px touch target (blending); words ~48 px, each a touch target,
-   at most two lines (sentences).
-3. Companion, centred, ~320 px.
-4. Three choice cards, ~200 px square, emoji ~120 px; scene cards are the same size.
+2. Sign (`mcPanel`): a single letter ~128 px — itself a button — with a 🔊 button (letter
+   stage); letter tiles ~96 px, each its own ≥ 64 px touch target (blending); words ~36 px,
+   each a ≥ 64 px touch target, at most two lines (sentences). Touch fires on pointer-down;
+   keyboard activation works too; no text selection or iOS callout on hold.
+3. Companion, centred, ~224–256 px.
+4. Three choice cards, 152 px square (three fit the 512 px column beside the shell sidebar),
+   emoji ~96 px; scene cards are the same size.
 
 At 320×568 the order is the same, scaled; vertical scroll is allowed, as in Days. Reduced
 motion: no flying or wobbling, instant state changes (global clamp).
@@ -215,7 +234,7 @@ motion: no flying or wobbling, instant state changes (global clamp).
 
 | Module | Responsibility |
 |---|---|
-| `content/sounds.ts`, `content/pictures.ts`, `content/words.ts`, `content/sentences.ts` | Typed content |
+| `content/letters.ts`, `content/pictures.ts`, `content/words.ts`, `content/sentences.ts` | Typed content |
 | `groups.ts` | Letter-sound groups, a word's group, unlocked items for a stage |
 | `mastery.ts` | `recordRound(progress, results, roundId)`, `isKnown`, `knownCount`, advancement |
 | `pick.ts` | `pickRequests(progress, rng, n = 5)` → targets + three shuffled choices + hint data |

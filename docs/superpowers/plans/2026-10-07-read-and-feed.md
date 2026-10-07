@@ -3685,3 +3685,30 @@ Write the PR body to `"$(git rev-parse --git-dir)/PR_BODY.md"` (inside git's own
 - [ ] **Step 4: Report in chat (not in a file)**
 
 Your final message states: the PR link; the five exit codes and test count; what is blocked and on what (the key); the listen ask — "open `/sounds`, tap b d g k p t, about two minutes: clean sounds or 'buh, duh'?"; that turning the game on in Family HQ is his gate; and that merging is his call because of the kill switch.
+
+---
+
+## Amendments made during the build (2026-10-07/08)
+
+The task text above is the plan as written. Reviews during the build changed the shipped code; the spec (`docs/superpowers/specs/2026-10-07-read-and-feed-design.md`) was updated to match. Deviations, by task:
+
+| Task | Change | Commit |
+|---|---|---|
+| 2 | `playClip` settles even if the AudioContext never plays (timer + `stop()`); clip ids typed `PhonemeId`; `getAudioContext()` also resumes Safari's `interrupted` state; mute re-checked after loading; stronger tests | `2acc1c1` |
+| 3 | Generator writes the manifest after each clip, trims silence at both edges, requires `--only`/`--all`, checks for ffmpeg up front, documents exporting the key with `read -rs` | `1337b02` |
+| 4 | `SoundsPage`'s `play` takes a `PhonemeId` | `8b6c1d5` |
+| 6 | Pictures kids name differently replaced (alligator → crocodile, nut/net → ninja, gift → ghost, sock → snail, hen → helicopter, cup is ☕, mug dropped); `Picture.aka` + `namesOf`/`soundsLike`; s06 "on the bag", s11 "in the tub"; stricter content tests | `b4291d7`, `59df2c9` |
+| 7–9 | Word groups split into near-equal chunks of ≤ 6 (`letterGroupOf` replaces `wordGroupIndex`); `unlocked` clamped for stale data; 3-round cap and scene edge tests | `12fc507` |
+| 10–11 | Distractors exclude any picture that `soundsLike` the target; a same-first-letter word is always a word distractor; /k/ never offers /kw/; single-name pictures preferred as right answers; *in* only with containers; reducer ignores invalid taps and an empty round starts done | `b2ada2d` |
+| 13 | Cards 152 px; *in* layout shows the animal's top half; the big letter is a button; keyboard activation; no selection/callout on hold; chomp on a sprite-sized wrapper | `ef76615` |
+| 14 | `primeSpeech()` in the PLAY tap; `speak()` reports `onEnd`; `stopClips()`; beats wait for their audio (cap 4 s); audio stops on PLAY/switch/leave; speech uses the current sound setting; confetti on every finished round; empty-round guard | `599f523`, `1fc9ede`, `3c838f3` |
+| 15, 17 | Level buttons wrap together; stronger levels test; glossary note that `READ` joins `bonus_source` with BAK-141 | `559803f` |
+| 16 | Split: **16a** (precache glob for clips + Google Fonts runtime caching) shipped in `84aabb4`; **16** (generate the clips + clip test) is blocked on `OPENAI_API_KEY`, as is **Task 5** (the spike) | `84aabb4` |
+
+### Remaining work (needs `OPENAI_API_KEY`)
+
+1. Export the key without leaving it in shell history: `read -rs OPENAI_API_KEY && export OPENAI_API_KEY`.
+2. Spike: `node scripts/phonics/generate.mjs --only b,d,g,k,p,t`, then listen on `/sounds`. If they sound like "buh, duh", adjust `input`/`INSTRUCTIONS`, try `--voice`, shorten `trimMs`, or drop in recordings.
+3. The rest: `node scripts/phonics/generate.mjs --only s,a,i,n,m,o,e,u,r,h,f,l,j,v,w,ks,y,z,kw`.
+4. Check the x clip has no leading pause: `ffmpeg -hide_banner -i public/sounds/phonics/ks.mp3 -af silencedetect=n=-45dB:d=0.02 -f null - 2>&1 | grep silence_start` prints nothing.
+5. Add `src/lib/read/content/clips.test.ts` (Task 16 Step 3), run the checks, and confirm `npm run build && grep -o 'sounds/phonics/[a-z]*\.mp3' dist/sw.js | sort -u | wc -l` prints `25`.

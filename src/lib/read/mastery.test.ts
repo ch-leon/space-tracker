@@ -54,10 +54,28 @@ describe('mastery', () => {
     expect(advance(p)).toMatchObject({ stage: 'sentences', unlocked: 3 })
   })
 
-  it('placement starts the stage at group 1 and keeps the history', () => {
-    const p = placeAt(recordRound(NEW_PROGRESS, [right('letter-s')], 'r1'), 'words')
+  it("placement starts the stage at group 1, keeps earlier stages' history and clears its own and later ones", () => {
+    const p = placeAt(knowing(NEW_PROGRESS, ['letter-s', 'word-cat', 'sentence-s01']), 'words')
     expect(p).toMatchObject({ stage: 'words', unlocked: 1 })
-    expect(p.firstTry['letter-s']).toEqual(['r1'])
+    expect(p.firstTry['letter-s']).toEqual(['r1', 'r2', 'r3']) // earlier stage: kept
+    expect(p.firstTry['word-cat']).toBeUndefined() // the placed stage: cleared
+    expect(p.firstTry['sentence-s01']).toBeUndefined() // a later stage: cleared
+  })
+
+  it('placement back on letters sticks through the next round, even for a child who knew them all', () => {
+    const onWords = advance(knowing(NEW_PROGRESS, groupsFor('sounds').flat()))
+    expect(onWords.stage).toBe('words') // knew every letter, so moved on
+    const back = placeAt(onWords, 'sounds')
+    const round = groupsFor('sounds')[0].slice(0, 5)
+    expect(recordRound(back, round.map(right), 'r4')).toMatchObject({ stage: 'sounds', unlocked: 1 })
+    expect(recordRound(back, round.map(wrong), 'r4')).toMatchObject({ stage: 'sounds', unlocked: 1 })
+  })
+
+  it('placement forward keeps what the child knows of earlier stages', () => {
+    const letters = groupsFor('sounds').flat()
+    const p = placeAt(knowing(NEW_PROGRESS, letters), 'sentences')
+    expect(p).toMatchObject({ stage: 'sentences', unlocked: 1 })
+    expect(knownCount(p, 'sounds')).toBe(letters.length)
   })
 
   it('counts known items for the parent view', () => {

@@ -48,7 +48,13 @@ export function recordRound(p: ReadProgress, results: readonly RequestResult[], 
   return advance({ ...p, firstTry })
 }
 
-/** Parent placement: start a stage from its first group. History is kept. */
+/**
+ * Parent placement: start a stage from its first group. The history of that stage and every
+ * later one is cleared, so the placement sticks: a child moved back to letters isn't sent on
+ * again by what they knew before. Earlier stages keep their history.
+ */
 export function placeAt(p: ReadProgress, stage: Stage): ReadProgress {
-  return { ...p, stage, unlocked: 1 }
+  const cleared = new Set(STAGES.slice(STAGES.indexOf(stage)).flatMap((s) => groupsFor(s).flat()))
+  const firstTry = Object.fromEntries(Object.entries(p.firstTry).filter(([itemId]) => !cleared.has(itemId)))
+  return { ...p, stage, unlocked: 1, firstTry }
 }

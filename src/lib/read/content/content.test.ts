@@ -5,6 +5,7 @@ import { PICTURES, namesOf, soundsLike } from './pictures'
 import { WORDS, wordForItem, wordItemId } from './words'
 import { ANIMALS, SENTENCES, THINGS, sentenceForItem, sentenceItemId, sentenceText } from './sentences'
 import { RELATIONS } from '../types'
+import { allSpecies } from '../../../features/creature/species'
 
 // Letter teams a blending word must not contain: every letter must make its own taught sound.
 const DIGRAPHS = [
@@ -12,8 +13,9 @@ const DIGRAPHS = [
   'er', 'ar', 'or', 'ur', 'ir', 'ow', 'ou', 'oi', 'oy', 'aw', 'ew', 'll', 'ss', 'ff', 'zz',
 ]
 const TAUGHT = new Set(LETTER_ORDER.map((l) => l.letter))
-// The companion species emoji (src/features/creature/species.ts): a picture must never look like one.
-const COMPANION_EMOJI = ['🐺', '🐯', '🔥', '💧', '🌱', '⚡']
+
+/** Strip U+FE0F so an emoji with and without its variation selector compare equal. */
+const bare = (e: string) => e.replace(/\uFE0F/g, '')
 
 describe('Read & Feed content', () => {
   it('gives every letter at least 2 pictures spelled with it (x: words containing it)', () => {
@@ -83,9 +85,12 @@ describe('Read & Feed content', () => {
     expect(() => sentenceForItem('sentence-x')).toThrow(/Unknown sentence item/)
   })
 
-  it('keeps words decodable: no silent e, nk, s-as-z endings, soft c/g or vowel teams', () => {
+  it('keeps words decodable: no silent e, nk, s-as-z endings, soft c/g, vowel teams, double letters or long vowels', () => {
     for (const w of WORDS) {
-      expect(/e$|nk|[bdgmnlrv]s$|c[eiy]|g[eiy]|ea|ey|oe|ui|au|igh/.test(w.text), `${w.text} is not decodable`).toBe(false)
+      expect(
+        /e$|nk|[bdgmnlrv]s$|c[eiy]|g[eiy]|ea|ey|oe|ui|au|igh|(.)\1|old|ind|ild/.test(w.text),
+        `${w.text} is not decodable (letter team, silent e, soft c/g, double letter or long vowel?)`,
+      ).toBe(false)
     }
   })
 
@@ -94,8 +99,11 @@ describe('Read & Feed content', () => {
   })
 
   it('never uses a companion species emoji', () => {
-    const used = new Set([...PICTURES.map((p) => p.emoji), ...WORDS.map((w) => w.emoji)])
-    for (const e of COMPANION_EMOJI) expect(used.has(e), e).toBe(false)
+    const companions = new Set(allSpecies().map((s) => bare(s.emoji)))
+    expect(companions.size).toBeGreaterThan(0)
+    for (const e of [...PICTURES.map((p) => p.emoji), ...WORDS.map((w) => w.emoji)]) {
+      expect(companions.has(bare(e)), e).toBe(false)
+    }
   })
 
   it("knows a picture's other names, so they can't make a second right answer", () => {

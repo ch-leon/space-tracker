@@ -45,6 +45,20 @@ describe('Shell', () => {
     }
   })
 
+  it('shows Read in the nav on a fresh install', () => {
+    renderShell()
+    const nav = screen.getByRole('navigation', { name: /main/i })
+    expect(within(nav).getByRole('link', { name: 'Read' })).toHaveAttribute('href', '/read')
+  })
+
+  it('keeps Read out of the nav where the mini-apps were saved before Read existed', () => {
+    localStorage.setItem('st_mini_apps', JSON.stringify(['quests', 'focus', 'days', 'creature']))
+    renderShell()
+    const nav = screen.getByRole('navigation', { name: /main/i })
+    expect(within(nav).queryByRole('link', { name: 'Read' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Creature' })).toBeInTheDocument() // the saved list applies
+  })
+
   it('marks the active route current and renders its content', () => {
     renderShell('/focus')
     expect(screen.getByText('Focus content')).toBeInTheDocument()

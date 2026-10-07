@@ -10,7 +10,7 @@ import { dowOf, todayIso } from '../../lib/date'
 import { newId } from '../../lib/id'
 import { CBSound } from '../../lib/audio'
 import { primeSpeech, speak, stopSpeaking } from '../../lib/speech'
-import { playClip, playSequence, preloadClips, unlockAudio } from '../../lib/clips'
+import { playClip, playSequence, preloadClips, stopClips, unlockAudio } from '../../lib/clips'
 import { CBConfetti, CBCrewDot, MC, mcPanel } from '../../design-system'
 import { PHONEMES, phonemeOf } from '../../lib/read/content/letters'
 import { sentenceText } from '../../lib/read/content/sentences'
@@ -23,9 +23,11 @@ import { Companion } from './Companion'
 import { Sign } from './Sign'
 
 export const WIN_STARS = 5
-/** How long the gobble (right) and spit-out (wrong) beats play before the round moves on. */
+/** The shortest the gobble (right) and spit-out (wrong) beats play before the round moves on. */
 const RIGHT_MS = 1400
 const WRONG_MS = 900
+/** A beat also waits for its audio, but never longer than this: iOS can drop a speech `end`. */
+export const MAX_FEEDBACK_MS = 4000
 const SOUND_OUT_GAP_MS = 250
 
 const STAGE_LABEL: Record<Stage, string> = { sounds: 'LETTERS', words: 'WORDS', sentences: 'SENTENCES' }
@@ -45,6 +47,24 @@ export interface ReadPageProps {
 
 const randomRound = (progress: ReadProgress) => pickRequests(progress, Math.random)
 
+/** Settles when `audio` does, or after `ms`, whichever comes first. */
+function capped(audio: Promise<void>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    audio.then(done, done)
+  })
+}
+
+/** Silences the page: clips, a running sound-out and speech. */
+function stopAudio() {
+  stopClips()
+  stopSpeaking()
+}
+
 export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
   const { children: crew } = useFamily()
   const { soundEnabled } = useAppSettings()
@@ -61,6 +81,10 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
   const roundIdRef = useRef('')
   const completedRef = useRef<string | null>(null)
   const requestKeyRef = useRef<string | null>(null)
+  // The latest tap's feedback audio (capped); its beat waits for it.
+  const feedbackRef = useRef<Promise<void>>(Promise.resolve())
+  // Speech follows the sound toggle as it is when it speaks, not as it was at the tap.
+  const soundRef = useRef(soundEnabled)
 
   const request = round && round.phase !== 'done' ? currentRequest(round) : null
   const phase = round?.phase ?? null
@@ -73,11 +97,26 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
     requestKeyRef.current = requestKey
   }, [requestKey])
 
-  // Move on once the right/wrong beat has played.
+  useEffect(() => {
+    soundRef.current = soundEnabled
+  }, [soundEnabled])
+
+  // Move on once the right/wrong beat has played AND its audio has finished, so feedback never
+  // talks over the next request or tap. A beat cut short (new round, other child) never moves on.
   useEffect(() => {
     if (phase !== 'right' && phase !== 'wrong') return
-    const t = setTimeout(() => dispatch({ type: 'feedbackDone' }), phase === 'right' ? RIGHT_MS : WRONG_MS)
-    return () => clearTimeout(t)
+    let live = true
+    let waiting = 2 // the beat and its audio
+    const finish = () => {
+      waiting -= 1
+      if (live && waiting === 0) dispatch({ type: 'feedbackDone' })
+    }
+    const timer = setTimeout(finish, phase === 'right' ? RIGHT_MS : WRONG_MS)
+    void feedbackRef.current.then(finish)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
   }, [phase, index, wrongTaps])
 
   // Each new request: clear hint highlights; at the letter stage, play the sound once.
@@ -101,66 +140,75 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
     }
   }, [round, playerId, paysStars, wins, stars, saveRound, setWins])
 
-  // Leaving mid-sentence shouldn't keep talking over the next screen.
-  useEffect(() => () => stopSpeaking(), [])
+  // Leaving the page silences it, and a clip still finishing can't speak over the next screen.
+  // StrictMode's remount is safe: the effect above sets the request key again.
+  useEffect(
+    () => () => {
+      requestKeyRef.current = null
+      stopAudio()
+    },
+    [],
+  )
 
   const creature = playerId ? creatureFor(playerId) : undefined
   const species = speciesFor(creature?.speciesKey ?? 'gearwolf')
   const mood = phase === 'right' ? 'eat' : phase === 'done' ? 'celebrate' : 'idle'
 
-  function say(text: string) {
-    speak(text, { enabled: soundEnabled })
+  /** Speaks with the sound setting as it is now. Settles when the speech ends, at once if none. */
+  function say(text: string): Promise<void> {
+    return new Promise((resolve) => {
+      if (!speak(text, { enabled: soundRef.current, onEnd: () => resolve() })) resolve()
+    })
   }
 
   function choosePlayer(id: string) {
     if (id === playerId) return
     setPlayerId(id)
     dispatch({ type: 'stop' }) // switching child abandons the round: nothing is recorded
-    stopSpeaking()
+    requestKeyRef.current = null // nothing still finishing may speak (the stop below ends clips at once)
+    stopAudio()
   }
 
   function play() {
     if (!playerId) return
+    requestKeyRef.current = null // nothing from before may speak into this round
+    stopAudio() // first: stopping speech after the primer below would cancel it
     unlockAudio() // inside the tap: iOS only unlocks audio during a gesture
-    primeSpeech({ enabled: soundEnabled }) // and drops the first utterance spoken outside one
+    primeSpeech({ enabled: true }) // and drops the first utterance spoken outside one; silent, so always
     preloadClips(PHONEMES)
     roundIdRef.current = newId('round')
     setPaysStars(!(wins[todayIso()] ?? []).includes(playerId))
     dispatch({ type: 'start', requests: makeRound(progressFor(playerId)) })
   }
 
-  /** After a right answer, say what was just read. */
-  function reinforce(req: ReadRequest) {
+  /** After a right answer, say what was just read. Settles when that audio is done. */
+  function reinforce(req: ReadRequest): Promise<void> {
     if (req.stage === 'sounds') {
       const word = (req.choices[req.answer] as PictureChoice).word
       const key = requestKey
       // A clip that finishes late (slow load, stalled audio) must not speak over the next request.
-      void playClip(req.phoneme).then(() => {
-        if (requestKeyRef.current === key) say(word)
-      })
-    } else if (req.stage === 'words') {
-      say(req.word.text)
-    } else {
-      say(sentenceText(req.sentence))
+      return playClip(req.phoneme).then(() => (requestKeyRef.current === key ? say(word) : undefined))
     }
+    if (req.stage === 'words') return say(req.word.text)
+    return say(sentenceText(req.sentence))
   }
 
-  function hint(req: ReadRequest, wrong: Choice) {
-    if (req.stage === 'sounds') {
-      void playClip(req.phoneme)
-    } else if (req.stage === 'words') {
+  /** After a wrong answer, help. Settles when that audio is done. */
+  function hint(req: ReadRequest, wrong: Choice): Promise<void> {
+    if (req.stage === 'sounds') return playClip(req.phoneme)
+    if (req.stage === 'words') {
       const key = requestKey
-      void playSequence(soundOut(req.word), SOUND_OUT_GAP_MS, (i) => {
+      return playSequence(soundOut(req.word), SOUND_OUT_GAP_MS, (i) => {
         if (requestKeyRef.current === key) setLit([i])
       }).then(() => {
         if (requestKeyRef.current === key) setLit([])
       })
-    } else if (wrong.kind === 'scene') {
-      const positions = sentenceHint(req.sentence, wrong)
-      const words = sentenceText(req.sentence).split(' ')
-      setLit(positions)
-      say(positions.map((k) => words[k]).join(' '))
     }
+    if (wrong.kind !== 'scene') return Promise.resolve()
+    const positions = sentenceHint(req.sentence, wrong)
+    const words = sentenceText(req.sentence).split(' ')
+    setLit(positions)
+    return say(positions.map((k) => words[k]).join(' '))
   }
 
   function tapChoice(i: number) {
@@ -168,14 +216,16 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
     const req = currentRequest(round)
     dispatch({ type: 'tap', choice: i })
     setLit([])
+    let audio: Promise<void>
     if (i === req.answer) {
       CBSound.play('pop')
       setChomp((n) => n + 1)
-      reinforce(req)
+      audio = reinforce(req)
     } else {
       CBSound.play('nope')
-      hint(req, req.choices[i])
+      audio = hint(req, req.choices[i])
     }
+    feedbackRef.current = capped(audio, MAX_FEEDBACK_MS) // the beat waits for it
   }
 
   function touchLetter(i: number) {
@@ -183,7 +233,7 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
   }
 
   function touchWord(i: number) {
-    if (request?.stage === 'sentences') say(sentenceText(request.sentence).split(' ')[i])
+    if (request?.stage === 'sentences') void say(sentenceText(request.sentence).split(' ')[i])
   }
 
   function replay() {
@@ -253,7 +303,7 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
         </div>
       )}
 
-      {phase === 'done' && paysStars && <CBConfetti />}
+      {phase === 'done' && <CBConfetti />}
     </div>
   )
 }

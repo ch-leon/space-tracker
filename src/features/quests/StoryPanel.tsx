@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CB, CBBurst, CBCaption, CBCrewDot, MC, mcPanel, type CBSpriteClip } from '../../design-system'
+import { MC_BLOCKS, CBBurst, CBCaption, CBCrewDot, MC, mcPanel, type CBSpriteClip } from '../../design-system'
 import { rotationFor } from '../../lib/hash'
 import { CBSound } from '../../lib/audio'
 import type { Activity, Child } from '../../types'
@@ -89,7 +89,7 @@ export function StoryPanel({
 
       {partiallyDone && (
         <div className="mt-1 inline-block">
-          <CBCaption color={CB.orange} rot={0} style={{ fontSize: 12, padding: '2px 8px' }}>
+          <CBCaption color={MC_BLOCKS.morning} rot={0} style={{ fontSize: 12, padding: '2px 8px' }}>
             IN PROGRESS
           </CBCaption>
         </div>
@@ -97,7 +97,7 @@ export function StoryPanel({
 
       <div className={`mt-2 flex items-center gap-2 ${isEvent ? 'justify-start' : 'justify-end'}`}>
         {isEvent ? (
-          <CBCaption color={CB.blue} rot={0} style={{ color: CB.paperHi }}>
+          <CBCaption color={MC.core} rot={0} style={{ color: MC.paperHi }}>
             {activity.time ?? 'TODAY'}
           </CBCaption>
         ) : (

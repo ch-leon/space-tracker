@@ -15,7 +15,7 @@ describe('CB token / @theme sync', () => {
   for (const [key, value] of Object.entries(CB)) {
     it(`--color-cb-${camelToKebab(key)} matches CB.${key}`, () => {
       const varName = `--color-cb-${camelToKebab(key)}`
-      const match = css.match(new RegExp(`${varName}:\s*(#[0-9a-fA-F]{3,8})`))
+      const match = css.match(new RegExp(`${varName}:\\s*(#[0-9a-fA-F]{3,8})`))
       expect(match, `${varName} missing from global.css @theme`).not.toBeNull()
       expect(match![1].toLowerCase()).toBe(value.toLowerCase())
     })
@@ -77,7 +77,7 @@ describe('MC soft chrome tokens', () => {
   for (const [key, value] of Object.entries(MC)) {
     it(`--color-mc-${camelToKebab(key)} matches MC.${key}`, () => {
       const varName = `--color-mc-${camelToKebab(key)}`
-      const match = css.match(new RegExp(`${varName}:\s*(#[0-9a-fA-F]{3,8})`))
+      const match = css.match(new RegExp(`${varName}:\\s*(#[0-9a-fA-F]{3,8})`))
       expect(match, `${varName} missing from global.css @theme`).not.toBeNull()
       expect(match![1].toLowerCase()).toBe(value.toLowerCase())
     })

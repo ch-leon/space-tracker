@@ -10,7 +10,7 @@ describe('PreviewGallery', () => {
 
   it('renders a section caption for every primitive', () => {
     render(<PreviewGallery />)
-    for (const name of ['CBBurst', 'CBCaption', 'CBBubble', 'CBCrewDot', 'cbPanel']) {
+    for (const name of ['CBBurst', 'CBCaption', 'CBBubble', 'CBCrewDot', 'mcPanel']) {
       expect(screen.getByText(name, { exact: false })).toBeInTheDocument()
     }
   })

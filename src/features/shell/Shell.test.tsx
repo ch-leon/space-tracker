@@ -40,7 +40,7 @@ describe('Shell', () => {
   it('renders every nav item when all mini-apps are enabled, plus Shop and Family', () => {
     renderShell()
     const nav = screen.getByRole('navigation', { name: /main/i })
-    for (const label of ['Quests', 'Focus', 'Days', 'Goals', 'Shop', 'Family']) {
+    for (const label of ['Quests', 'Focus', 'Days', 'Creature', 'Cafe', 'Goals', 'Shop', 'Family']) {
       expect(within(nav).getByText(label)).toBeInTheDocument()
     }
   })

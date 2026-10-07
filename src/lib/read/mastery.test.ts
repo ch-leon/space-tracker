@@ -25,6 +25,12 @@ describe('mastery', () => {
     expect(p.firstTry['letter-s']).toHaveLength(KNOWN_AFTER)
   })
 
+  it('keeps at most 3 rounds per item', () => {
+    let p = NEW_PROGRESS
+    for (const r of ['r1', 'r2', 'r3', 'r4']) p = recordRound(p, [right('letter-s')], r)
+    expect(p.firstTry['letter-s']).toEqual(['r1', 'r2', 'r3'])
+  })
+
   it('counts a round once per item, and never a wrong first try', () => {
     let p = recordRound(NEW_PROGRESS, [right('letter-s'), right('letter-s')], 'r1')
     p = recordRound(p, [wrong('letter-s')], 'r2')

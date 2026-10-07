@@ -3,8 +3,10 @@ import type { Word } from '../types'
 
 /**
  * Blending-stage words: decodable with single-letter sounds only (no letter teams, no
- * double letters). Groups come from the letters (groups.ts), not from this order; the
- * comments just show where each block lands.
+ * double letters). Each word belongs to the block of the letter group that completes its
+ * letters (the comments below mark the blocks). Within a block, list order decides the
+ * unlock chunks: groups.ts splits each block, in order, into near-equal chunks of up to
+ * 6. So keep the easier words first within each block.
  */
 export const WORDS: readonly Word[] = [
   // s a t p i n

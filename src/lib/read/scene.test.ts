@@ -7,7 +7,7 @@ describe('layoutScene', () => {
   it('in: the animal is behind the thing, peeking over its top', () => {
     const { animal, thing } = layoutScene('in')
     expect(animal.z).toBeLessThan(thing.z)
-    expect(animal.top).toBeLessThan(thing.top)
+    expect(animal.top - animal.size / 2).toBeLessThan(thing.top - thing.size / 2) // its top edge clears the thing's
   })
 
   it('on: the animal sits on top, in front', () => {
@@ -20,7 +20,7 @@ describe('layoutScene', () => {
 
   it('under: the animal is below the thing', () => {
     const { animal, thing } = layoutScene('under')
-    expect(animal.top).toBeGreaterThan(thing.top)
+    expect(animal.top - animal.size / 2).toBeGreaterThanOrEqual(thing.top + thing.size / 2 - 10) // a little overlap reads as under
   })
 
   it('next to: side by side at the same height', () => {

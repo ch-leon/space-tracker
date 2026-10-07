@@ -18,6 +18,9 @@ export interface SpeakOptions {
   /** Fires when the browser actually starts speaking (not merely when queued). Browsers may
    *  silently drop an utterance queued outside a user gesture — use this for one-shot flags. */
   onStart?: () => void
+  /** Fires once when the utterance finishes or fails (a cancelled one reports an error). Never
+   *  fires when nothing was queued: speak() returned false. iOS can drop the event, so cap waits. */
+  onEnd?: () => void
 }
 
 function defaultSynth(): SpeechSynthLike | null {
@@ -67,6 +70,17 @@ export function speak(text: string, opts: SpeakOptions): boolean {
   if (opts.onStart) {
     const onStart = opts.onStart
     utterance.onstart = () => onStart()
+  }
+  if (opts.onEnd) {
+    const onEnd = opts.onEnd
+    let ended = false
+    const end = () => {
+      if (ended) return
+      ended = true
+      onEnd()
+    }
+    utterance.onend = end
+    utterance.onerror = end
   }
 
   const voice = pickVoice(synth.getVoices())

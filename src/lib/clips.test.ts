@@ -18,6 +18,24 @@ describe('clips without Web Audio (jsdom)', () => {
     expect(steps).toEqual([0, 1, 2])
     vi.useRealTimers()
   })
+
+  it('stopClips ends a sequence in its gap at once, with no further steps', async () => {
+    vi.useFakeTimers()
+    const { playSequence, stopClips } = await import('./clips')
+    const steps: number[] = []
+    let finished = false
+    void playSequence(['p', 'i', 'g'], 250, (i) => steps.push(i)).then(() => {
+      finished = true
+    })
+    await vi.advanceTimersByTimeAsync(0) // step 0 played (silently); the 250 ms gap has begun
+    expect(steps).toEqual([0])
+    stopClips()
+    await vi.advanceTimersByTimeAsync(0) // no time passes
+    expect(finished).toBe(true)
+    await vi.runAllTimersAsync()
+    expect(steps).toEqual([0])
+    vi.useRealTimers()
+  })
 })
 
 describe('clips with Web Audio', () => {
@@ -104,6 +122,43 @@ describe('clips with Web Audio', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('forgets a clip that ended on its own, so stopClips leaves it alone', async () => {
+    const createSource = vi.spyOn(FakeContext.prototype, 'createBufferSource')
+    const { playClip, stopClips } = await import('./clips')
+    await playClip('s')
+    stopClips()
+    expect(createSource.mock.results[0].value.stop).not.toHaveBeenCalled()
+  })
+
+  it('plays clips started after stopClips as usual', async () => {
+    const createSource = vi.spyOn(FakeContext.prototype, 'createBufferSource')
+    const { playClip, stopClips } = await import('./clips')
+    stopClips()
+    await playClip('s')
+    expect(createSource).toHaveBeenCalledTimes(1)
+    expect(createSource.mock.results[0].value.start).toHaveBeenCalledTimes(1)
+  })
+
+  it('stopClips cancels a clip still loading: it resolves at once and never starts', async () => {
+    let respond!: (response: unknown) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => (respond = resolve))))
+    const createSource = vi.spyOn(FakeContext.prototype, 'createBufferSource')
+    const { playClip, stopClips } = await import('./clips')
+    vi.useFakeTimers()
+    let settled = false
+    void playClip('s').then(() => {
+      settled = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(fetch).toHaveBeenCalledTimes(1) // the load is under way
+    stopClips()
+    await vi.advanceTimersByTimeAsync(0) // no time passes
+    expect(settled).toBe(true)
+    respond({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }) // the load lands late
+    await vi.advanceTimersByTimeAsync(0)
+    expect(createSource).not.toHaveBeenCalled()
+  })
+
   describe('on a context that never plays (a suspended or interrupted iOS context)', () => {
     // Its sources start but never fire `ended`.
     const sources: Array<ReturnType<FakeContext['createBufferSource']>> = []
@@ -162,6 +217,41 @@ describe('clips with Web Audio', () => {
       await vi.runAllTimersAsync()
       expect(finished).toBe(true)
       expect(steps).toEqual([0, 1, 2])
+    })
+
+    it('stopClips stops a playing clip, and its promise resolves at once', async () => {
+      const { playClip, stopClips } = await import('./clips')
+      vi.useFakeTimers()
+      let settled = false
+      void playClip('s').then(() => {
+        settled = true
+      })
+      await vi.advanceTimersByTimeAsync(0) // let the clip load and start
+      expect(sources).toHaveLength(1)
+      stopClips()
+      await vi.advanceTimersByTimeAsync(0) // no time passes
+      expect(settled).toBe(true)
+      expect(sources[0].stop).toHaveBeenCalledTimes(1)
+      expect(vi.getTimerCount()).toBe(0) // its grace timer is gone too
+    })
+
+    it('stopClips ends a sequence mid-clip at once, with no further steps', async () => {
+      const { playSequence, stopClips } = await import('./clips')
+      vi.useFakeTimers()
+      const steps: number[] = []
+      let finished = false
+      void playSequence(['p', 'i', 'g'], 250, (i) => steps.push(i)).then(() => {
+        finished = true
+      })
+      await vi.advanceTimersByTimeAsync(0) // step 0's clip is playing
+      expect(steps).toEqual([0])
+      stopClips()
+      await vi.advanceTimersByTimeAsync(0) // no time passes
+      expect(finished).toBe(true)
+      expect(sources[0].stop).toHaveBeenCalledTimes(1)
+      await vi.runAllTimersAsync()
+      expect(steps).toEqual([0])
+      expect(sources).toHaveLength(1)
     })
   })
 })

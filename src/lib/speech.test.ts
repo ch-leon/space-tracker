@@ -11,6 +11,8 @@ class FakeUtterance {
   lang = ''
   voice: SpeechSynthesisVoice | null = null
   onstart: (() => void) | null = null
+  onend: (() => void) | null = null
+  onerror: (() => void) | null = null
   constructor(text: string) {
     this.text = text
   }
@@ -163,6 +165,47 @@ describe('speak onStart', () => {
     expect(speak('hello', { enabled: false, synth, utteranceCtor, onStart })).toBe(false)
     expect(synth.speak).not.toHaveBeenCalled()
     expect(onStart).not.toHaveBeenCalled()
+  })
+})
+
+describe('speak onEnd', () => {
+  const utteranceCtor = FakeUtterance as unknown as new (text: string) => SpeechSynthesisUtterance
+
+  it('fires onEnd when the utterance ends, not when it is queued', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    expect(speak('hello', { enabled: true, synth, utteranceCtor, onEnd })).toBe(true)
+    expect(onEnd).not.toHaveBeenCalled() // queued, not finished
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onend?.()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires onEnd when the utterance fails (a cancelled one reports an error)', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    speak('hello', { enabled: true, synth, utteranceCtor, onEnd })
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onerror?.()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires onEnd once, even when an error is followed by an end', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    speak('hello', { enabled: true, synth, utteranceCtor, onEnd })
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onerror?.()
+    queued.onend?.()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('never fires onEnd when nothing was queued (the false return is the signal)', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    expect(speak('hello', { enabled: false, synth, utteranceCtor, onEnd })).toBe(false)
+    expect(speak('   ', { enabled: true, synth, utteranceCtor, onEnd })).toBe(false)
+    expect(onEnd).not.toHaveBeenCalled()
   })
 })
 

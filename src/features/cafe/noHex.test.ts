@@ -13,7 +13,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('cafe design-system conformance', () => {
-  it('uses no raw hex colours \u2014 everything comes from MC tokens', () => {
+  it('uses no raw hex colours — everything comes from MC tokens', () => {
     const files = [...walk(join(__dirname)), ...walk(join(__dirname, '../../lib/cafe'))]
     expect(files.length).toBeGreaterThan(5)
     for (const f of files) {

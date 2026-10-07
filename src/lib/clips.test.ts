@@ -1,5 +1,6 @@
 // src/lib/clips.test.ts
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PhonemeId } from './read/types'
 
 describe('clips without Web Audio (jsdom)', () => {
   it('playClip resolves without throwing', async () => {
@@ -32,6 +33,7 @@ describe('clips with Web Audio', () => {
         onended: null as null | (() => void),
         connect: vi.fn(),
         start: vi.fn(() => queueMicrotask(() => source.onended?.())),
+        stop: vi.fn(),
       }
       return source
     }
@@ -47,6 +49,8 @@ describe('clips with Web Audio', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks() // spies on FakeContext.prototype must not leak into the next test
     vi.unstubAllGlobals()
   })
 
@@ -58,6 +62,13 @@ describe('clips with Web Audio', () => {
     expect(fetch).toHaveBeenCalledWith('/sounds/phonics/s.mp3')
   })
 
+  it('shares one fetch between a preload and a play that arrives while it is in flight', async () => {
+    const { preloadClips, playClip } = await import('./clips')
+    preloadClips(['s'])
+    await playClip('s')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('stays silent when the sound toggle is off', async () => {
     const { playClip } = await import('./clips')
     const { CBSound } = await import('./audio')
@@ -66,9 +77,91 @@ describe('clips with Web Audio', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('stays silent if the sound is switched off while the clip is still loading', async () => {
+    const createSource = vi.spyOn(FakeContext.prototype, 'createBufferSource')
+    const { playClip } = await import('./clips')
+    const { CBSound } = await import('./audio')
+    const playing = playClip('s') // fetch and decode are still pending
+    CBSound.enabled = false
+    await playing
+    expect(fetch).toHaveBeenCalledTimes(1) // the load really was under way
+    expect(createSource).not.toHaveBeenCalled()
+  })
+
   it('treats a missing clip as silence, not an error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) })))
+    const createSource = vi.spyOn(FakeContext.prototype, 'createBufferSource')
     const { playClip } = await import('./clips')
-    await expect(playClip('zz')).resolves.toBeUndefined()
+    await expect(playClip('zz' as PhonemeId)).resolves.toBeUndefined()
+    expect(fetch).toHaveBeenCalledWith('/sounds/phonics/zz.mp3') // it tried, got the 404...
+    expect(createSource).not.toHaveBeenCalled() // ...and played nothing
+  })
+
+  it('cancels the grace timer when a clip ends on its own', async () => {
+    const { playClip } = await import('./clips')
+    vi.useFakeTimers()
+    await playClip('s')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  describe('on a context that never plays (a suspended or interrupted iOS context)', () => {
+    // Its sources start but never fire `ended`.
+    const sources: Array<ReturnType<FakeContext['createBufferSource']>> = []
+    class StalledContext extends FakeContext {
+      createBufferSource() {
+        const source = super.createBufferSource()
+        source.start.mockImplementation(() => {})
+        sources.push(source)
+        return source
+      }
+    }
+
+    beforeEach(() => {
+      sources.length = 0
+      vi.stubGlobal('AudioContext', StalledContext)
+    })
+
+    it('settles once the clip should have ended plus a grace period, and stops the source so it cannot play late', async () => {
+      const { playClip } = await import('./clips')
+      vi.useFakeTimers()
+      let settled = false
+      void playClip('s').then(() => {
+        settled = true
+      })
+      await vi.advanceTimersByTimeAsync(1199) // the clip is 0.2 s, the grace period 1 s
+      expect(settled).toBe(false)
+      expect(sources[0].stop).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(2) // 1201 ms in all
+      expect(settled).toBe(true)
+      expect(sources[0].stop).toHaveBeenCalledTimes(1)
+    })
+
+    it('still settles if stopping the source throws', async () => {
+      const { playClip } = await import('./clips')
+      vi.useFakeTimers()
+      let settled = false
+      void playClip('s').then(() => {
+        settled = true
+      })
+      await vi.advanceTimersByTimeAsync(0) // let the clip load and start
+      sources[0].stop.mockImplementation(() => {
+        throw new Error('InvalidStateError')
+      })
+      await vi.advanceTimersByTimeAsync(1201)
+      expect(settled).toBe(true)
+    })
+
+    it('keeps a sounding-out sequence moving through clips that never end', async () => {
+      const { playSequence } = await import('./clips')
+      vi.useFakeTimers()
+      const steps: number[] = []
+      let finished = false
+      void playSequence(['p', 'i', 'g'], 250, (i) => steps.push(i)).then(() => {
+        finished = true
+      })
+      await vi.runAllTimersAsync()
+      expect(finished).toBe(true)
+      expect(steps).toEqual([0, 1, 2])
+    })
   })
 })

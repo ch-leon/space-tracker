@@ -91,3 +91,54 @@ describe('CBSound', () => {
     }).not.toThrow()
   })
 })
+
+describe('getAudioContext', () => {
+  async function loadWith(Ctor: unknown) {
+    vi.stubGlobal('AudioContext', Ctor)
+    vi.stubGlobal('webkitAudioContext', undefined)
+    vi.resetModules()
+    return import('./audio')
+  }
+
+  // Safari also reports a non-standard 'interrupted' state, e.g. after a call or the lock button.
+  it.each([
+    ['suspended', 1],
+    ['interrupted', 1],
+    ['running', 0],
+    ['closed', 0],
+  ])('context state %s: resume() is called %i time(s)', async (initialState, resumeCalls) => {
+    const resume = vi.fn(() => Promise.resolve())
+    class StateContext {
+      state = initialState
+      destination = {}
+      resume = resume
+    }
+    const { getAudioContext } = await loadWith(StateContext)
+    expect(getAudioContext()).toBeInstanceOf(StateContext)
+    expect(resume).toHaveBeenCalledTimes(resumeCalls)
+  })
+
+  it('attaches a handler to resume(), so a blocked resume is never an unhandled rejection', async () => {
+    const swallow = vi.fn()
+    class BlockedContext {
+      state = 'suspended'
+      destination = {}
+      resume = () => ({ catch: swallow }) // stands in for a promise that will reject
+    }
+    const { getAudioContext } = await loadWith(BlockedContext)
+    getAudioContext()
+    expect(swallow).toHaveBeenCalledTimes(1)
+    const [onRejected] = swallow.mock.calls[0] as [(reason: unknown) => void]
+    expect(() => onRejected(new Error('autoplay blocked'))).not.toThrow()
+  })
+
+  it('copes with a resume() that returns nothing', async () => {
+    class BareContext {
+      state = 'suspended'
+      destination = {}
+      resume = () => undefined
+    }
+    const { getAudioContext } = await loadWith(BareContext)
+    expect(() => getAudioContext()).not.toThrow()
+  })
+})

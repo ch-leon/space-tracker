@@ -13,7 +13,13 @@ export function getAudioContext(): AudioContext | null {
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctor) return null
   if (!ctx) ctx = new Ctor()
-  if (ctx.state === 'suspended') void ctx.resume()
+  // Resume unless running or closed: Safari also reports a non-standard 'interrupted' state. The call
+  // stays synchronous because iOS only unlocks audio inside the tap that triggers it. A rejected
+  // resume (e.g. autoplay policy) is swallowed so it can't surface as an unhandled rejection.
+  if (ctx.state !== 'running' && ctx.state !== 'closed') {
+    const resumed = ctx.resume()
+    if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {})
+  }
   return ctx
 }
 

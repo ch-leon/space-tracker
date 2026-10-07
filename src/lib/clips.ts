@@ -3,13 +3,17 @@
 // Clips live at public/sounds/phonics/<phoneme>.mp3 (spec: Read & Feed, "Audio").
 // Behind the same sound toggle as CBSound. Safe no-op without Web Audio (jsdom).
 import { CBSound, getAudioContext } from './audio'
+import type { PhonemeId } from './read/types'
 
 export const CLIP_BASE = '/sounds/phonics'
 
-const buffers = new Map<string, AudioBuffer>()
-const loading = new Map<string, Promise<AudioBuffer | null>>()
+/** How long past a clip's length playClip waits for `ended` before it gives up on the clip. */
+const END_GRACE_MS = 1000
 
-function load(id: string): Promise<AudioBuffer | null> {
+const buffers = new Map<PhonemeId, AudioBuffer>()
+const loading = new Map<PhonemeId, Promise<AudioBuffer | null>>()
+
+function load(id: PhonemeId): Promise<AudioBuffer | null> {
   const cached = buffers.get(id)
   if (cached) return Promise.resolve(cached)
   const inFlight = loading.get(id)
@@ -33,7 +37,7 @@ function load(id: string): Promise<AudioBuffer | null> {
 }
 
 /** Warm the cache so the first tap doesn't wait on the network. */
-export function preloadClips(ids: readonly string[]): void {
+export function preloadClips(ids: readonly PhonemeId[]): void {
   for (const id of ids) void load(id)
 }
 
@@ -42,18 +46,35 @@ export function unlockAudio(): void {
   getAudioContext()
 }
 
-/** Plays one clip; resolves when it ends (immediately if muted, missing or unsupported). */
-export async function playClip(id: string): Promise<void> {
+/**
+ * Plays one clip. Resolves when it ends, immediately if muted, missing or unsupported, and at
+ * the latest END_GRACE_MS after it should have ended: a suspended or interrupted iOS context
+ * never fires `ended`, and whatever is chained after the clip (speech, the sounding-out hint)
+ * must not hang on it.
+ */
+export async function playClip(id: PhonemeId): Promise<void> {
   if (!CBSound.enabled) return
   const ac = getAudioContext()
   if (!ac) return
   const buffer = await load(id)
-  if (!buffer) return
+  if (!buffer || !CBSound.enabled) return // muted while the clip was loading
   await new Promise<void>((resolve) => {
     const source = ac.createBufferSource()
     source.buffer = buffer
     source.connect(ac.destination)
-    source.onended = () => resolve()
+    const giveUp = setTimeout(() => {
+      source.onended = null
+      try {
+        source.stop() // so it can't play late if the context resumes
+      } catch {
+        // already stopped
+      }
+      resolve()
+    }, buffer.duration * 1000 + END_GRACE_MS)
+    source.onended = () => {
+      clearTimeout(giveUp)
+      resolve()
+    }
     source.start()
   })
 }
@@ -62,7 +83,7 @@ export async function playClip(id: string): Promise<void> {
  * Plays clips one after another with a gap, calling onStep(i) as clip i starts, so the
  * sounding-out hint can light tile i in step. Steps fire even when muted.
  */
-export async function playSequence(ids: readonly string[], gapMs = 250, onStep?: (i: number) => void): Promise<void> {
+export async function playSequence(ids: readonly PhonemeId[], gapMs = 250, onStep?: (i: number) => void): Promise<void> {
   for (let i = 0; i < ids.length; i++) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, gapMs))
     onStep?.(i)

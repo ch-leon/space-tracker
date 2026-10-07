@@ -4,6 +4,12 @@ import type { Sentence } from '../types'
 /** Every animal and thing is also a blending word, so scenes reuse the word emoji. */
 export const ANIMALS = ['cat', 'dog', 'pig', 'hen', 'bug', 'fox', 'rat'] as const
 export const THINGS = ['box', 'bed', 'hat', 'cup', 'bag', 'pot', 'bus', 'tub', 'van'] as const
+/** Things an animal can be "in"; every other thing is only ever on, under or next to. */
+export const CONTAINERS = ['box', 'cup', 'bag', 'pot', 'tub'] as const
+
+export function isContainer(thing: string): boolean {
+  return (CONTAINERS as readonly string[]).includes(thing)
+}
 
 /** Teaching order, unlocked in sixes: in/on first, then under, then next to. */
 export const SENTENCES: readonly Sentence[] = [

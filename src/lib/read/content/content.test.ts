@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { LETTER_ORDER, phonemeOf } from './letters'
 import { PICTURES, namesOf, soundsLike } from './pictures'
 import { WORDS, wordForItem, wordItemId } from './words'
-import { ANIMALS, SENTENCES, THINGS, sentenceForItem, sentenceItemId, sentenceText } from './sentences'
+import { ANIMALS, CONTAINERS, SENTENCES, THINGS, sentenceForItem, sentenceItemId, sentenceText } from './sentences'
 import { RELATIONS } from '../types'
 import { allSpecies } from '../../../features/creature/species'
 
@@ -71,6 +71,12 @@ describe('Read & Feed content', () => {
     // Scenes are drawn with the word list's emoji, so every animal and thing must be a word.
     for (const name of [...ANIMALS, ...THINGS]) expect(words.has(name), name).toBe(true)
     expect(new Set(SENTENCES.map((s) => `${s.animal}|${s.relation}|${s.thing}`)).size).toBe(18)
+  })
+
+  it("only puts an animal 'in' a container", () => {
+    const inSentences = SENTENCES.filter((s) => s.relation === 'in')
+    expect(inSentences.length).toBeGreaterThan(0)
+    for (const s of inSentences) expect(CONTAINERS, sentenceText(s)).toContain(s.thing)
   })
 
   it('reads sentences naturally', () => {

@@ -1,9 +1,9 @@
 // src/lib/read/pick.ts
 import { RELATIONS, type PhonemeId, type Picture, type ReadProgress, type Relation, type Sentence, type Word } from './types'
 import { letterForItem, phonemeOf } from './content/letters'
-import { PICTURES, soundsLike } from './content/pictures'
+import { PICTURES, namesOf, soundsLike } from './content/pictures'
 import { WORDS, wordForItem } from './content/words'
-import { ANIMALS, sentenceForItem } from './content/sentences'
+import { ANIMALS, isContainer, sentenceForItem } from './content/sentences'
 import { newestGroup, unlockedItems } from './groups'
 import { isKnown } from './mastery'
 
@@ -89,17 +89,28 @@ function initialSound(picture: Picture): PhonemeId {
   return phonemeOf(picture.word[0])
 }
 
+/** Sounds that begin with another sound: /kw/ starts with /k/, so queen is no clear wrong answer for a /k/ request. */
+const OVERLAPS: Partial<Record<PhonemeId, readonly PhonemeId[]>> = { k: ['kw'] }
+
 function soundRequest(itemId: string, p: ReadProgress, rng: Rng): SoundRequest {
   const { letter, phoneme } = letterForItem(itemId)
   const filed = PICTURES.filter((pic) => pic.phoneme === phoneme)
   const spelled = filed.filter((pic) => pic.word.startsWith(letter))
-  const target = pictureChoice(pickOne(spelled.length > 0 ? spelled : filed, rng))
+  const own = spelled.length > 0 ? spelled : filed
+  // Prefer a picture with one name: every name then carries the sound, so it is the clearest right
+  // answer (cat over cup). Letters whose pictures all have another name (i, j) fall back to those.
+  const plain = own.filter((pic) => namesOf(pic).length === 1)
+  const target = pictureChoice(pickOne(plain.length > 0 ? plain : own, rng))
   // A wrong picture never sounds like the target under any name a child might use (its word
-  // or an `aka`), and is never filed under it. Prefer sounds the child has met, and give the
-  // two wrong pictures different first sounds.
+  // or an `aka`), is never filed under it, and never starts with a sound that begins with it
+  // (/kw/ for /k/). Prefer sounds the child has met, and give the two wrong pictures different
+  // first sounds.
+  const overlapping = OVERLAPS[phoneme] ?? []
   const met = new Set(unlockedItems(p).map((id) => letterForItem(id).phoneme))
   const candidates = shuffle(
-    PICTURES.filter((pic) => pic.phoneme !== phoneme && !soundsLike(pic, phoneme)),
+    PICTURES.filter(
+      (pic) => pic.phoneme !== phoneme && !soundsLike(pic, phoneme) && !overlapping.includes(initialSound(pic)),
+    ),
     rng,
   )
   const ordered = [
@@ -126,7 +137,11 @@ function wordRequest(itemId: string, p: ReadProgress, rng: Rng): WordRequest {
     .filter((w) => w.text !== word.text)
   const pool = unlockedWords.length >= 2 ? unlockedWords : WORDS.filter((w) => w.text !== word.text)
   // Look-alikes first, so the child has to read every letter. Shuffle first: ties break randomly (sort is stable).
-  const [d1, d2] = shuffle(pool, rng).sort((a, b) => sharedPlaces(b.text, word.text) - sharedPlaces(a.text, word.text))
+  const ranked = shuffle(pool, rng).sort((a, b) => sharedPlaces(b.text, word.text) - sharedPlaces(a.text, word.text))
+  // The best word with the same first letter always gets a place (cap for cat, not only hat and bat),
+  // so the first letter alone never decides. With none unlocked, the best look-alike leads as before.
+  const sameStart = ranked.find((w) => w.text[0] === word.text[0]) ?? ranked[0]
+  const [d1, d2] = [sameStart, ...ranked.filter((w) => w !== sameStart)]
   const target = pictureChoice({ word: word.text, emoji: word.emoji })
   const choices = shuffle<Choice>(
     [target, pictureChoice({ word: d1.text, emoji: d1.emoji }), pictureChoice({ word: d2.text, emoji: d2.emoji })],
@@ -138,7 +153,9 @@ function wordRequest(itemId: string, p: ReadProgress, rng: Rng): WordRequest {
 function sentenceRequest(itemId: string, rng: Rng): SentenceRequest {
   const sentence = sentenceForItem(itemId)
   const target: SceneChoice = { kind: 'scene', animal: sentence.animal, relation: sentence.relation, thing: sentence.thing }
-  const otherPlace: SceneChoice = { ...target, relation: pickOne(RELATIONS.filter((r) => r !== sentence.relation), rng) }
+  // "in" only makes sense for a container: never offer "in the bed" or "in the van" as a wrong scene.
+  const places = RELATIONS.filter((r) => r !== sentence.relation && (r !== 'in' || isContainer(sentence.thing)))
+  const otherPlace: SceneChoice = { ...target, relation: pickOne(places, rng) }
   const otherAnimal: SceneChoice = { ...target, animal: pickOne(ANIMALS.filter((a) => a !== sentence.animal), rng) }
   const choices = shuffle<Choice>([target, otherPlace, otherAnimal], rng)
   return { stage: 'sentences', itemId, sentence, choices, answer: choices.indexOf(target) }

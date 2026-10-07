@@ -19,7 +19,9 @@ export interface RoundState {
 export type RoundEvent = { type: 'tap'; choice: number } | { type: 'feedbackDone' }
 
 export function startRound(requests: readonly ReadRequest[]): RoundState {
-  return { requests, index: 0, disabled: [], wrongTaps: 0, results: [], phase: 'asking', tapped: null }
+  // An empty round has nothing to ask: it starts done, so no one reads a request that isn't there.
+  const phase: Phase = requests.length === 0 ? 'done' : 'asking'
+  return { requests, index: 0, disabled: [], wrongTaps: 0, results: [], phase, tapped: null }
 }
 
 export function currentRequest(s: RoundState): ReadRequest {
@@ -30,7 +32,10 @@ export function roundReducer(s: RoundState, e: RoundEvent): RoundState {
   switch (e.type) {
     case 'tap': {
       if (s.phase !== 'asking' || s.disabled.includes(e.choice)) return s
-      if (e.choice === currentRequest(s).answer) return { ...s, phase: 'right', tapped: e.choice }
+      const request = currentRequest(s)
+      // Only a whole number that is one of this request's choices counts as a tap.
+      if (!Number.isInteger(e.choice) || e.choice < 0 || e.choice >= request.choices.length) return s
+      if (e.choice === request.answer) return { ...s, phase: 'right', tapped: e.choice }
       return { ...s, phase: 'wrong', tapped: e.choice, wrongTaps: s.wrongTaps + 1, disabled: [...s.disabled, e.choice] }
     }
     case 'feedbackDone': {

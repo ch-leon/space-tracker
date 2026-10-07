@@ -53,4 +53,27 @@ describe('round', () => {
     expect(s.results).toHaveLength(2)
     expect(roundReducer(s, tap(0))).toBe(s)
   })
+
+  it('starts each request fresh: nothing greyed out or counted carries over', () => {
+    const s = run(startRound([req('a'), req('b')]), tap(1), done, tap(0), done)
+    expect(s).toMatchObject({ index: 1, disabled: [], wrongTaps: 0 })
+    expect(run(s, tap(0), done).results).toEqual([
+      { itemId: 'a', firstTry: false },
+      { itemId: 'b', firstTry: true },
+    ])
+  })
+
+  it('ignores a tap that is not a whole number within the current choices', () => {
+    const s = startRound([req('a')])
+    for (const choice of [-1, 3, 0.5, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(roundReducer(s, tap(choice)), String(choice)).toBe(s)
+    }
+  })
+
+  it('starts an empty round already done, so there is no request to read', () => {
+    const s = startRound([])
+    expect(s).toMatchObject({ phase: 'done', index: 0, results: [] })
+    expect(roundReducer(s, tap(0))).toBe(s)
+    expect(roundReducer(s, done)).toBe(s)
+  })
 })

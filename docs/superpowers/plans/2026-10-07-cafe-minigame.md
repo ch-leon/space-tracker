@@ -1,1 +1,1 @@
-$file:/tmp/space-tracker/docs/superpowers/plans/2026-10-07-cafe-minigame.md
+$file:/tmp/plan-mcp-args.json

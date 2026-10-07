@@ -67,6 +67,7 @@ describe('ReadingLevels', () => {
     const user = userEvent.setup()
     renderLevels()
     enterParentMode()
+    expect(screen.getByRole('button', { name: 'Ava: Words' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Ava: Words' }))
     expect(stored().kidA.unlocked).toBe(3)
   })

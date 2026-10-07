@@ -24,7 +24,7 @@ Shared domain language for the project. Keep terms here as they firm up.
   that child, so each goal shows who contributed what.
 - **Goals** — the always-on nav surface holding family goals, the trophy shelf of redeemed
   goals, and the purchase history.
-- **Bonus star event** — a Focus mission, Days-game or Read & Feed award; unified in one table.
+- **Bonus star event** — a Focus mission, Days-game or Read & Feed award; unified in one table. (`READ` joins `bonus_source` with BAK-141)
 - **Lucky day** — 20% chance per calendar day; goal ×0.75, star gains ×1.5. Persisted per date.
 - **Streak** — consecutive calendar days completed to 100%; triggers bonus stars at 3/7/14/30.
 - **Parent mode** — PIN-gated state unlocking add/edit/delete + mini-app toggles.

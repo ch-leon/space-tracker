@@ -25,20 +25,22 @@ export function ReadingLevels() {
           return (
             <div key={c.id} className="flex flex-wrap items-center gap-2 border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2">
               <span className="min-w-20 font-display">{c.name}</span>
-              {STAGES.map((stage) => (
-                <button
-                  key={stage}
-                  type="button"
-                  disabled={!parentMode}
-                  aria-pressed={p.stage === stage}
-                  aria-label={`${c.name}: ${LEVEL[stage]}`}
-                  // Re-tapping the current level must not reset its unlocks.
-                  onClick={() => p.stage !== stage && setStage(c.id, stage)}
-                  className={`border-[3px] border-cb-ink px-3 py-2 font-display disabled:opacity-40 ${p.stage === stage ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
-                >
-                  {LEVEL[stage]}
-                </button>
-              ))}
+              <div className="flex gap-2">
+                {STAGES.map((stage) => (
+                  <button
+                    key={stage}
+                    type="button"
+                    disabled={!parentMode}
+                    aria-pressed={p.stage === stage}
+                    aria-label={`${c.name}: ${LEVEL[stage]}`}
+                    // Re-tapping the current level must not reset its unlocks.
+                    onClick={() => p.stage !== stage && setStage(c.id, stage)}
+                    className={`border-[3px] border-cb-ink px-3 py-2 font-display disabled:opacity-40 ${p.stage === stage ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                  >
+                    {LEVEL[stage]}
+                  </button>
+                ))}
+              </div>
               <span className="font-body text-sm">
                 knows {knownCount(p)} of {stageTotal(p.stage)} {UNIT[p.stage]}
               </span>

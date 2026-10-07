@@ -1,0 +1,83 @@
+// src/lib/read/content/content.test.ts
+import { describe, expect, it } from 'vitest'
+import { LETTER_ORDER, phonemeOf } from './letters'
+import { PICTURES } from './pictures'
+import { WORDS, wordForItem, wordItemId } from './words'
+import { ANIMALS, SENTENCES, THINGS, sentenceForItem, sentenceItemId, sentenceText } from './sentences'
+import { RELATIONS } from '../types'
+
+// Letter teams a blending word must not contain: every letter must make its own taught sound.
+const DIGRAPHS = [
+  'sh', 'ch', 'th', 'ck', 'ng', 'qu', 'wh', 'ph', 'ee', 'oo', 'ai', 'oa', 'ay', 'ie', 'ue',
+  'er', 'ar', 'or', 'ur', 'ir', 'ow', 'ou', 'oi', 'oy', 'aw', 'ew', 'll', 'ss', 'ff', 'zz',
+]
+const TAUGHT = new Set(LETTER_ORDER.map((l) => l.letter))
+
+describe('Read & Feed content', () => {
+  it('gives every letter at least 2 pictures spelled with it (x: words containing it)', () => {
+    for (const { letter, phoneme } of LETTER_ORDER) {
+      const own = PICTURES.filter(
+        (p) => p.phoneme === phoneme && (letter === 'x' ? p.word.includes('x') : p.word.startsWith(letter)),
+      )
+      expect(own.length, `pictures for ${letter}`).toBeGreaterThanOrEqual(2)
+    }
+  })
+
+  it('files every picture under the sound it starts with (/ks/: the sound it contains)', () => {
+    for (const p of PICTURES) {
+      if (p.phoneme === 'ks') expect(p.word).toContain('x')
+      else expect(phonemeOf(p.word[0]), p.word).toBe(p.phoneme)
+    }
+  })
+
+  it('has at least 50 decodable words built from single-letter sounds', () => {
+    expect(WORDS.length).toBeGreaterThanOrEqual(50)
+    for (const w of WORDS) {
+      for (const ch of w.text) expect(TAUGHT.has(ch), `${w.text}: ${ch}`).toBe(true)
+      for (const d of DIGRAPHS) expect(w.text.includes(d), `${w.text} contains ${d}`).toBe(false)
+    }
+  })
+
+  it('maps each emoji to exactly one word and each word to one emoji, across all content', () => {
+    const wordsByEmoji = new Map<string, Set<string>>()
+    const emojiByWord = new Map<string, Set<string>>()
+    const all = [...PICTURES, ...WORDS.map((w) => ({ word: w.text, emoji: w.emoji }))]
+    for (const { word, emoji } of all) {
+      wordsByEmoji.set(emoji, (wordsByEmoji.get(emoji) ?? new Set()).add(word))
+      emojiByWord.set(word, (emojiByWord.get(word) ?? new Set()).add(emoji))
+    }
+    for (const [emoji, words] of wordsByEmoji) expect([...words], emoji).toHaveLength(1)
+    for (const [word, emojis] of emojiByWord) expect([...emojis], word).toHaveLength(1)
+  })
+
+  it('has no duplicate words or pictures', () => {
+    expect(new Set(WORDS.map((w) => w.text)).size).toBe(WORDS.length)
+    expect(new Set(PICTURES.map((p) => p.word)).size).toBe(PICTURES.length)
+  })
+
+  it('has exactly 18 distinct sentences built from known animals, things and positions', () => {
+    expect(SENTENCES).toHaveLength(18)
+    expect(new Set(SENTENCES.map((s) => s.id)).size).toBe(18)
+    const words = new Set(WORDS.map((w) => w.text))
+    for (const s of SENTENCES) {
+      expect(ANIMALS).toContain(s.animal)
+      expect(THINGS).toContain(s.thing)
+      expect(RELATIONS).toContain(s.relation)
+    }
+    // Scenes are drawn with the word list's emoji, so every animal and thing must be a word.
+    for (const name of [...ANIMALS, ...THINGS]) expect(words.has(name), name).toBe(true)
+    expect(new Set(SENTENCES.map((s) => `${s.animal}|${s.relation}|${s.thing}`)).size).toBe(18)
+  })
+
+  it('reads sentences naturally', () => {
+    expect(sentenceText(SENTENCES[0])).toBe('the cat is in the box')
+    expect(sentenceText(SENTENCES[15])).toBe('a dog is next to a bus')
+  })
+
+  it('maps word and sentence item ids both ways', () => {
+    expect(wordForItem(wordItemId('cat')).emoji).toBe('🐱')
+    expect(sentenceForItem(sentenceItemId(SENTENCES[0]))).toBe(SENTENCES[0])
+    expect(() => wordForItem('word-zzz')).toThrow(/Unknown word item/)
+    expect(() => sentenceForItem('sentence-x')).toThrow(/Unknown sentence item/)
+  })
+})

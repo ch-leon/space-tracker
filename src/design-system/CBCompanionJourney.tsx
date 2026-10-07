@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { journeyState, newlyPassedMilestones, JOURNEY_MILESTONES } from '../lib/journey'
-import { CB } from './tokens'
+import { MC } from './tokens'
 import { CBSprite, type CBSpriteClip } from './CBSprite'
 
 export interface CompanionTraveler {
@@ -40,7 +40,7 @@ export function CBCompanionJourney({ travelers, pathCenter = '58%' }: CBCompanio
           top: `calc(${pathCenter} + 18px)`,
           height: 10,
           background: 'linear-gradient(90deg, #d4c4a8 0%, #c9b896 50%, #d4c4a8 100%)',
-          border: `1px solid ${CB.ink}22`,
+          border: `1px solid ${MC.ink}22`,
         }}
       />
 
@@ -50,7 +50,7 @@ export function CBCompanionJourney({ travelers, pathCenter = '58%' }: CBCompanio
         style={{
           top: pathCenter,
           height: 2,
-          background: `${CB.ink}33`,
+          background: `${MC.ink}33`,
           transform: 'translateY(-50%)',
         }}
       />
@@ -95,7 +95,7 @@ function CrystalNode({
         height: size,
         borderRadius: goal ? 4 : 2,
         background: passed ? '#3CB6F5' : '#8B9398',
-        border: `2px solid ${passed ? '#0B3A6E' : CB.ink}`,
+        border: `2px solid ${passed ? MC.core : MC.ink}`,
         boxShadow: passed ? '0 0 8px #5AD0FF88' : 'none',
         transition: 'background 300ms ease, box-shadow 300ms ease',
       }}

@@ -29,17 +29,18 @@ Shared domain language for the project. Keep terms here as they firm up.
 - **Streak** — consecutive calendar days completed to 100%; triggers bonus stars at 3/7/14/30.
 - **Parent mode** — PIN-gated state unlocking add/edit/delete + mini-app toggles.
 - **Mini-app** — an optional surface in the nav: Quests, Focus, Days (≥1 must stay enabled).
-- **Quests** — the main tracker, laid out as a comic page (story-panel mosaic + rocket rail).
+- **Quests** — the main tracker (story-panel mosaic + companion journey rail).
 - **Focus** — a focus-timer mini-app; missions award 2/4/6/10 stars.
 - **Days ("Time Explorer")** — a learning mini-app; order Yesterday/Today/Tomorrow; tap-to-place.
 - **Star Shop** — spend stars on a fixed catalog of treats / unlocks / big rewards.
-- **Comic Book** — the visual identity: ink borders, hard offset shadows, Ben-Day halftone,
-  action-burst stamps, Bangers display type. Tokens live in the `design-system/` module.
+- **Cozy Pixel Workshop / MC** — the visual identity: parchment panels, 2px ink borders,
+  soft shadows, rounded corners, Press Start 2P display type, Nunito body. Tokens live
+  in the `design-system/` module (`MC`, `mcPanel`).
 
-## Comic Book primitives (design system)
-`CBDots` (halftone) · `CBBurst` (jagged star stamp) · `CBCaption` (rotated tab) ·
-`CBBubble` (speech bubble) · `CBCrewDot` (round child portrait + done tick) · `cbPanel`
-(inked panel base). Fixed `CB` palette; `hashStr(id)` gives deterministic per-item rotation.
+## MC primitives (design system)
+`mcPanel` (soft parchment panel) · `MC` palette (parchment, night, gold, core) ·
+`MC_BLOCKS` (morning / afternoon / bedtime tints). Crew dots are circles. `CBSprite`
+is the sprite-strip renderer, not a second skin.
 
 ## Conventions
 - Persistence/state behind contexts: `AuthContext`, `FamilyContext`, `AppSettingsContext`.

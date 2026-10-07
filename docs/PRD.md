@@ -13,8 +13,8 @@ actually want to open.
 ## Solution
 An iPad-first PWA where a household logs in once, sets up child profiles and recurring
 activities, and kids mark tasks done to earn stars. Stars climb a rocket toward a daily
-goal, feed streak bonuses, and are spent in a Star Shop. Two mini-apps (Focus timer, Days
-learning game) award bonus stars into the same jar.
+goal, feed streak bonuses, and are spent in a Star Shop. Three mini-apps (Focus timer, Days
+learning game, Read & Feed phonics game) award bonus stars into the same jar.
 
 ## Audience (v1)
 **Your own family first** — a personal PWA installed on your household's iPad(s), not

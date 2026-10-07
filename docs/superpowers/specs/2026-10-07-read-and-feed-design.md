@@ -153,10 +153,13 @@ interface ReadProgress {
   70% of the time and reviews any unlocked item 30% of the time, with no repeats inside a
   round while enough items exist. The RNG is injected (deterministic in tests).
 - **New child:** stage `sounds`, `unlocked = 1`.
-- **Parent view** (Family HQ → Mini-apps, under the Read toggle, parent mode only): one row
-  per child with three big level buttons (Letters / Words / Sentences) and one line of
-  progress ("knows 14 of 26 sounds"). Changing level sets that stage with `unlocked = 1` and
-  keeps the history. That is the whole parent view.
+- **Parent view** (Family HQ → Mini-apps tab, after the toggles and Days stickers; the level
+  buttons work in parent mode only): one row per child with three big level buttons
+  (Letters / Words / Sentences) and one line of progress ("knows 14 of 26 sounds"). Changing
+  level starts that stage at group 1 and clears the history of that stage and every later
+  one, so the placement sticks (a child moved back to Letters stays there until they earn
+  their way on); earlier stages' history is kept. Re-tapping the current level does nothing.
+  That is the whole parent view.
 
 ## Audio
 
@@ -188,7 +191,7 @@ interface ReadProgress {
   | Class | Phonemes | Trim |
   |---|---|---|
   | short | b d g k p t j h w y kw | keep ≤ 150 ms from onset + 20 ms fade (cuts the "uh" tail) |
-  | long | s m n f l r v z ks | ≤ 700 ms + fade |
+  | long | s m n f l r v z ks | ≤ 700 ms + fade, trailing silence trimmed; `ks` uses strategy `word-offset` (the last 260 ms of "box", silence stripped at both edges) |
   | vowel | a e i o u | ≤ 400 ms + fade; strategy `isolated` (ask for the short vowel alone) or `word-onset` (cut from the start of apple / egg / it / octopus / up) |
 
 ### Spike and listen gate
@@ -241,8 +244,8 @@ motion: no flying or wobbling, instant state changes (global clamp).
 | `scene.ts` | `layoutScene(relation)` → positions and z-order for animal and thing |
 | `round.ts` | Round reducer: requests, index, disabled choices, wrong count, first-try results, phase |
 
-UI lives in `src/features/read/` (`ReadPage`, `Sign`, `ChoiceCard`, `SceneCard`,
-`Companion`, `SoundsPage`) and the Family HQ panel.
+UI lives in `src/features/read/` (`ReadPage`, `Sign`, `ChoiceCard` — which also draws
+scenes — `Companion`, `SoundsPage`) and the Family HQ panel (`ReadingLevels`).
 
 ## Testing
 
@@ -277,7 +280,7 @@ a second mechanic, reading analytics beyond the one-line count, spending adventu
 | Risk | Handling |
 |---|---|
 | AI letter sounds come out as "buh / tuh" | Spike first, ≤ 150 ms trim on short sounds, Leon's listen before he switches the game on, drop-in recordings |
-| iOS blocks audio before a gesture | First audio follows the crew-dot tap; the shared `AudioContext` resumes in that handler |
+| iOS blocks audio before a gesture | Audio and speech are unlocked inside the ▶ PLAY tap: the shared `AudioContext` resumes and a silent utterance primes speech |
 | Conflicts with open PRs #98 / #99 / #100 (same registry lines, `index.html`) | Trivial; resolve on rebase, whichever lands second |
 | Ambiguous emoji (☕ cup or mug, 🥫 tin or can) | Curated list, one word per emoji, enforced by the content test |
 | Double-storey *a* / *g* confuse beginners | Andika on the sign |

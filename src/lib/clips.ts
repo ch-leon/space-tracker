@@ -128,8 +128,9 @@ export async function playClip(id: PhonemeId): Promise<void> {
 
 /**
  * Plays clips one after another with a gap, calling onStep(i) as clip i starts, so the
- * sounding-out hint can light tile i in step. Steps fire even when muted. stopClips() ends it
- * before its next step.
+ * sounding-out hint can light tile i in step. Steps fire even when muted. The last step is held
+ * for one more gap before it settles, so its tile shows too when a clip ends at once (muted,
+ * missing). stopClips() ends it before its next step, or ends the hold, at once.
  */
 export async function playSequence(ids: readonly PhonemeId[], gapMs = 250, onStep?: (i: number) => void): Promise<void> {
   const started = generation
@@ -141,4 +142,5 @@ export async function playSequence(ids: readonly PhonemeId[], gapMs = 250, onSte
     onStep?.(i)
     await playClip(ids[i])
   }
+  if (ids.length > 0 && started === generation) await pause(gapMs)
 }

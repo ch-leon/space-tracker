@@ -413,6 +413,23 @@ describe('ReadPage', () => {
     expect(playSequence).toHaveBeenCalledWith(['p', 'i', 'g'], 250, expect.any(Function))
   })
 
+  it('blending without audio (muted, no clips): every tile lights in turn, the last one too', async () => {
+    const real = await vi.importActual<typeof import('../../lib/clips')>('../../lib/clips')
+    vi.mocked(playSequence).mockImplementation(real.playSequence) // jsdom has no Web Audio: clips settle at once
+    seed()
+    renderPage(wordsRound)
+    await tap('▶ PLAY')
+    const lit = () => screen.getAllByRole('button', { name: /^letter / }).map((b) => b.hasAttribute('data-lit'))
+    await tap('pin') // wrong: p-i-g is sounded out
+    expect(lit()).toEqual([true, false, false])
+    await wait(250)
+    expect(lit()).toEqual([false, true, false])
+    await wait(250)
+    expect(lit()).toEqual([false, false, true]) // the last tile gets its gap too
+    await wait(250)
+    expect(lit()).toEqual([false, false, false])
+  })
+
   it('blending: taps stay closed until the sound-out has finished', async () => {
     seed()
     renderPage(wordsRound)

@@ -36,6 +36,40 @@ describe('clips without Web Audio (jsdom)', () => {
     expect(steps).toEqual([0])
     vi.useRealTimers()
   })
+
+  it('holds the last step for one gap before settling, so the last tile shows as long as the rest', async () => {
+    vi.useFakeTimers()
+    const { playSequence } = await import('./clips')
+    const steps: number[] = []
+    let finished = false
+    void playSequence(['p', 'i', 'g'], 250, (i) => steps.push(i)).then(() => {
+      finished = true
+    })
+    await vi.advanceTimersByTimeAsync(500) // the last step starts at 500 ms; its clip settles at once
+    expect(steps).toEqual([0, 1, 2])
+    expect(finished).toBe(false)
+    await vi.advanceTimersByTimeAsync(249)
+    expect(finished).toBe(false)
+    await vi.advanceTimersByTimeAsync(1) // one gap after the last step
+    expect(finished).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it('stopClips ends the hold on the last step at once', async () => {
+    vi.useFakeTimers()
+    const { playSequence, stopClips } = await import('./clips')
+    let finished = false
+    void playSequence(['p', 'i', 'g'], 250).then(() => {
+      finished = true
+    })
+    await vi.advanceTimersByTimeAsync(500) // holding the last step
+    expect(finished).toBe(false)
+    stopClips()
+    await vi.advanceTimersByTimeAsync(0) // no time passes
+    expect(finished).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+  })
 })
 
 describe('clips with Web Audio', () => {

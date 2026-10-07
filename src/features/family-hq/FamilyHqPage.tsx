@@ -6,6 +6,7 @@ import { dowOf, todayIso } from '../../lib/date'
 import { earnedForChildOnDay } from '../../lib/stars'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import { HeroEditorModal } from './HeroEditorModal'
+import { ReadingLevels } from './ReadingLevels'
 import { resolveStickerSet, STICKER_SETS } from '../days/dayStickers'
 import type { Activity, Child, MiniAppId } from '../../types'
 
@@ -229,6 +230,8 @@ export function FamilyHqPage() {
               </button>
             ))}
           </div>
+
+          <ReadingLevels />
         </div>
       )}
 

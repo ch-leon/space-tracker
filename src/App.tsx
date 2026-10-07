@@ -13,6 +13,7 @@ import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { CreaturePage } from './features/creature/CreaturePage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
+import { SoundsPage } from './features/read/SoundsPage'
 
 const router = createBrowserRouter(
   [
@@ -35,6 +36,8 @@ const router = createBrowserRouter(
             { path: 'preview', element: <PreviewGallery /> },
             // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
             { path: 'sprites', element: <SpriteGalleryPage /> },
+            // Phonics clip audition page — dev tool, stays out of the nav.
+            { path: 'sounds', element: <SoundsPage /> },
           ],
         },
       ],

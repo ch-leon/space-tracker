@@ -29,6 +29,8 @@
 
   --font-display: 'Bangers', system-ui, sans-serif;
   --font-body: 'Comic Neue', 'Comic Sans MS', cursive;
+  /* Read & Feed letters: single-storey a and g, designed for beginning readers. */
+  --font-reading: 'Andika', 'Comic Neue', system-ui, sans-serif;
 
   /* Strong UI easing — built-in `ease`/`ease-out` are too weak for comic snap. */
   --ease-cb-out: cubic-bezier(0.23, 1, 0.32, 1);

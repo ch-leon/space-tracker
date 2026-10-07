@@ -5,7 +5,7 @@ import { AppProviders } from '../../contexts/AppProviders'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { todayIso } from '../../lib/date'
 import { MISSION_MODES } from './modes'
-import { CB } from '../../design-system'
+import { MC } from '../../design-system'
 import type { Child } from '../../types'
 
 /** jsdom normalizes hex colors assigned via inline style to rgb(); accept either. */
@@ -225,11 +225,8 @@ describe('FocusPage', () => {
       expect(quickBtn.getAttribute('aria-pressed')).toBe('true')
       const boxShadow = quickBtn.style.boxShadow.toLowerCase()
       expect(boxShadow).not.toBe('')
-      expect(boxShadow.includes(CB.ink.toLowerCase()) || boxShadow.includes(hexToRgb(CB.ink))).toBe(true)
-      // Distinguishes the new double-ring selection style from cbPanel's own base
-      // offset shadow (which every button — selected or not — already carries and
-      // has no 8px layer), so this actually fails without the fix.
-      expect(boxShadow).toContain('8px')
+      expect(boxShadow.includes(MC.gold.toLowerCase()) || boxShadow.includes(hexToRgb(MC.gold))).toBe(true)
+      expect(boxShadow).not.toContain('5px 5px')
 
       for (const id of ['micro', 'deep', 'hero']) {
         const btn = container.querySelector(`[data-mode="${id}"]`) as HTMLElement

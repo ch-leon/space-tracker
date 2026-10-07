@@ -3704,6 +3704,7 @@ The task text above is the plan as written. Reviews during the build changed the
 | 14 | `primeSpeech()` in the PLAY tap; `speak()` reports `onEnd`; `stopClips()`; beats wait for their audio (cap 4 s); audio stops on PLAY/switch/leave; speech uses the current sound setting; confetti on every finished round; empty-round guard | `599f523`, `1fc9ede`, `3c838f3` |
 | 15, 17 | Level buttons wrap together; stronger levels test; glossary note that `READ` joins `bonus_source` with BAK-141 | `559803f` |
 | 16 | Split: **16a** (precache glob for clips + Google Fonts runtime caching) shipped in `84aabb4`; **16** (generate the clips + clip test) is blocked on `OPENAI_API_KEY`, as is **Task 5** (the spike) | `84aabb4` |
+| final review | `playSequence` holds the last step for one gap (the last letter now lights when muted); `placeAt` clears the placed and later stages' history so a move back sticks (Task 8's "History is kept" no longer holds); `useReadProgress` tolerates corrupt or newer saved progress | `690e406`, `cb76921`, `bdd82f2` |
 
 ### Remaining work (needs `OPENAI_API_KEY`)
 

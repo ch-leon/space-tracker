@@ -62,6 +62,13 @@ describe('ReadingLevels', () => {
     expect(stored().kidB).toMatchObject({ stage: 'sentences', unlocked: 1 })
   })
 
+  it('copes with corrupt saved progress', () => {
+    localStorage.setItem('st_read_progress', JSON.stringify({ kidA: { stage: 'digraphs', firstTry: 'oops' }, kidB: 42 }))
+    renderLevels()
+    expect(screen.getByRole('button', { name: 'Ava: Letters' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByText('knows 0 of 26 sounds')).toHaveLength(2)
+  })
+
   it("tapping a child's current level keeps their unlocks", async () => {
     localStorage.setItem('st_read_progress', JSON.stringify({ kidA: { stage: 'words', unlocked: 3, firstTry: {} } }))
     const user = userEvent.setup()

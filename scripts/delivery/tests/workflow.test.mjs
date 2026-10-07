@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -104,13 +104,23 @@ process.exit(Number(process.env.FAKE_NPM_STATUS ?? "0"));
       FAKE_NPM_LOG: npmLog,
       ...overrides,
     };
+    const argvPath = join(root, "argv.json");
+    if (overrides.INSTALL_VALIDATOR) {
+      mkdirSync(join(root, "scripts/delivery"), { recursive: true });
+      writeFileSync(join(root, "scripts/delivery/validate-verification.mjs"), `import { writeFileSync } from "node:fs";
+writeFileSync(process.env.VALIDATOR_ARGV, JSON.stringify(process.argv.slice(2)));
+process.exit(Number(process.env.VALIDATOR_STATUS ?? "0"));
+`);
+      env.VALIDATOR_ARGV = argvPath;
+    }
     const result = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
       cwd: root,
       encoding: "utf8",
       timeout: 15000,
       env,
     });
-    return { result, npmCalls: readFileSync(npmLog, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) };
+    const validatorArgs = existsSync(argvPath) ? JSON.parse(readFileSync(argvPath, "utf8")) : null;
+    return { result, validatorArgs, npmCalls: readFileSync(npmLog, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -160,4 +170,65 @@ for (const missing of [false, true]) test(`workflow executable retry gate ${miss
     if (missing) { assert.equal(result.stdout, ""); assert.equal(result.stderr, "Expected only the exact current attempt retry context.\n"); }
     else { assert.equal(result.stderr, ""); assert.deepEqual(JSON.parse(result.stdout).errors.map((e) => e.code), ["capability_unavailable"]); }
   } finally { f.cleanup(); }
+});
+
+function jobSection(workflow, name) {
+  const marker = `\n  ${name}:\n`;
+  const start = workflow.indexOf(marker);
+  assert.notEqual(start, -1, name);
+  const rest = workflow.slice(start + marker.length);
+  const next = rest.search(/\n  [A-Za-z0-9-]+:\n/);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+test("in-PR and external-evidence jobs use distinct runners and product SHAs", () => {
+  const workflow = readFileSync(new URL("../../../.github/workflows/delivery-verification.yml", import.meta.url), "utf8");
+  const mac = jobSection(workflow, "delivery-verification");
+  const external = jobSection(workflow, "delivery-verification-external");
+  const fail = jobSection(workflow, "delivery-verification-fail-closed");
+  assert.match(mac, /runs-on: \[self-hosted, macOS, space-tracker\]/);
+  assert.doesNotMatch(mac, /ubuntu-latest/);
+  assert.match(mac, /needs\.classify\.outputs\.route == 'in-pr'/);
+  assert.match(mac, /'--base-sha', base, '--head-sha', head/);
+  assert.match(external, /runs-on: ubuntu-latest/);
+  assert.doesNotMatch(external, /self-hosted/);
+  assert.match(external, /needs\.classify\.outputs\.route == 'external'/);
+  assert.match(external, /DELIVERY_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+  assert.match(external, /DELIVERY_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(external, /DELIVERY_RUNNER: github-hosted/);
+  assert.match(external, /node scripts\/delivery\/lib\/external-evidence\.mjs --external-gate/);
+  assert.match(fail, /needs\.classify\.outputs\.route == 'fail'/);
+  assert.match(fail, /exit 1/);
+  assert.doesNotMatch(workflow, /continue-on-error/);
+});
+
+test("in-PR Mac script refuses a packet-only external route", () => {
+  const packet = `delivery/runs/${"ab".repeat(32)}-attempt-1/work-packet.json`;
+  const { result, npmCalls } = runWorkflowWithFakeGit({
+    DELIVERY_PR_NUMBER: "17",
+    DELIVERY_BASE_SHA: "a".repeat(40),
+    DELIVERY_HEAD_SHA: "b".repeat(40),
+    DELIVERY_BOOTSTRAP_HEAD_SHA: "",
+    FAKE_CHANGED: JSON.stringify([packet, "docs/operations/cursor-cloud-agent-verification.md"]),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Refusing external-evidence route on the self-hosted Mac in-PR path/);
+  assert.deepEqual(npmCalls, []);
+});
+
+test("in-PR Mac path passes product base and head to validate-verification", () => {
+  const packet = `delivery/runs/${"ab".repeat(32)}-attempt-1/work-packet.json`;
+  const verification = packet.replace("work-packet.json", "verification.json");
+  const base = "a".repeat(40);
+  const head = "b".repeat(40);
+  const { result, validatorArgs } = runWorkflowWithFakeGit({
+    INSTALL_VALIDATOR: "1",
+    DELIVERY_PR_NUMBER: "17",
+    DELIVERY_BASE_SHA: base,
+    DELIVERY_HEAD_SHA: head,
+    DELIVERY_BOOTSTRAP_HEAD_SHA: "",
+    FAKE_CHANGED: JSON.stringify([packet, verification]),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(validatorArgs, ["--packet", packet, "--verification", verification, "--base-sha", base, "--head-sha", head]);
 });

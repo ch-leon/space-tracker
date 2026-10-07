@@ -99,9 +99,11 @@ packet/version with the managed-cloud verification method and authorize it
 `Ready`. That new run must preserve the old PR and attempt history rather than
 rewriting it as attempt 4.
 
-The current GitHub `delivery-verification` workflow still runs on the approved
-self-hosted Mac. This runbook does not migrate that CI runner; an unavailable
-runner remains a separate delivery blocker.
+The in-PR evidence path of `delivery-verification` still runs on the approved
+self-hosted Mac (`runs-on: [self-hosted, macOS, space-tracker]`). Packet-only
+pull requests use the external evidence path below, and only that path uses a
+GitHub-hosted runner. An unavailable Mac runner remains a blocker for the
+in-PR path. It is not a reason to run in-PR validation on GitHub-hosted.
 
 ## Stop conditions
 
@@ -118,3 +120,62 @@ runner remains a separate delivery blocker.
 Every stop preserves the run and its evidence. Do not overwrite a prior attempt,
 publish a fabricated verifier result, merge, deploy, or change the ticket to
 `Done`.
+
+## External evidence path (PP-17)
+
+This section is the v1 main-side gate for `leon/pp-*` pull requests. It does
+not convert a packet to contract v2, and it does not add `executionTarget`.
+
+`delivery-verification` chooses one evidence path and fails closed on any
+ambiguous or contradictory detection. There is no waiver and no
+`continue-on-error`.
+
+1. **In-PR evidence.** The pull request changed set contains exactly one
+   attempt-aware `work-packet.json` and its matching `verification.json`
+   (`retry-context.json` only when the attempt is greater than 1). This path
+   is the one that runs when those siblings are present. Its job uses
+   `runs-on: [self-hosted, macOS, space-tracker]`. It does not read an external
+   evidence ref, and it must not run on a GitHub-hosted runner.
+2. **External evidence.** The changed set contains exactly one attempt-aware
+   `work-packet.json` and does not contain `verification.json` or
+   `retry-context.json`. This path runs only on a GitHub-hosted runner
+   (`ubuntu-latest`). It must not run on the self-hosted Mac runner.
+
+The external path loads files only from this Git ref, bound to the product
+pull request head, the packet `ticket.version`, and the attempt:
+
+```text
+refs/delivery-evidence/<40-hex-product-head>/<64-hex-ticket.version>-attempt-<N>
+```
+
+That ref must contain:
+
+- `manifest.json`, the binding manifest. Its fields are `productHead`,
+  `ticketVersion`, `attempt`, and `files`. `files` maps `verification.json`
+  and, when the attempt is greater than 1, `retry-context.json`, to lowercase
+  sha256 digests. The manifest carries no secret values.
+- `verification.json`
+- `retry-context.json` when the attempt is greater than 1, and not when the
+  attempt is 1
+
+`manifest.json` `productHead` is the product pull request head. The external
+path loads that ref, checks the sha256 binding, and materializes
+`verification.json` (and `retry-context.json` when the attempt is greater than
+1) to concrete files at
+`delivery/runs/<64-hex-ticket.version>-attempt-<N>/`. It then passes those
+paths to `scripts/delivery/validate-verification.mjs` as `--verification` and,
+when needed, `--retry-context`. Both the in-PR path and the external path set
+`--base-sha` and `--head-sha` to the product pull request base and head. The
+evidence ref's own commit is never passed as the product head. Digest checks
+alone do not pass the gate. The gate passes only when that real validator
+exits 0.
+
+The gate is fail-closed. It exits non-zero, with no waiver, when external
+evidence is missing, when the product head, ticket version, attempt, or sha256
+digest does not match, when the materialized file cannot be read, or when
+runner selection is ambiguous or mis-routed.
+
+Publishing `refs/delivery-evidence/...` must not rewrite PR #96. The branch
+`leon/pp-14-preview-host-supabase-attempt-3` stays at
+`4205b78925d736ea45ec77a8e17a321682639f84`. Do not rewrite that product head,
+its commits, or its prior attempt evidence.

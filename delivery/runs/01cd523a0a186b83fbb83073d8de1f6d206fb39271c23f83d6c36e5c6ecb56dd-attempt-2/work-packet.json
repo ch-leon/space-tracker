@@ -1,0 +1,129 @@
+{
+  "contractVersion": 1,
+  "dispatchId": "PP-17:01cd523a0a186b83fbb83073d8de1f6d206fb39271c23f83d6c36e5c6ecb56dd",
+  "ticket": {
+    "id": "PP-17",
+    "notionUrl": "https://app.notion.com/p/3f00870d4c44818f96d3fea5eb7abc81",
+    "title": "Main-side delivery-verification external evidence path (Option 1)",
+    "status": "Ready",
+    "authorizedBy": "2bcd872b-594c-8194-b178-000244937be2",
+    "authorizedAt": "2026-10-07T09:41:51.000Z",
+    "version": "01cd523a0a186b83fbb83073d8de1f6d206fb39271c23f83d6c36e5c6ecb56dd"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "16f8525d12fe2108262e7c02b0c9351637370895",
+    "killSwitch": false
+  },
+  "delivery": {
+    "executor": "Cursor",
+    "environment": "Local",
+    "risk": "High",
+    "attempt": 2,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert the merged workflow PR on main (revert commit of this ticket's changes to .github/workflows/delivery-verification.yml and related scripts/docs). No Preview Instant-Rollback and no Supabase data deletes. Do not touch PR #96, RUN-15, or product src.",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "After this main-side change merges, delivery-verification greens leon/pp-* PRs with committed in-PR verification siblings on the existing self-hosted Mac runner, and greens packet-only PRs when bound external evidence exists by running that external-evidence path on a GitHub-hosted runner — materializing bound verification.json (+ retry-context.json when attempt>1) from refs/delivery-evidence/<product_head_sha>/<ticket.version>-attempt-<N>/ and passing those file paths into scripts/delivery/validate-verification.mjs with the product base/head — while missing, mismatched, tampered, or wrongly routed evidence fails closed. PR #96 head 4205b78925d736ea45ec77a8e17a321682639f84 stays unchanged.",
+    "context": "Ready attempt 2 after attempt-1 FAIL. Prior FAIL fingerprint 58f9a1a2f506ba26befb6ca8a8688677ab089e16ab51db45912972ff2469d571 on RUN-16 / draft PR #101 head 4d60051dc11406f0251e8bf81af725a1b6f7f0bd (AC-2: external path never loaded bound verification.json from refs/delivery-evidence into validate-verification.mjs; stubbed tests insufficient). Preserve RUN-16/PR #101 — do not overwrite; attempt 2 uses branch leon/pp-17-external-evidence-path-attempt-2 and a new PR. Prior Ready attempt-1 version ab58b30d0e43f3dc9d2a7c06e6df817b28aecbab66f5ebd5fcd79d6d1f386192. D-1 (Leon 2026-10-06 19:05 AEST): Option 1 — main-side workflow change + external evidence surface; Options 2 standalone and 3 rejected under frozen-head constraint. D-2: Evidence surface = Git refs refs/delivery-evidence/<40-hex-product-head>/<64-hex-ticket.version>-attempt-<N>/ containing verification.json, retry-context.json when attempt>1, and a binding manifest with sha256 digests (no secret values). Actions artifacts rejected as default. D-3 (Leon 2026-10-07): dual-runner — in-PR path keeps runs-on [self-hosted, macOS, space-tracker]; external-evidence path only uses GitHub-hosted; fail-closed routing. AC-2 amendment (attempt 2): the external path MUST materialize/load the bound verification.json (and retry-context.json when attempt>1) from the evidence ref and pass those paths into the real scripts/delivery/validate-verification.mjs with --base-sha/--head-sha equal to the product PR base/head; Automated coverage must exercise the real validator (not a stub). Digest binding alone is not sufficient. Allowlist unchanged at 5 paths (same spirit as attempt 1). Wiring uses existing scripts/delivery/validate-verification.mjs without modifying it (not an inScope add). Frozen product head: PR #96 4205b78925d736ea45ec77a8e17a321682639f84. Preserve RUN-13/PR #94, RUN-14/PR #95, RUN-15 (Failed/parked)/PR #96, RUN-16/PR #101. Main tip / workflowCommit: 16f8525d12fe2108262e7c02b0c9351637370895.",
+    "inScope": [
+      ".github/workflows/delivery-verification.yml",
+      "docs/operations/cursor-cloud-agent-verification.md",
+      "scripts/delivery/lib/external-evidence.mjs",
+      "scripts/delivery/tests/external-evidence.test.mjs",
+      "scripts/delivery/tests/workflow.test.mjs"
+    ],
+    "outOfScope": [
+      "NG-1 — No change to PR #96 commits, branch, or head 4205b78925d736ea45ec77a8e17a321682639f84",
+      "NG-2 — No product src/ or supabase/ application changes",
+      "NG-3 — No merge of PR #96 from this packet",
+      "NG-4 — No Preview or Production deploy from this packet",
+      "NG-5 — No softening of PP-14/PP-16 AC-3 live RLS 9 executed / 0 skipped",
+      "NG-6 — No Code Heroes or unrelated projects",
+      "NG-7 — No waiver of the delivery-verification gate",
+      "NG-8 — No edit to RUN-15 or rewriting prior attempt evidence; also preserve RUN-16/PR #101",
+      "NG-9 — Option 2 standalone and Option 3 (push siblings onto PR #96) are rejected under the frozen-head constraint",
+      "NG-10 — Do not move the existing in-PR evidence path off the self-hosted Mac runner onto GitHub-hosted",
+      "NG-11 — Do not overwrite or reuse attempt-1 branch leon/pp-17-external-evidence-path, RUN-16, or PR #101"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "Existing in-PR evidence path still passes on the self-hosted Mac runner: a leon/pp-* PR whose base…head changed set contains exactly one attempt-aware work-packet.json and matching verification.json (and retry-context.json iff attempt>1) continues to pass delivery-verification on runs-on [self-hosted, macOS, space-tracker] without requiring any external evidence ref and without using a GitHub-hosted runner for that path.",
+        "method": "Automated",
+        "verification": "Workflow YAML + scripts/delivery/tests/workflow.test.mjs assert the in-PR sibling job/path uses [self-hosted, macOS, space-tracker]; fixture with committed siblings invokes validate-verification.mjs with product base/head and exits 0; npm run delivery:test includes these cases.",
+        "expectedEvidence": "PASS test names for in-PR Mac path + delivery:test exit 0 + greppable runs-on Mac labels for in-PR path."
+      },
+      {
+        "id": "AC-2",
+        "result": "When the product PR changed set has exactly one attempt-aware work-packet.json but lacks matching verification.json (and retry-context.json when attempt>1), the external-evidence path runs on a GitHub-hosted runner, loads/materializes verification.json (and retry-context.json when attempt>1) from refs/delivery-evidence/<product_head_sha>/<ticket.version>-attempt-<N>/ bound to that PR head, packet ticket.version, and attempt, and passes those concrete file paths into the real scripts/delivery/validate-verification.mjs with --base-sha and --head-sha equal to the product PR base and head; the gate passes only if that real validator exits 0. Digest-only checks or stubbed validators are not sufficient.",
+        "method": "Automated",
+        "verification": "Fixture: product changed set has packet only; publish a matching evidence ref for head H / version V / attempt N containing verification.json (+ retry-context if N>1) and binding manifest; run the external-evidence gate logic end-to-end so it invokes the real scripts/delivery/validate-verification.mjs (not a stub) with the materialized verification path and product base/head; expect exit 0. A regression fixture that only stubs the validator or never passes --verification must FAIL.",
+        "expectedEvidence": "PASS real-validator bound-ref fixture (argv shows --verification pointing at materialized evidence-ref file + product --base-sha/--head-sha) + greppable github-hosted runs-on; stub-only coverage = FAIL."
+      },
+      {
+        "id": "AC-3",
+        "result": "Tampered or mismatched external evidence fails closed: wrong product head SHA, wrong ticket.version, wrong attempt, or verification/retry file sha256 that does not match the binding manifest causes non-zero exit before or from validate-verification.mjs; no PASS.",
+        "method": "Automated",
+        "verification": "Negative fixtures for mismatched head, version, attempt, and digest; each must exit non-zero with a clear fail-closed error (no continue-on-error).",
+        "expectedEvidence": "PASS negative-test names + non-zero exit codes recorded."
+      },
+      {
+        "id": "AC-4",
+        "result": "Missing external evidence fails closed when in-PR verifier siblings are absent: no matching refs/delivery-evidence/… ref or missing required files yields non-zero exit on the GitHub-hosted external path; the gate does not waive.",
+        "method": "Automated",
+        "verification": "Fixture with packet-only changed set and no evidence ref; expect non-zero exit.",
+        "expectedEvidence": "PASS missing-evidence fixture test + stderr/error code."
+      },
+      {
+        "id": "AC-5",
+        "result": "This implementation does not change PR #96 head: after the workflow PR lands on main, git rev-parse of leon/pp-14-preview-host-supabase-attempt-3 remains 4205b78925d736ea45ec77a8e17a321682639f84. Prior attempt-1 PR #101 is preserved and not overwritten.",
+        "method": "Automated",
+        "verification": "gh api or git ls-remote check that PR #96 head SHA is unchanged vs 4205b78925d736ea45ec77a8e17a321682639f84; attempt-2 branch is leon/pp-17-external-evidence-path-attempt-2 with a new PR; changed-file list contains only the allowlisted workflow/scripts/docs paths.",
+        "expectedEvidence": "head SHA equality proof + allowlisted changed-file list + distinct attempt-2 branch/PR."
+      },
+      {
+        "id": "AC-6",
+        "result": "Both in-PR (Mac) and external-evidence (GitHub-hosted) success paths still call scripts/delivery/validate-verification.mjs with --base-sha and --head-sha set to the product PR base and head (never an evidence-ref commit as the product head).",
+        "method": "Automated",
+        "verification": "Assert in workflow tests that spawn argv includes product DELIVERY_BASE_SHA and DELIVERY_HEAD_SHA for both paths.",
+        "expectedEvidence": "PASS argv assertions in workflow/external-evidence tests."
+      },
+      {
+        "id": "AC-7",
+        "result": "Required Local checks for this change exit 0 on the implementation head: npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build.",
+        "method": "Automated",
+        "verification": "Run the five-command suite on the workflow PR head.",
+        "expectedEvidence": "exit codes 0 / CI or run URL."
+      },
+      {
+        "id": "AC-8",
+        "result": "docs/operations/cursor-cloud-agent-verification.md documents the external evidence ref naming, required files, binding manifest sha256 rules, fail-closed behaviour, dual-runner routing (in-PR on self-hosted Mac; external-evidence on GitHub-hosted only), that the external path loads verification.json into validate-verification.mjs, and that publishing evidence must not rewrite PR #96 product commits.",
+        "method": "Automated",
+        "verification": "File on head contains refs/delivery-evidence/, verification.json, retry-context.json, sha256/manifest binding, fail-closed/missing-evidence language, dual-runner Mac vs GitHub-hosted language, and validate-verification.mjs load language.",
+        "expectedEvidence": "doc path + greppable required phrases in implementation evidence."
+      },
+      {
+        "id": "AC-9",
+        "result": "Dual-runner routing is explicit and fail-closed: when in-PR verifier siblings are present, only the Mac in-PR path is eligible (must not silently use GitHub-hosted); when siblings are absent and external evidence is required, only the GitHub-hosted external path is eligible (must not silently use the Mac); ambiguous or contradictory path detection fails the check with non-zero exit and no waiver.",
+        "method": "Automated",
+        "verification": "Workflow tests assert mutually exclusive job/path eligibility from changed-set detection; negative fixtures for wrong-runner / ambiguous routing exit non-zero; no continue-on-error on either path.",
+        "expectedEvidence": "PASS routing tests + non-zero exits for mis-route fixtures + YAML showing distinct runs-on per path."
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://app.notion.com/p/3d30870d4c448160880fd615d784a77f",
+        "version": "2026-09-05"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/16f8525d12fe2108262e7c02b0c9351637370895/.github/workflows/delivery-verification.yml",
+    "workflowCommit": "16f8525d12fe2108262e7c02b0c9351637370895"
+  }
+}

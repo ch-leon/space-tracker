@@ -61,21 +61,21 @@ Match to open") → **Shift** (5 customers, shortest ticket first) → **Summary
 ### Shift screen layout (iPad portrait, nothing scrolls)
 
 ```
-┌────────────────────────────────────────────┐
+┌─────────────────────────────────────────────┐
 │ 🏠   ● ● ○ ○ ○   [tip jar]   crew-dot  🔔   │  topbar
-├────────────────────────────────────────────┤
+├─────────────────────────────────────────────┤
 │  TICKET (mcPanel beside the customer)        │  stage top
 │  picture row / numbered steps / + price      │
-├──────────────┬─────────────────────────────┤
+├───────────────┬─────────────────────────────┤
 │  STATIONS     │  PLATE (stack, scale-to-fit) │  stage mid
 │  grill ×2     │                              │
 │  toaster ×1   │                              │
 │  fryer ×1     │                              │
-├──────────────┴─────────────────────────────┤
+├───────────────┴─────────────────────────────┤
 │  [↶ UNDO]        [ SERVE IT! 🛎️ ]            │  actions
-├────────────────────────────────────────────┤
+├─────────────────────────────────────────────┤
 │  TRAY: 🍞 🥩 🧀 🥬 🍅 🧅 🥒 🍓 🌽 🥯 🍟       │  tray
-└────────────────────────────────────────────┘
+└─────────────────────────────────────────────┘
 ```
 
 Stations column collapses under the plate on narrow screens.
@@ -123,6 +123,7 @@ A station is a data row. Adding "drinks" later is one row plus one tray item.
 ```ts
 startCooking(stations, stationId, id, now): StationsState | null  // null = full
 tick(stations, now): StationsState                                   // promotes cooking→ready
+takeReady(stations, stationId, slot): { stations, id } | null
 stationFor(id): StationDef | undefined
 progress(slot, def, now): number   // 0..1, clamped
 ```

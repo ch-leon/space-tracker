@@ -54,8 +54,9 @@ is a follow-up for the BAK-141 adapter, same as the cafe.
 
 ## The round
 
-1. The child taps their crew dot (defaults to the first child, like Days). Their progress
-   and companion load. This tap is also the user gesture that unlocks audio on iOS.
+1. The child taps their crew dot (defaults to the first child, like Days); their progress
+   and companion load. A big **▶ PLAY** button starts the round — that tap is the user
+   gesture that unlocks audio on iOS. Switching child mid-round abandons the round.
 2. A round is **5 requests**. Each request shows a sign at the top and three picture
    choices below. At the letter stage the target sound plays once when the request appears.
 3. **Touching the sign** (pointer-down, so a tap or a hold both work):
@@ -91,9 +92,10 @@ so a picture never has two right answers.
   l j v w x y · z q**, unlocked in groups of up to 6 in that order. If school teaches a
   different order, it is one list to reorder.
 - **25 phoneme clips:** c and k share /k/; x is /ks/; q is /kw/.
-- Each sound has 2–4 **picture words** of any length (apple 🍎, octopus 🐙, kangaroo 🦘,
-  rocket 🚀). Each picture carries the phoneme it is filed under; x uses words that contain
-  it (fox, box, six).
+- Each letter has at least 2 **picture words** spelled with it, of any length (apple 🍎,
+  octopus 🐙, kangaroo 🦘, rocket 🚀). Each picture carries the phoneme it is filed under;
+  x uses words that contain it (fox, box, six). The right picture for *c* is a c-word (cat),
+  not a k-word, even though both say /k/.
 - Choices: one picture for the target phoneme plus two pictures whose phonemes differ from
   the target and from each other, preferring sounds the child has already met (sounds in
   unlocked groups). Distractor
@@ -152,15 +154,17 @@ interface ReadProgress {
 
 - `public/sounds/phonics/<phoneme>.mp3` for the 25 phonemes: `s a t p i n m d g o k e u r h b
   f l j v w ks y z kw`. The letter → phoneme map is content (`c → k`, `x → ks`, `q → kw`).
-- Mono, ≤ 1 s, loudness-normalised (~-16 LUFS), ≤ 20 ms leading silence so a tap feels instant.
-- `public/sounds/phonics/manifest.json`: per clip `{ id, source: 'ai' | 'recorded', provider,
-  model, voice, generatedAt }`.
+- Mono, ≤ 1 s, peak-normalised to -1 dBFS (loudness meters are unreliable on sub-second
+  clips), leading silence stripped so a tap feels instant.
+- `public/sounds/phonics/manifest.json`, keyed by phoneme: `{ id, letter, exampleWord,
+  source: 'ai' | 'recorded', provider, model, voice, generatedAt }`.
 - **Any clip can be replaced by a recording** dropped in under the same filename (manifest
   `source: 'recorded'`). Nothing else changes.
 
 ### Generation (dev-only — never in CI, never in the app bundle)
 
-- `scripts/phonics/sounds.json`: per phoneme `{ id, class, strategy, prompt, exampleWord }`.
+- `scripts/phonics/sounds.json`: per phoneme `{ id, letter, class, strategy, input,
+  exampleWord, trimMs? }` — `input` is the exact text sent to the voice.
 - `scripts/phonics/generate.mjs`: Node 20, no new npm dependencies (`fetch` + `ffmpeg` on
   PATH). `--only b,d,g,k,p,t` for the spike; `--all` for the set.
 - Provider: OpenAI speech API, model and voice configurable (default `gpt-4o-mini-tts` with
@@ -177,7 +181,7 @@ interface ReadProgress {
 ### Spike and listen gate
 
 Build step 1 generates the six hardest sounds (b d g k p t) and the `/sounds` audition page
-(every clip with its letter, class, example word, a play button and its manifest source).
+(all 26 letters, each with a play button, its example word and its manifest source).
 Leon listens there once (about two minutes). If they don't sound clean: tune prompt, trim
 or voice; if still poor, record those six as drop-ins. The rest of the build does not wait on
 the spike. Because existing installs keep the game switched off until a parent enables it,
@@ -242,7 +246,7 @@ UI lives in `src/features/read/` (`ReadPage`, `Sign`, `ChoiceCard`, `SceneCard`,
 - **Required checks:** `npm run delivery:check`, `npm run typecheck`, `npm run lint`,
   `npm test`, `npm run build`.
 - **Browser pass:** `/read` at 768×1024 (no page scroll) and 320×568; touch targets ≥ 64 px;
-  no console errors; `/sounds` lists 25 clips.
+  no console errors; `/sounds` lists all 26 letters.
 
 ## Out of scope (v1)
 

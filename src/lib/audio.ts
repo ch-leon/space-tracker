@@ -6,7 +6,8 @@ type Cue = 'pop' | 'unpop' | 'whoosh' | 'coin' | 'tick' | 'fanfare' | 'tada' | '
 
 let ctx: AudioContext | null = null
 
-function getCtx(): AudioContext | null {
+/** The app's one AudioContext — shared with clips.ts so iOS has a single context to unlock. */
+export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   const Ctor =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -82,7 +83,7 @@ export const CBSound = {
   enabled: true,
   play(cue: Cue): void {
     if (!this.enabled) return
-    const ac = getCtx()
+    const ac = getAudioContext()
     if (!ac) return
     cues[cue](ac)
   },

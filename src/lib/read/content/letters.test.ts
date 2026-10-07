@@ -1,5 +1,6 @@
 // src/lib/read/content/letters.test.ts
 import { describe, expect, it } from 'vitest'
+import sounds from '../../../../scripts/phonics/sounds.json'
 import { GROUP_SIZE, LETTER_ORDER, PHONEMES, letterForItem, letterItemId, phonemeOf } from './letters'
 
 describe('letter order', () => {
@@ -26,5 +27,11 @@ describe('letter order', () => {
     expect(letterItemId('s')).toBe('letter-s')
     expect(letterForItem('letter-x')).toEqual({ letter: 'x', phoneme: 'ks' })
     expect(() => letterForItem('letter-?')).toThrow(/Unknown letter item/)
+  })
+})
+
+describe('generation data', () => {
+  it('has exactly one entry per phoneme the app plays', () => {
+    expect(sounds.map((s) => s.id).sort()).toEqual([...PHONEMES].sort())
   })
 })

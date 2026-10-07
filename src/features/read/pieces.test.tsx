@@ -45,6 +45,54 @@ describe('Sign', () => {
   })
 })
 
+interface TouchTarget {
+  name: string
+  request: ReadRequest
+  /** The control's accessible name. */
+  control: string
+  fires: 'onLetter' | 'onWord' | 'onReplay'
+  /** What that handler is called with. */
+  args: unknown[]
+}
+
+const soundRequest: ReadRequest = { stage: 'sounds', itemId: 'letter-s', letter: 's', phoneme: 's', choices: pictures, answer: 0 }
+const wordRequest: ReadRequest = { stage: 'words', itemId: 'word-pig', word: { text: 'pig', emoji: '🐷' }, choices: pictures, answer: 0 }
+const nextToSentence = SENTENCES.find((s) => s.relation === 'next to')!
+const sentenceRequest: ReadRequest = { stage: 'sentences', itemId: `sentence-${nextToSentence.id}`, sentence: nextToSentence, choices: [], answer: 0 }
+
+/** Every touch target on the sign. Touch fires on pointer-down; keyboard and screen readers fire only `click`, with detail 0. */
+const TOUCH_TARGETS: TouchTarget[] = [
+  { name: 'the big letter', request: soundRequest, control: 'letter s', fires: 'onReplay', args: [] },
+  { name: 'the speaker button', request: soundRequest, control: 'Hear the sound again', fires: 'onReplay', args: [] },
+  { name: 'a letter to blend', request: wordRequest, control: 'letter g', fires: 'onLetter', args: [2] },
+  { name: 'a word in a sentence', request: sentenceRequest, control: 'word next', fires: 'onWord', args: [3] },
+]
+
+function renderSign(request: ReadRequest) {
+  const handlers = { onLetter: vi.fn(), onWord: vi.fn(), onReplay: vi.fn() }
+  render(<Sign request={request} lit={[]} {...handlers} />)
+  return handlers
+}
+
+describe.each(TOUCH_TARGETS)('Sign touch target: $name', ({ request, control, fires, args }) => {
+  it('fires on pointer-down, and the click that ends the same tap does not fire it again', () => {
+    const handlers = renderSign(request)
+    const target = screen.getByRole('button', { name: control })
+    fireEvent.pointerDown(target)
+    expect(handlers[fires]).toHaveBeenCalledTimes(1)
+    expect(handlers[fires]).toHaveBeenCalledWith(...args)
+    fireEvent.click(target, { detail: 1 })
+    expect(handlers[fires]).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires once for a keyboard or screen-reader click, which has no pointer-down', () => {
+    const handlers = renderSign(request)
+    fireEvent.click(screen.getByRole('button', { name: control }), { detail: 0 })
+    expect(handlers[fires]).toHaveBeenCalledTimes(1)
+    expect(handlers[fires]).toHaveBeenCalledWith(...args)
+  })
+})
+
 describe('ChoiceCard', () => {
   it('is named by its word and taps through', () => {
     const onTap = vi.fn()
@@ -64,11 +112,62 @@ describe('ChoiceCard', () => {
     expect(card).toHaveTextContent('🐱')
     expect(card).toHaveTextContent('📦')
   })
+
+  it.each(['idle', 'gobbled', 'spat', 'disabled'] as const)('%s: shows its state, and only disabled blocks taps', (state) => {
+    const onTap = vi.fn()
+    render(<ChoiceCard choice={pictures[0]} state={state} onTap={onTap} />)
+    const card = screen.getByRole('button', { name: 'pig' })
+    expect(card).toHaveAttribute('data-state', state)
+    expect(card).toHaveProperty('disabled', state === 'disabled')
+    fireEvent.click(card)
+    expect(onTap).toHaveBeenCalledTimes(state === 'disabled' ? 0 : 1)
+  })
 })
 
 describe('Companion', () => {
   it("shows the child's companion by name", () => {
     render(<Companion species={speciesFor('gearwolf')} name="Bolt" mood="eat" chompKey={1} />)
     expect(screen.getByRole('img', { name: 'Bolt the Gearwolf' })).toBeInTheDocument()
+  })
+
+  it('is named for its species alone when the child has no creature name', () => {
+    render(<Companion species={speciesFor('gearwolf')} mood="idle" chompKey={0} />)
+    expect(screen.getByRole('img', { name: 'Gearwolf' })).toBeInTheDocument()
+  })
+
+  it('falls back to the idle sheet while its eat clip is unpainted (Gearwolf)', () => {
+    const { container } = render(<Companion species={speciesFor('gearwolf')} name="Bolt" mood="eat" chompKey={1} />)
+    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/\/gearwolf\/idle\.png$/)
+  })
+
+  it('plays the eat sheet when the species has painted one', () => {
+    const { container } = render(<Companion species={speciesFor('ember')} name="Blaze" mood="eat" chompKey={1} />)
+    expect(container.querySelector('img')?.getAttribute('src')).toMatch(/\/ember\/eat\.png$/)
+  })
+
+  it('squashes the sprite alone, from its feet, never the full-width row', () => {
+    const { container } = render(<Companion species={speciesFor('gearwolf')} name="Bolt" mood="eat" chompKey={1} />)
+    const row = container.firstElementChild as HTMLElement
+    const squash = screen.getByRole('img', { name: 'Bolt the Gearwolf' }).parentElement as HTMLElement
+    expect(squash).not.toBe(row)
+    expect(row.style.animation).toBe('')
+    expect(squash.style.animation).toContain('read-chomp')
+    expect(squash.style.transformOrigin).toBe('50% 100%')
+  })
+
+  it('stands still until the first right answer, then replays the squash on every right answer', () => {
+    const species = speciesFor('gearwolf')
+    const squashEl = () => screen.getByRole('img', { name: 'Bolt the Gearwolf' }).parentElement as HTMLElement
+    const { container, rerender } = render(<Companion species={species} name="Bolt" mood="idle" chompKey={0} />)
+    const row = container.firstElementChild
+    expect(squashEl().style.animation).toBe('')
+    const first = squashEl()
+    rerender(<Companion species={species} name="Bolt" mood="eat" chompKey={1} />)
+    const second = squashEl()
+    rerender(<Companion species={species} name="Bolt" mood="eat" chompKey={2} />)
+    expect(second.style.animation).toContain('read-chomp')
+    expect(squashEl()).not.toBe(second) // a fresh element restarts the CSS animation
+    expect(second).not.toBe(first)
+    expect(container.firstElementChild).toBe(row) // the row itself is never remounted
   })
 })

@@ -4,10 +4,17 @@ import { layoutScene } from './scene'
 import { RELATIONS } from './types'
 
 describe('layoutScene', () => {
-  it('in: the animal is behind the thing, peeking over its top', () => {
+  it('in: the animal is behind the thing, showing over its top', () => {
     const { animal, thing } = layoutScene('in')
     expect(animal.z).toBeLessThan(thing.z)
     expect(animal.top - animal.size / 2).toBeLessThan(thing.top - thing.size / 2) // its top edge clears the thing's
+  })
+
+  it('in: over half the animal shows above the thing, enough to tell which animal it is', () => {
+    const { animal, thing } = layoutScene('in')
+    const shown = (thing.top - thing.size / 2 - (animal.top - animal.size / 2)) / animal.size // share of the animal above the thing's top edge
+    expect(shown).toBeGreaterThan(0.5)
+    expect(shown).toBeLessThan(1) // and the thing still overlaps it, so it reads as inside, not on
   })
 
   it('on: the animal sits on top, in front', () => {

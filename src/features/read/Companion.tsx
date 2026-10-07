@@ -12,17 +12,27 @@ export interface CompanionProps {
   chompKey: number
 }
 
-/** The child's companion. Unpainted clips (Gearwolf's eat and celebrate today) fall back to idle. */
+/**
+ * The child's companion. Unpainted clips (Gearwolf's eat and celebrate today) fall back to idle.
+ * The chomp squash runs on a wrapper that hugs the sprite and anchors at its feet: scaling the
+ * full-width row widened the page and lifted the feet.
+ */
 export function Companion({ species, name, mood, chompKey }: CompanionProps) {
   const clip = clipFor(species, mood)
   return (
-    <div key={chompKey} className="flex justify-center" style={{ animation: chompKey > 0 ? 'read-chomp 0.45s ease-out' : undefined }}>
-      <CBSprite
-        clip={clip}
-        fallback={species.emoji}
-        alt={`${name ?? species.name} the ${species.name}`}
-        scale={Math.max(1, Math.round(DISPLAY_PX / clip.frameWidth))}
-      />
+    <div className="flex justify-center">
+      <div
+        key={chompKey}
+        className="inline-block"
+        style={{ transformOrigin: '50% 100%', animation: chompKey > 0 ? 'read-chomp 0.45s ease-out' : undefined }}
+      >
+        <CBSprite
+          clip={clip}
+          fallback={species.emoji}
+          alt={name ? `${name} the ${species.name}` : species.name}
+          scale={Math.max(1, Math.round(DISPLAY_PX / clip.frameWidth))}
+        />
+      </div>
     </div>
   )
 }

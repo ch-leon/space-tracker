@@ -5,7 +5,8 @@ import { WORDS } from '../../lib/read/content/words'
 import { choiceLabel, type Choice, type SceneChoice } from '../../lib/read/pick'
 import { layoutScene } from '../../lib/read/scene'
 
-const CARD_PX = 176
+/** Three cards and their gaps must fit the 512px content column beside the shell sidebar on a 768px iPad. */
+const CARD_PX = 152
 
 export type CardState = 'idle' | 'gobbled' | 'spat' | 'disabled'
 
@@ -34,7 +35,7 @@ export function ChoiceCard({ choice, state, onTap }: ChoiceCardProps) {
       disabled={state === 'disabled'}
       aria-label={choiceLabel(choice)}
       data-state={state}
-      className="flex shrink-0 items-center justify-center overflow-hidden"
+      className="flex shrink-0 touch-manipulation items-center justify-center overflow-hidden"
       style={style}
     >
       {choice.kind === 'picture' ? (

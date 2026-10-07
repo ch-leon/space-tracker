@@ -14,6 +14,7 @@ import { CreaturePage } from './features/creature/CreaturePage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
 import { SoundsPage } from './features/read/SoundsPage'
+import { ReadPage } from './features/read/ReadPage'
 
 const router = createBrowserRouter(
   [
@@ -29,6 +30,7 @@ const router = createBrowserRouter(
             { path: 'focus', element: <FocusPage /> },
             { path: 'days', element: <DaysPage /> },
             { path: 'creature', element: <CreaturePage /> },
+            { path: 'read', element: <ReadPage /> },
             { path: 'goals', element: <GoalsPage /> },
             { path: 'shop', element: <ShopPage /> },
             { path: 'family', element: <FamilyHqPage /> },

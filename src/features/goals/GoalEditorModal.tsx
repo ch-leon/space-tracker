@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CB, CBDialog, cbPanel } from '../../design-system'
+import { MC, MC_BLOCKS, CBDialog, mcPanel } from '../../design-system'
 import { GOAL_EMOJI_PALETTE } from '../../data/emojis'
 import type { FamilyGoal } from '../../types'
 
@@ -40,7 +40,7 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
       panelClassName="my-8 w-full max-w-md"
     >
       {(close) => (
-        <div style={cbPanel({ padding: 24, background: CB.paperHi })}>
+        <div style={mcPanel({ padding: 24, background: MC.paperHi })}>
           <form
             // noValidate so our own messages are the single validation authority: native
             // constraint validation would silently block submit on `min`, leaving the
@@ -74,7 +74,7 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
               ref={titleInputRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+              className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
             />
 
             <label htmlFor="goal-description" className="mt-3 block font-body text-sm font-bold">
@@ -84,7 +84,7 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
               id="goal-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+              className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
             />
 
             <label htmlFor="goal-cost" className="mt-3 block font-body text-sm font-bold">
@@ -96,7 +96,7 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
               min={1}
               value={Number.isFinite(cost) ? cost : ''}
               onChange={(e) => setCost(e.target.valueAsNumber)}
-              className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+              className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
             />
 
             <fieldset className="mt-3">
@@ -109,7 +109,7 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
                     onClick={() => setIcon(e)}
                     aria-pressed={icon === e}
                     aria-label={`Icon ${e}`}
-                    className={`flex h-8 w-8 items-center justify-center border-2 text-lg ${icon === e ? 'border-cb-ink bg-cb-yellow' : 'border-transparent'}`}
+                    className={`flex h-8 w-8 items-center justify-center border-2 text-lg ${icon === e ? 'border-mc-ink bg-mc-gold' : 'border-transparent'}`}
                   >
                     {e}
                   </button>
@@ -118,7 +118,7 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
             </fieldset>
 
             {error && (
-              <p role="alert" className="mt-3 font-body text-sm font-bold text-cb-red">
+              <p role="alert" className="mt-3 font-body text-sm font-bold text-mc-night">
                 {error}
               </p>
             )}
@@ -126,15 +126,15 @@ export function GoalEditorModal({ open, initial, onSave, onClose }: GoalEditorMo
             <div className="mt-5 flex gap-3">
               <button
                 type="submit"
-                className="cb-raise flex-1 border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide"
-                style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+                className="cb-raise flex-1 rounded-xl border-2 border-mc-ink py-3 font-display text-lg tracking-wide"
+                style={{ background: MC_BLOCKS.afternoon, color: MC.paperHi, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
               >
                 SAVE GOAL
               </button>
               <button
                 type="button"
                 onClick={close}
-                className="border-[3.5px] border-cb-ink px-5 py-3 font-display text-lg tracking-wide"
+                className="rounded-xl border-2 border-mc-ink px-5 py-3 font-display text-lg tracking-wide"
               >
                 CANCEL
               </button>

@@ -7,7 +7,7 @@ import { CARE_COSTS, LOW_STAT_THRESHOLD, STAT_FOR_ACTION, STAT_MAX, moodFor, typ
 import { availableCharges, returnAtIso } from '../../lib/adventure'
 import { todayIso, dowOf } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { CB, CBCaption, CBCrewDot, CBDots, CBSprite, cbPanel } from '../../design-system'
+import { MC, MC_BLOCKS, CBCaption, CBCrewDot, CBDots, CBSprite, mcPanel } from '../../design-system'
 import { StarterPicker } from './StarterPicker'
 import { DestinationPicker } from './DestinationPicker'
 import { Postcard } from './Postcard'
@@ -22,9 +22,9 @@ const ACTION_SOUND: Record<CareAction, 'pop' | 'whoosh' | 'tada'> = { feed: 'pop
 const MOOD_LABEL: Record<CreatureMood, string> = { happy: 'FEELING GREAT!', hungry: 'SO HUNGRY…', dirty: 'NEEDS A BATH!', tired: 'SO SLEEPY…' }
 
 const ACTIONS: { action: CareAction; label: string; icon: string; color: string }[] = [
-  { action: 'feed', label: 'FEED', icon: '🍎', color: CB.red },
-  { action: 'clean', label: 'CLEAN', icon: '🫧', color: CB.blue },
-  { action: 'train', label: 'TRAIN', icon: '🏋️', color: CB.green },
+  { action: 'feed', label: 'FEED', icon: '🍎', color: MC.night },
+  { action: 'clean', label: 'CLEAN', icon: '🫧', color: MC.core },
+  { action: 'train', label: 'TRAIN', icon: '🏋️', color: MC_BLOCKS.afternoon },
 ]
 
 interface StatBarProps {
@@ -36,7 +36,7 @@ interface StatBarProps {
 function StatBar({ label, value, color }: StatBarProps) {
   return (
     <div>
-      <div className="mb-1 flex justify-between font-display text-sm uppercase tracking-wide text-cb-ink">
+      <div className="mb-1 flex justify-between font-display text-sm uppercase tracking-wide text-mc-ink">
         <span>{label}</span>
         <span>{Math.round(value)}</span>
       </div>
@@ -46,7 +46,7 @@ function StatBar({ label, value, color }: StatBarProps) {
         aria-valuenow={Math.round(value)}
         aria-valuemin={0}
         aria-valuemax={STAT_MAX}
-        className="h-5 border-[3px] border-cb-ink bg-cb-paper-hi"
+        className="h-5 rounded-xl border-2 border-mc-ink bg-mc-paper-hi"
       >
         <div className="h-full" style={{ width: `${value}%`, background: color }} />
       </div>
@@ -80,7 +80,7 @@ export function CreaturePage() {
   const hero = crew.find((c) => c.id === heroId) ?? crew[0]
   if (!hero) {
     return (
-      <div className="p-6 font-body font-bold text-cb-mute" style={cbPanel()}>
+      <div className="p-6 font-body font-bold text-mc-mute" style={mcPanel()}>
         Add a hero in Family HQ first — creatures need someone to look after them!
       </div>
     )
@@ -130,11 +130,11 @@ export function CreaturePage() {
     <div className="mx-auto flex max-w-xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <CBCaption color={CB.yellow} rot={-2}>
+          <CBCaption color={MC.gold} rot={-2}>
             ★ MY CREATURE
           </CBCaption>
-          <h1 className="font-display text-4xl uppercase leading-[0.9] text-cb-ink">
-            {creature.name} <span className="text-cb-mute text-2xl">the {species.name}</span>
+          <h1 className="font-display text-4xl uppercase leading-[0.9] text-mc-ink">
+            {creature.name} <span className="text-mc-mute text-2xl">the {species.name}</span>
           </h1>
         </div>
         {crew.length > 1 && (
@@ -148,7 +148,7 @@ export function CreaturePage() {
                 title={c.name}
                 className="cb-bump"
               >
-                <CBCrewDot child={c} size={44} ring={c.id === hero.id ? CB.yellow : undefined} />
+                <CBCrewDot child={c} size={44} ring={c.id === hero.id ? MC.gold : undefined} />
               </button>
             ))}
           </div>
@@ -157,39 +157,39 @@ export function CreaturePage() {
 
       {/* Sprite panel — the creature's comic frame (or the away scene mid-adventure) */}
       {trip ? (
-        <div className="relative flex flex-col items-center gap-2 overflow-hidden px-6 py-8" style={cbPanel()}>
+        <div className="relative flex flex-col items-center gap-2 overflow-hidden px-6 py-8" style={mcPanel()}>
           <CBDots color={destinationFor(trip.destinationKey).color} size={12} opacity={0.14} />
           <div className="relative text-7xl">{destinationFor(trip.destinationKey).emoji}</div>
-          <div className="relative font-display text-lg tracking-wide text-cb-ink">
+          <div className="relative font-display text-lg tracking-wide text-mc-ink">
             {creature.name} IS ON AN ADVENTURE!
           </div>
-          <div className="relative font-body text-sm font-bold text-cb-mute">
+          <div className="relative font-body text-sm font-bold text-mc-mute">
             Exploring {destinationFor(trip.destinationKey).name} — back at{' '}
             {new Date(returnAtIso(trip)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
           </div>
         </div>
       ) : (
-        <div className="relative flex flex-col items-center gap-2 overflow-hidden px-6 py-8" style={cbPanel()}>
+        <div className="relative flex flex-col items-center gap-2 overflow-hidden px-6 py-8" style={mcPanel()}>
           <CBDots color={species.color} size={12} opacity={0.14} />
           <div className="relative">
             <CBSprite clip={clipFor(species, clipName)} fallback={species.emoji} alt={`${creature.name} the ${species.name}, ${mood}`} scale={5} />
           </div>
-          <div className="relative font-display text-lg tracking-wide" style={{ color: mood === 'happy' ? CB.green : CB.red }}>
+          <div className="relative font-display text-lg tracking-wide" style={{ color: mood === 'happy' ? MC_BLOCKS.afternoon : MC.night }}>
             {MOOD_LABEL[mood]}
           </div>
         </div>
       )}
 
       {/* Stat bars */}
-      <div className="flex flex-col gap-3 p-5" style={cbPanel()}>
-        <StatBar label="Hunger" value={stats.hunger} color={CB.red} />
-        <StatBar label="Cleanliness" value={stats.cleanliness} color={CB.blue} />
-        <StatBar label="Energy" value={stats.energy} color={CB.green} />
+      <div className="flex flex-col gap-3 p-5" style={mcPanel()}>
+        <StatBar label="Hunger" value={stats.hunger} color={MC.night} />
+        <StatBar label="Cleanliness" value={stats.cleanliness} color={MC.core} />
+        <StatBar label="Energy" value={stats.energy} color={MC_BLOCKS.afternoon} />
       </div>
 
       {/* Adventure meter — finish a whole time block to charge a voyage */}
-      <div className="flex items-center justify-between gap-3 px-5 py-3" style={cbPanel()}>
-        <span className="font-body text-sm font-bold text-cb-mute">
+      <div className="flex items-center justify-between gap-3 px-5 py-3" style={mcPanel()}>
+        <span className="font-body text-sm font-bold text-mc-mute">
           {trip
             ? `${creature.name} is away adventuring…`
             : charges > 0
@@ -200,12 +200,11 @@ export function CreaturePage() {
           type="button"
           disabled={!canSend}
           onClick={() => setPickerOpen(true)}
-          className="border-[3.5px] border-cb-ink px-4 py-2 font-display text-lg tracking-wide cb-raise disabled:opacity-40"
+          className="rounded-xl border-2 border-mc-ink px-4 py-2 font-display text-lg tracking-wide cb-raise disabled:opacity-40"
           style={{
-            background: canSend ? CB.purple : CB.paper,
-            color: canSend ? CB.paperHi : CB.mute,
-            boxShadow: canSend ? `3px 3px 0 0 ${CB.ink}` : 'none',
-            textShadow: canSend ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
+            background: canSend ? MC_BLOCKS.bedtime : MC.paper,
+            color: canSend ? MC.paperHi : MC.mute,
+            boxShadow: canSend ? `0 4px 12px rgba(26, 35, 50, 0.12)` : 'none',
           }}
         >
           🚀 SEND OFF
@@ -225,14 +224,13 @@ export function CreaturePage() {
                 type="button"
                 onClick={() => care(action)}
                 onAnimationEnd={() => setDenied((d) => (d === action ? null : d))}
-                className={`flex flex-1 flex-col items-center gap-1 border-[3.5px] border-cb-ink py-3 font-display text-lg tracking-wide cb-raise ${
+                className={`flex flex-1 flex-col items-center gap-1 rounded-xl border-2 border-mc-ink py-3 font-display text-lg tracking-wide cb-raise ${
                   denied === action ? 'animate-[cb-shake_0.4s]' : ''
                 }`}
                 style={{
-                  background: afford ? color : CB.paper,
-                  color: afford ? (color === CB.green ? CB.ink : CB.paperHi) : CB.mute,
-                  boxShadow: afford ? `3px 3px 0 0 ${CB.ink}` : 'none',
-                  textShadow: afford && color !== CB.green ? `1.5px 1.5px 0 ${CB.ink}` : 'none',
+                  background: afford ? color : MC.paper,
+                  color: afford ? (color === MC_BLOCKS.afternoon ? MC.ink : MC.paperHi) : MC.mute,
+                  boxShadow: afford ? `0 4px 12px rgba(26, 35, 50, 0.12)` : 'none',
                 }}
               >
                 <span className="text-2xl">{icon}</span>
@@ -243,10 +241,10 @@ export function CreaturePage() {
         </div>
       )}
 
-      <div className="flex items-center gap-3 px-5 py-3" style={cbPanel({ background: CB.paperHi })}>
+      <div className="flex items-center gap-3 px-5 py-3" style={mcPanel({ background: MC.paperHi })}>
         <span className="text-2xl">⭐</span>
-        <span className="font-body text-sm font-bold text-cb-mute">
-          Star bank: <span className="text-cb-ink">{stars.available}</span> — caring for {creature.name} spends the same stars as the Shop.
+        <span className="font-body text-sm font-bold text-mc-mute">
+          Star bank: <span className="text-mc-ink">{stars.available}</span> — caring for {creature.name} spends the same stars as the Shop.
         </span>
       </div>
 

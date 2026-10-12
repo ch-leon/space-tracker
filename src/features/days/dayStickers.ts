@@ -1,4 +1,4 @@
-import { CB } from '../../design-system'
+import { MC, MC_BLOCKS } from '../../design-system'
 import type { DayOfWeek, StickerSeason, StickerSetId } from '../../types'
 
 export type { StickerSeason, StickerSetId } from '../../types'
@@ -22,43 +22,43 @@ export interface StickerSet {
  * the design spec ("fixed colors, not theme-driven"). The colour values themselves still
  * come from the CB palette; what's fixed is the *pairing* to a specific weekday. */
 const CLASSIC_STICKERS: readonly DaySticker[] = [
-  { day: 'Mon', emoji: '🍎', color: CB.red },
-  { day: 'Tue', emoji: '⚽', color: CB.orange },
-  { day: 'Wed', emoji: '🎨', color: CB.yellow },
-  { day: 'Thu', emoji: '🌿', color: CB.green },
-  { day: 'Fri', emoji: '🚀', color: CB.blue },
-  { day: 'Sat', emoji: '🍦', color: CB.purple },
-  { day: 'Sun', emoji: '🛌', color: CB.pink },
+  { day: 'Mon', emoji: '🍎', color: MC.night },
+  { day: 'Tue', emoji: '⚽', color: MC_BLOCKS.morning },
+  { day: 'Wed', emoji: '🎨', color: MC.gold },
+  { day: 'Thu', emoji: '🌿', color: MC_BLOCKS.afternoon },
+  { day: 'Fri', emoji: '🚀', color: MC.core },
+  { day: 'Sat', emoji: '🍦', color: MC_BLOCKS.bedtime },
+  { day: 'Sun', emoji: '🛌', color: MC.warm },
 ]
 
 const SPACE_STICKERS: readonly DaySticker[] = [
-  { day: 'Mon', emoji: '🪐', color: CB.blue },
-  { day: 'Tue', emoji: '🚀', color: CB.purple },
-  { day: 'Wed', emoji: '🛸', color: CB.green },
-  { day: 'Thu', emoji: '👩‍🚀', color: CB.orange },
-  { day: 'Fri', emoji: '🌟', color: CB.yellow },
-  { day: 'Sat', emoji: '🌙', color: CB.pink },
-  { day: 'Sun', emoji: '☄️', color: CB.red },
+  { day: 'Mon', emoji: '🪐', color: MC.core },
+  { day: 'Tue', emoji: '🚀', color: MC_BLOCKS.bedtime },
+  { day: 'Wed', emoji: '🛸', color: MC_BLOCKS.afternoon },
+  { day: 'Thu', emoji: '👩‍🚀', color: MC_BLOCKS.morning },
+  { day: 'Fri', emoji: '🌟', color: MC.gold },
+  { day: 'Sat', emoji: '🌙', color: MC.warm },
+  { day: 'Sun', emoji: '☄️', color: MC.night },
 ]
 
 const AUTUMN_STICKERS: readonly DaySticker[] = [
-  { day: 'Mon', emoji: '🍂', color: CB.orange },
-  { day: 'Tue', emoji: '🍁', color: CB.red },
-  { day: 'Wed', emoji: '🎃', color: CB.yellow },
-  { day: 'Thu', emoji: '🌰', color: CB.purple },
-  { day: 'Fri', emoji: '🦔', color: CB.pink },
-  { day: 'Sat', emoji: '🍄', color: CB.green },
-  { day: 'Sun', emoji: '🌾', color: CB.blue },
+  { day: 'Mon', emoji: '🍂', color: MC_BLOCKS.morning },
+  { day: 'Tue', emoji: '🍁', color: MC.night },
+  { day: 'Wed', emoji: '🎃', color: MC.gold },
+  { day: 'Thu', emoji: '🌰', color: MC_BLOCKS.bedtime },
+  { day: 'Fri', emoji: '🦔', color: MC.warm },
+  { day: 'Sat', emoji: '🍄', color: MC_BLOCKS.afternoon },
+  { day: 'Sun', emoji: '🌾', color: MC.core },
 ]
 
 const BIRTHDAY_STICKERS: readonly DaySticker[] = [
-  { day: 'Mon', emoji: '🎂', color: CB.pink },
-  { day: 'Tue', emoji: '🎈', color: CB.blue },
-  { day: 'Wed', emoji: '🎁', color: CB.red },
-  { day: 'Thu', emoji: '🎉', color: CB.yellow },
-  { day: 'Fri', emoji: '🧁', color: CB.purple },
-  { day: 'Sat', emoji: '🎊', color: CB.green },
-  { day: 'Sun', emoji: '🍭', color: CB.orange },
+  { day: 'Mon', emoji: '🎂', color: MC.warm },
+  { day: 'Tue', emoji: '🎈', color: MC.core },
+  { day: 'Wed', emoji: '🎁', color: MC.night },
+  { day: 'Thu', emoji: '🎉', color: MC.gold },
+  { day: 'Fri', emoji: '🧁', color: MC_BLOCKS.bedtime },
+  { day: 'Sat', emoji: '🎊', color: MC_BLOCKS.afternoon },
+  { day: 'Sun', emoji: '🍭', color: MC_BLOCKS.morning },
 ]
 
 export const STICKER_SETS: readonly StickerSet[] = [

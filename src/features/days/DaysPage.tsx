@@ -6,7 +6,7 @@ import { usePersistentState } from '../../lib/storage'
 import { dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
 import { speak, stopSpeaking } from '../../lib/speech'
-import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBDots, cbPanel } from '../../design-system'
+import { MC, MC_BLOCKS, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBDots, mcPanel } from '../../design-system'
 import { resolveStickerSet } from './dayStickers'
 import type { DayOfWeek } from '../../types'
 
@@ -162,20 +162,20 @@ export function DaysPage() {
             title={c.name}
             className="cb-bump"
           >
-            <CBCrewDot child={c} size={36} ring={playerId === c.id ? CB.yellow : undefined} />
+            <CBCrewDot child={c} size={36} ring={playerId === c.id ? MC.gold : undefined} />
           </button>
         ))}
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <CBCaption rot={-1.5}>PUT THE DAYS IN ORDER!</CBCaption>
-        <span className="font-body text-sm font-bold text-cb-mute">Tap a sticker, then tap a box.</span>
+        <span className="font-body text-sm font-bold text-mc-mute">Tap a sticker, then tap a box.</span>
       </div>
 
       <div
         className={`grid grid-cols-3 gap-3 ${shaking ? 'animate-[cb-shake_0.5s]' : ''}`}
         onAnimationEnd={() => setShaking(false)}
-        style={cbPanel({ padding: 20, background: CB.blue })}
+        style={mcPanel({ padding: 20, background: MC.core })}
       >
         {SLOTS.map(({ id, label }) => {
           const dayInSlot = slots[id]
@@ -186,21 +186,21 @@ export function DaysPage() {
               type="button"
               onClick={() => tapSlot(id)}
               aria-label={`${label} slot${sticker ? `, ${sticker.day}` : ', empty'}`}
-              className={`flex h-28 flex-col items-center justify-center gap-1 border-[3px] cb-lift ${id === 'today' ? 'border-cb-yellow' : 'border-white/60'}`}
-              style={{ background: sticker ? sticker.color : `${CB.paperHi}26` }}
+              className={`flex h-28 flex-col items-center justify-center gap-1 rounded-xl border-2 cb-lift ${id === 'today' ? 'border-mc-gold' : 'border-white/60'}`}
+              style={{ background: sticker ? sticker.color : `${MC.paperHi}26` }}
             >
               <span className="font-display text-xs text-white">{label}</span>
               <span className="text-3xl">{sticker?.emoji ?? ''}</span>
               {/* Keep the day name on the placed sticker — checking the answer must be
                   recognition, not recall of an arbitrary emoji↔day pairing. */}
-              {sticker && <span className="font-body text-xs font-bold text-cb-ink">{sticker.day.toUpperCase()}</span>}
+              {sticker && <span className="font-body text-xs font-bold text-mc-ink">{sticker.day.toUpperCase()}</span>}
             </button>
           )
         })}
       </div>
 
       {status === 'wrong' && (
-        <p role="alert" className="mt-3 text-center font-display text-lg text-cb-red">
+        <p role="alert" className="mt-3 text-center font-display text-lg text-mc-night">
           NOT IN ORDER YET
         </p>
       )}
@@ -210,16 +210,16 @@ export function DaysPage() {
           {wonWithoutNewStars ? (
             // Replay win: already earned today's stars — a smaller, non-slapped burst so
             // it doesn't re-fire the big first-win beat (no postcard, no confetti either).
-            <CBBurst size={72} fill={CB.blue} textColor={CB.paperHi} text={'NICE\nREPLAY!'} fontSize={13} rot={3} />
+            <CBBurst size={72} fill={MC.core} textColor={MC.paperHi} text={'NICE\nREPLAY!'} fontSize={13} rot={3} />
           ) : (
             <>
               {/* The game's climax gets the same slap-burst weight as a completed quest —
                   it shouldn't celebrate more quietly than the routine's smallest beat. */}
-              <CBBurst size={110} fill={CB.green} textColor={CB.ink} text={`AMAZING!\n★ +${WIN_STARS}`} fontSize={16} rot={-4} slap />
+              <CBBurst size={110} fill={MC_BLOCKS.afternoon} textColor={MC.ink} text={`AMAZING!\n★ +${WIN_STARS}`} fontSize={16} rot={-4} slap />
               <div
                 data-testid="days-postcard"
                 className="relative mt-3 inline-flex flex-col items-center gap-1"
-                style={cbPanel({ padding: 14, background: CB.yellow })}
+                style={mcPanel({ padding: 14, background: MC.gold })}
               >
                 <CBDots />
                 <CBCaption rot={-2}>TIME EXPLORER!</CBCaption>
@@ -231,7 +231,7 @@ export function DaysPage() {
                       <span key={slotId} className="relative flex flex-col items-center">
                         <span className="text-2xl">{sticker?.emoji}</span>
                         <span
-                          className={`font-display text-[10px] ${slotId === 'today' ? 'border-b-[3px] border-cb-ink' : ''}`}
+                          className={`font-display text-[10px] ${slotId === 'today' ? 'border-b-2 border-mc-ink' : ''}`}
                         >
                           {fullDayName(day).toUpperCase()}
                         </span>
@@ -239,21 +239,21 @@ export function DaysPage() {
                     )
                   })}
                 </div>
-                <span className="relative font-body text-xs font-bold text-cb-ink">{dateStamp}</span>
+                <span className="relative font-body text-xs font-bold text-mc-ink">{dateStamp}</span>
                 <div className="absolute -right-3 -top-3">
-                  <CBBurst size={54} fill={CB.red} text="★" fontSize={22} rot={12} slap />
+                  <CBBurst size={54} fill={MC.night} text="★" fontSize={22} rot={12} slap />
                 </div>
               </div>
             </>
           )}
           {wonWithoutNewStars && (
-            <p className="mt-1 font-body text-xs text-cb-mute">(Already earned today's stars — nice replay though!)</p>
+            <p className="mt-1 font-body text-xs text-mc-mute">(Already earned today's stars — nice replay though!)</p>
           )}
         </div>
       )}
 
       <div className="mt-3 flex justify-center">
-        <CBCaption rot={1.5} color={CB.paperHi}>
+        <CBCaption rot={1.5} color={MC.paperHi}>
           {set.emoji} {set.label} STICKERS
         </CBCaption>
       </div>
@@ -266,7 +266,7 @@ export function DaysPage() {
             onClick={() => tapTray(s.day)}
             aria-pressed={held === s.day}
             title={s.day}
-            className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 border-[3px] border-cb-ink text-xs font-bold cb-lift"
+            className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-mc-ink text-xs font-bold cb-lift"
             style={{
               background: s.color,
               transform: held === s.day ? 'translateY(-8px) scale(1.08)' : undefined,
@@ -280,7 +280,7 @@ export function DaysPage() {
       </div>
 
       <div className="mt-6 flex justify-center">
-        <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
+        <button type="button" onClick={reset} className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display cb-raise">
           ↺ RESET
         </button>
       </div>

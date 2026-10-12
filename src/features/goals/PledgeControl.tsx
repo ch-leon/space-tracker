@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CB, CBCrewDot } from '../../design-system'
+import { MC, CBCrewDot } from '../../design-system'
 import { clampPledge, pledgeOptions } from '../../lib/goals'
 import type { Child } from '../../types'
 
@@ -37,7 +37,7 @@ export function PledgeControl({ available, remaining, crew, onPledge }: PledgeCo
   }, [armed])
 
   if (options.length === 0) {
-    return <div className="font-display text-lg tracking-wide text-cb-mute">NO STARS YET</div>
+    return <div className="font-display text-lg tracking-wide text-mc-mute">NO STARS YET</div>
   }
 
   if (armed != null) {
@@ -45,7 +45,7 @@ export function PledgeControl({ available, remaining, crew, onPledge }: PledgeCo
     const committable = clampPledge(armed, available, remaining)
     return (
       <div>
-        <div className="font-display text-sm tracking-wide text-cb-ink">WHO&apos;S PLEDGING ★{committable}?</div>
+        <div className="font-display text-sm tracking-wide text-mc-ink">WHO&apos;S PLEDGING ★{committable}?</div>
         <div className="mt-2 flex flex-wrap gap-2">
           {crew.map((child) => (
             <button
@@ -77,8 +77,8 @@ export function PledgeControl({ available, remaining, crew, onPledge }: PledgeCo
           type="button"
           aria-label={`Pledge ${amount} stars`}
           onClick={() => setArmed(amount)}
-          className="cb-raise border-[3.5px] border-cb-ink px-3 py-2 font-display text-lg tracking-wide"
-          style={{ background: CB.yellow, color: CB.ink, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+          className="cb-raise rounded-xl border-2 border-mc-ink px-3 py-2 font-display text-lg tracking-wide"
+          style={{ background: MC.gold, color: MC.ink, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
         >
           +★{amount}
         </button>

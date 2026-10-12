@@ -28,7 +28,7 @@ describe('CB token / @theme sync', () => {
   })
 })
 
-describe('Comic Book structural invariants', () => {
+describe('Legacy CB constants (not the app skin)', () => {
   it('CB_BORDER is a 3.5px solid ink border', () => {
     expect(CB_BORDER).toBe(`3.5px solid ${CB.ink}`)
   })
@@ -47,6 +47,20 @@ describe('Comic Book structural invariants', () => {
 
   it('cbPanel() merges extra style overrides', () => {
     expect(cbPanel({ padding: 16 }).padding).toBe(16)
+  })
+})
+
+describe('App skin', () => {
+  it('uses Press Start 2P for display and Nunito for body', () => {
+    expect(css).toMatch(/--font-display:\s*'Press Start 2P'/)
+    expect(css).toMatch(/--font-body:\s*'Nunito'/)
+    expect(css).not.toMatch(/Bangers/)
+    expect(css).not.toMatch(/Comic Neue/)
+  })
+
+  it('paints the page with MC paper and ink', () => {
+    expect(css).toMatch(/background:\s*var\(--color-mc-paper\)/)
+    expect(css).toMatch(/color:\s*var\(--color-mc-ink\)/)
   })
 })
 

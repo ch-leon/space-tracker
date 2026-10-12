@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
-import { CB, CBCaption, cbPanel } from '../../design-system'
+import { MC, CBCaption, mcPanel } from '../../design-system'
 
 /** Header lock toggle. Entering parent mode requires the PIN (first use sets it); exiting is immediate. */
 export function ParentModeControl() {
@@ -76,7 +76,7 @@ export function ParentModeControl() {
   return (
     <>
       {parentMode && (
-        <span className="border-[3px] border-cb-ink bg-cb-yellow px-2 py-1 font-display text-xs tracking-wide">
+        <span className="rounded-xl border-2 border-mc-ink bg-mc-gold px-2 py-1 font-display text-xs tracking-wide">
           PARENT MODE
         </span>
       )}
@@ -87,7 +87,7 @@ export function ParentModeControl() {
         aria-pressed={parentMode}
         aria-label={parentMode ? 'Exit parent mode' : 'Enter parent mode'}
         title={parentMode ? 'Exit parent mode' : 'Enter parent mode'}
-        className={`flex items-center justify-center w-11 h-11 border-[3px] border-cb-ink text-lg cb-raise ${parentMode ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+        className={`flex items-center justify-center w-11 h-11 rounded-xl border-2 border-mc-ink text-lg cb-raise ${parentMode ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
       >
         {parentMode ? '🔓' : '🔒'}
       </button>
@@ -100,7 +100,7 @@ export function ParentModeControl() {
           aria-label="Enter parent PIN"
           className="cb-overlay-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
-          <form className="cb-pop-in" onSubmit={handleSubmit} style={cbPanel({ padding: 24, width: 280, background: CB.paperHi })}>
+          <form className="cb-pop-in" onSubmit={handleSubmit} style={mcPanel({ padding: 24, width: 280, background: MC.paperHi })}>
             <CBCaption rot={-1.5}>{hasPin ? 'PARENT PIN' : 'SET A PIN'}</CBCaption>
             <label htmlFor="parent-pin" className="block mt-4 mb-1 font-body font-bold text-sm">
               {hasPin ? 'Enter your PIN' : 'Choose a PIN for parent mode'}
@@ -112,10 +112,10 @@ export function ParentModeControl() {
               autoFocus
               value={pin}
               onChange={(e) => setPin(e.target.value)}
-              className="w-full border-[3px] border-cb-ink px-3 py-2 font-body text-lg tracking-widest"
+              className="w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body text-lg tracking-widest"
             />
             {error && (
-              <p role="alert" className="mt-2 text-sm font-body font-bold text-cb-red">
+              <p role="alert" className="mt-2 text-sm font-body font-bold text-mc-night">
                 {error}
               </p>
             )}
@@ -123,11 +123,11 @@ export function ParentModeControl() {
               <button
                 type="button"
                 onClick={closePrompt}
-                className="flex-1 border-[3px] border-cb-ink bg-cb-paper-hi py-2 font-display"
+                className="flex-1 rounded-xl border-2 border-mc-ink bg-mc-paper-hi py-2 font-display"
               >
                 CANCEL
               </button>
-              <button type="submit" className="flex-1 border-[3px] border-cb-ink bg-cb-yellow py-2 font-display">
+              <button type="submit" className="flex-1 rounded-xl border-2 border-mc-ink bg-mc-gold py-2 font-display">
                 {hasPin ? 'UNLOCK' : 'SET PIN'}
               </button>
             </div>

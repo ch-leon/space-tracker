@@ -6,7 +6,7 @@ import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { pledgedFor } from '../../lib/goals'
 import { CBSound } from '../../lib/audio'
 import { newId } from '../../lib/id'
-import { CB, CBCaption, CBDots, cbPanel } from '../../design-system'
+import { MC, MC_BLOCKS, CBCaption, CBDots, mcPanel } from '../../design-system'
 import { GoalPanel } from './GoalPanel'
 import { GoalEditorModal } from './GoalEditorModal'
 import { PurchaseHistory } from './PurchaseHistory'
@@ -26,11 +26,11 @@ export function GoalsPage() {
     <div className="mx-auto max-w-5xl">
       <div className="mb-7 flex flex-wrap items-end justify-between gap-6">
         <div>
-          <CBCaption color={CB.purple} rot={-2}>
+          <CBCaption color={MC_BLOCKS.bedtime} rot={-2}>
             ⭐ FAMILY GOALS
           </CBCaption>
-          <h1 className="font-display text-5xl uppercase leading-[0.9] text-cb-ink">
-            SAVE UP <span className="text-cb-red">TOGETHER!</span>
+          <h1 className="font-display text-5xl uppercase leading-[0.9] text-mc-ink">
+            SAVE UP <span className="text-mc-night">TOGETHER!</span>
           </h1>
           {parentMode && (
             <button
@@ -39,8 +39,8 @@ export function GoalsPage() {
                 setEditTarget(undefined)
                 setEditorOpen(true)
               }}
-              className="cb-raise mt-3 border-[3.5px] border-cb-ink px-4 py-2 font-display text-lg tracking-wide"
-              style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+              className="cb-raise mt-3 rounded-xl border-2 border-mc-ink px-4 py-2 font-display text-lg tracking-wide"
+              style={{ background: MC_BLOCKS.afternoon, color: MC.paperHi, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
             >
               + NEW GOAL
             </button>
@@ -48,13 +48,13 @@ export function GoalsPage() {
         </div>
         <div
           className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
-          style={{ background: CB.purple, border: `4px solid ${CB.ink}`, boxShadow: `5px 5px 0 0 ${CB.ink}` }}
+          style={{ background: MC_BLOCKS.bedtime, border: `2px solid ${MC.ink}`, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
         >
-          <CBDots color={CB.paperHi} size={11} opacity={0.18} />
+          <CBDots color={MC.paperHi} size={11} opacity={0.18} />
           <div className="relative text-4xl">⭐</div>
           <div className="relative">
             <div className="font-display text-sm tracking-wide text-white">STAR BANK</div>
-            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: `3px 3px 0 ${CB.ink}` }}>
+            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: 'none' }}>
               {stars.available}
             </div>
             <div className="font-body text-xs font-bold text-white/85">★{committed} saved into goals</div>
@@ -63,9 +63,9 @@ export function GoalsPage() {
       </div>
 
       {openGoals.length === 0 ? (
-        <div className="flex items-center gap-3 px-5 py-6" style={cbPanel({ background: CB.paperHi })}>
+        <div className="flex items-center gap-3 px-5 py-6" style={mcPanel({ background: MC.paperHi })}>
           <span className="text-3xl">🎯</span>
-          <span className="font-display text-2xl uppercase text-cb-ink">Ask a grown-up to set a family goal!</span>
+          <span className="font-display text-2xl uppercase text-mc-ink">Ask a grown-up to set a family goal!</span>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
@@ -97,17 +97,17 @@ export function GoalsPage() {
       {redeemedGoals.length > 0 && (
         <section className="mt-9">
           <div className="mb-4 flex items-center gap-4">
-            <CBCaption color={CB.yellow} rot={-2}>
+            <CBCaption color={MC.gold} rot={-2}>
               TROPHY SHELF
             </CBCaption>
-            <div className="h-1 flex-1 bg-cb-ink" />
+            <div className="h-1 flex-1 bg-mc-ink" />
           </div>
           <div className="flex flex-wrap gap-3">
             {redeemedGoals.map((goal) => (
-              <div key={goal.id} className="flex items-center gap-2 px-3 py-2" style={cbPanel({ background: CB.paperHi })}>
+              <div key={goal.id} className="flex items-center gap-2 px-3 py-2" style={mcPanel({ background: MC.paperHi })}>
                 <span className="text-2xl">{goal.icon}</span>
-                <span className="font-display text-lg uppercase text-cb-ink">{goal.title}</span>
-                <span className="font-display text-lg text-cb-green">✓</span>
+                <span className="font-display text-lg uppercase text-mc-ink">{goal.title}</span>
+                <span className="font-display text-lg text-mc-ink">✓</span>
               </div>
             ))}
           </div>

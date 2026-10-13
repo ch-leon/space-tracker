@@ -23,7 +23,7 @@ export function ReadingLevels() {
         {crew.map((c) => {
           const p = progressFor(c.id)
           return (
-            <div key={c.id} className="flex flex-wrap items-center gap-2 border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2">
+            <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-3 py-2">
               <span className="min-w-20 font-display">{c.name}</span>
               <div className="flex gap-2">
                 {STAGES.map((stage) => (
@@ -35,7 +35,7 @@ export function ReadingLevels() {
                     aria-label={`${c.name}: ${LEVEL[stage]}`}
                     // Re-tapping the current level must not reset its unlocks.
                     onClick={() => p.stage !== stage && setStage(c.id, stage)}
-                    className={`border-[3px] border-cb-ink px-3 py-2 font-display disabled:opacity-40 ${p.stage === stage ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                    className={`rounded-xl border-2 border-mc-ink px-3 py-2 font-display disabled:opacity-40 ${p.stage === stage ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
                   >
                     {LEVEL[stage]}
                   </button>

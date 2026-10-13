@@ -1,6 +1,5 @@
-import { CB, CBCaption, CB_BLOCKS, cbPanel } from '../../design-system'
+import { MC, MC_BLOCKS, mcPanel, type CBSpriteClip } from '../../design-system'
 import type { Activity, Child, TimeBlock } from '../../types'
-import { getPanelShape } from './shapePlan'
 import { StoryPanel } from './StoryPanel'
 
 export interface ChapterStripProps {
@@ -11,16 +10,15 @@ export interface ChapterStripProps {
   counts: { done: number; total: number }
   isComplete: (activityId: string, childId: string) => boolean
   onToggle: (activityId: string, childId: string) => void
-  /** The one activity in this block that gets the big "hero" panel treatment, if any. */
-  heroActivityId?: string
-  /** Parent-mode only — omit to hide every panel's edit affordance. */
   onEditActivity?: (activity: Activity) => void
+  onCompleteJuice?: (origin: DOMRect) => void
+  companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
 }
 
 const BLOCK_COLOR: Record<TimeBlock, string> = {
-  MORNING: CB_BLOCKS.morning,
-  AFTERNOON: CB_BLOCKS.afternoon,
-  BEDTIME: CB_BLOCKS.bedtime,
+  MORNING: MC_BLOCKS.morning,
+  AFTERNOON: MC_BLOCKS.afternoon,
+  BEDTIME: MC_BLOCKS.bedtime,
 }
 
 export function ChapterStrip({
@@ -31,37 +29,41 @@ export function ChapterStrip({
   counts,
   isComplete,
   onToggle,
-  heroActivityId,
   onEditActivity,
+  onCompleteJuice,
+  companionFor,
 }: ChapterStripProps) {
   return (
     <section className="mt-6">
       <div className="mb-3 flex items-center gap-3">
-        <CBCaption color={BLOCK_COLOR[timeBlock]} rot={-1}>
+        <span
+          className="rounded-xl px-3 py-1.5 font-display text-xs"
+          style={{ border: `2px solid ${MC.ink}`, background: BLOCK_COLOR[timeBlock], color: MC.ink }}
+        >
           {label}
-        </CBCaption>
+        </span>
         {counts.total > 0 && (
-          <span className="font-display text-sm text-cb-mute">
+          <span className="font-display text-sm" style={{ color: MC.mute }}>
             {counts.done}/{counts.total} CLEARED
           </span>
         )}
       </div>
       {activities.length === 0 ? (
-        <div className="font-body text-sm text-cb-mute" style={cbPanel({ padding: 16, background: CB.paperHi })}>
+        <div className="font-body text-sm" style={mcPanel({ padding: 16, color: MC.mute })}>
           Nothing here yet.
         </div>
       ) : (
-        <div className="grid auto-rows-fr grid-cols-12 gap-3">
-          {activities.map((a, i) => (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {activities.map((a) => (
             <StoryPanel
               key={a.id}
               activity={a}
-              index={i}
-              shape={getPanelShape(a, a.id === heroActivityId)}
               crew={crew}
               isComplete={(childId) => isComplete(a.id, childId)}
               onToggle={(childId) => onToggle(a.id, childId)}
               onEdit={onEditActivity ? () => onEditActivity(a) : undefined}
+              onCompleteJuice={onCompleteJuice}
+              companionFor={companionFor}
             />
           ))}
         </div>

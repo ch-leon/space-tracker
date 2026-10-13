@@ -11,7 +11,8 @@ const TICK_MS = 30_000
 /**
  * Creature ownership + care log + adventure log, on the usePersistentState seam
  * (BAK-141 swaps this for Supabase). Star spending is deliberately NOT here — pages
- * compose useStars().spendStars with logCare, mirroring how ShopPage buys rewards.
+ * compose useStars().canAfford with StarLedgerContext's addCareSpend and logCare,
+ * mirroring how ShopPage buys rewards.
  */
 export function useCreature() {
   const [creatures, setCreatures] = usePersistentState<Creature[]>('st_creatures', [])

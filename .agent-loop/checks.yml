@@ -2,6 +2,8 @@
 # will fail — that is expected; BAK-120's job is to make them green.
 checks:
   required:
+    - name: "delivery:check"
+      command: "npm run delivery:check"
     - name: "typecheck"
       command: "npm run typecheck"
     - name: "lint"

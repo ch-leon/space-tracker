@@ -1,33 +1,49 @@
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
-import { AuthProvider } from './contexts/AuthContext'
-import { FamilyProvider } from './contexts/FamilyContext'
-import { AppSettingsProvider } from './contexts/AppSettingsContext'
+import { AppProviders } from './contexts/AppProviders'
+import { isSupabaseConfigured } from './lib/supabase'
 import { Shell } from './features/shell/Shell'
+import { RequireAuth } from './features/auth/RequireAuth'
+import { LoginPage } from './features/auth/LoginPage'
 import { QuestsPage } from './features/quests/QuestsPage'
 import { FocusPage } from './features/focus/FocusPage'
 import { DaysPage } from './features/days/DaysPage'
+import { GoalsPage } from './features/goals/GoalsPage'
 import { ShopPage } from './features/shop/ShopPage'
 import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { CreaturePage } from './features/creature/CreaturePage'
+import { CafePage } from './features/cafe/CafePage'
+import { ReadPage } from './features/read/ReadPage'
+import { SoundsPage } from './features/read/SoundsPage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
 
 const router = createBrowserRouter(
   [
+    { path: 'login', element: <LoginPage /> },
     {
-      element: <Shell />,
+      element: <RequireAuth />,
       children: [
-        { index: true, element: <Navigate to="/quests" replace /> },
-        { path: 'quests', element: <QuestsPage /> },
-        { path: 'focus', element: <FocusPage /> },
-        { path: 'days', element: <DaysPage /> },
-        { path: 'creature', element: <CreaturePage /> },
-        { path: 'shop', element: <ShopPage /> },
-        { path: 'family', element: <FamilyHqPage /> },
-        // Design-system preview gallery — dev/QA tool, stays out of the nav.
-        { path: 'preview', element: <PreviewGallery /> },
-        // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
-        { path: 'sprites', element: <SpriteGalleryPage /> },
+        {
+          element: <Shell />,
+          children: [
+            { index: true, element: <Navigate to="/quests" replace /> },
+            { path: 'quests', element: <QuestsPage /> },
+            { path: 'focus', element: <FocusPage /> },
+            { path: 'days', element: <DaysPage /> },
+            { path: 'creature', element: <CreaturePage /> },
+            { path: 'cafe', element: <CafePage /> },
+            { path: 'read', element: <ReadPage /> },
+            { path: 'goals', element: <GoalsPage /> },
+            { path: 'shop', element: <ShopPage /> },
+            { path: 'family', element: <FamilyHqPage /> },
+            // Design-system preview gallery — dev/QA tool, stays out of the nav.
+            { path: 'preview', element: <PreviewGallery /> },
+            // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
+            { path: 'sprites', element: <SpriteGalleryPage /> },
+            // Phonics audition — dev tool, stays out of the nav.
+            { path: 'sounds', element: <SoundsPage /> },
+          ],
+        },
       ],
     },
   ],
@@ -35,13 +51,13 @@ const router = createBrowserRouter(
 )
 
 export default function App() {
+  // BAK-337: client seam is importable; feature contexts swap in BAK-338+.
+  if (import.meta.env.DEV && isSupabaseConfigured()) {
+    console.info('[supabase] configured')
+  }
   return (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>
-          <RouterProvider router={router} future={{ v7_startTransition: true }} />
-        </AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
+    <AppProviders>
+      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+    </AppProviders>
   )
 }

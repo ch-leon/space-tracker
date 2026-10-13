@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useStars } from './useStars'
-import { useFamily, FamilyProvider } from '../contexts/FamilyContext'
+import { useFamily } from '../contexts/FamilyContext'
+import { AppProviders } from '../contexts/AppProviders'
+import { useStarLedger } from '../contexts/StarLedgerContext'
 import { isLuckyDay } from '../lib/stars'
 import { dowOf } from '../lib/date'
 import type { Activity } from '../types'
@@ -17,7 +19,7 @@ function findDate(wantLucky: boolean): string {
 }
 const findLuckyDate = () => findDate(true)
 
-const wrapper = ({ children }: { children: ReactNode }) => <FamilyProvider>{children}</FamilyProvider>
+const wrapper = ({ children }: { children: ReactNode }) => <AppProviders>{children}</AppProviders>
 
 // A single-task family so the economy math is easy to hand-verify, seeded once per test.
 const SOLO_TASK: Activity = {
@@ -36,7 +38,8 @@ function setup() {
     () => {
       const family = useFamily()
       const stars = useStars()
-      return { family, stars }
+      const ledger = useStarLedger()
+      return { family, stars, ledger }
     },
     { wrapper },
   )
@@ -79,25 +82,49 @@ describe('useStars', () => {
     expect(result.current.stars.totalStarsEarned).toBe(0)
   })
 
-  it('spendStars blocks overspend and otherwise deducts from available', () => {
+  it('canAfford reports affordability without mutating the balance', () => {
     const { result } = setup()
     act(() => result.current.family.saveActivity(SOLO_TASK))
     act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
     const earned = result.current.stars.totalStarsEarned
 
-    let blocked = true
-    act(() => {
-      blocked = result.current.stars.spendStars(earned + 1)
-    })
-    expect(blocked).toBe(false)
+    expect(result.current.stars.canAfford(earned + 1)).toBe(false)
+    expect(result.current.stars.canAfford(earned)).toBe(true)
+    // Purely a guard — asking must never move the bank.
     expect(result.current.stars.available).toBe(earned)
+  })
 
-    let ok = false
-    act(() => {
-      ok = result.current.stars.spendStars(earned)
-    })
-    expect(ok).toBe(true)
-    expect(result.current.stars.available).toBe(0)
+  it('derives available from the ledger, including creature care', () => {
+    const { result } = setup()
+    act(() => result.current.family.saveActivity(SOLO_TASK))
+    act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
+    const earned = result.current.stars.totalStarsEarned
+
+    // Amounts stay well under the 10-or-15 earned (2026-07-06 is a lucky day, so the task
+    // pays 15) — `availableStars` floors at 0, which would mask an arithmetic error.
+    act(() => result.current.ledger.addPurchase('movie', 5, 'kid'))
+    expect(result.current.stars.available).toBe(earned - 5)
+
+    act(() => result.current.ledger.addPledge('goal1', 'kid', 3))
+    expect(result.current.stars.available).toBe(earned - 8)
+
+    // The regression guard for the bug that motivated the one-list model: care must still
+    // cost stars now that spendStars no longer mutates anything.
+    act(() => result.current.ledger.addCareSpend('feed', 2))
+    expect(result.current.stars.available).toBe(earned - 10)
+  })
+
+  it('returns pledged stars to the bank when a pledge is refunded', () => {
+    const { result } = setup()
+    act(() => result.current.family.saveActivity(SOLO_TASK))
+    act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
+    const earned = result.current.stars.totalStarsEarned
+
+    act(() => result.current.ledger.addPledge('goal1', 'kid', 25))
+    const pledgeId = result.current.ledger.pledges[0].id
+    act(() => result.current.ledger.removePledge(pledgeId))
+
+    expect(result.current.stars.available).toBe(earned)
   })
 
   it('awards a streak bonus on crossing the 3-day threshold', () => {
@@ -243,7 +270,8 @@ describe('useStars', () => {
     act(() => result.current.stars.addBonusStars('kid', 4, 'Mon', '2026-07-06'))
     const persisted = JSON.parse(localStorage.getItem('st_star_stats')!)
     expect(Object.keys(persisted).sort()).toEqual(
-      ['totalStarsEarned', 'totalStarsSpent', 'completionHistory', 'streakAwardedDates', 'currentStreak', 'longestStreak', 'bonusByDate'].sort(),
+      // No totalStarsSpent: spending lives in the StarLedger spend list, never here.
+      ['totalStarsEarned', 'completionHistory', 'streakAwardedDates', 'currentStreak', 'longestStreak', 'bonusByDate'].sort(),
     )
   })
 
@@ -276,6 +304,28 @@ describe('useStars', () => {
 
     expect(result.current.stars.currentStreak).toBe(3)
     expect(result.current.stars.totalStarsEarned).toBe(50 + 5) // mission stars + streak-3 bonus
+  })
+
+  it('keeps two children on independent wallets and ignores an unattributed historical spend', () => {
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([{ id: 'hist', kind: 'PURCHASE', refId: 'movie', cost: 50, date: '2026-01-01' }]),
+    )
+    const { result } = setup()
+    act(() => {
+      for (const a of [...result.current.family.activities]) result.current.family.deleteActivity(a.id)
+    })
+    act(() => result.current.stars.addBonusStars('ava', 40, 'Mon', '2026-07-06'))
+    act(() => result.current.stars.addBonusStars('ben', 7, 'Mon', '2026-07-06'))
+
+    expect(result.current.stars.walletBalance('ava')).toBe(40)
+    expect(result.current.stars.walletBalance('ben')).toBe(7)
+
+    act(() => result.current.ledger.addPurchase('screen15', 10, 'ava'))
+    expect(result.current.stars.walletBalance('ava')).toBe(30)
+    expect(result.current.stars.walletBalance('ben')).toBe(7)
+    expect(result.current.ledger.purchases.find((p) => p.refId === 'screen15')).toMatchObject({ childId: 'ava', cost: 10 })
+    expect(result.current.ledger.spends.find((s) => s.id === 'hist')?.childId).toBeUndefined()
   })
 
   it('does not double-count a bonus if statsFor is called for the same date twice (pure read, no side effect)', () => {

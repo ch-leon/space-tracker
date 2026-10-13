@@ -1,10 +1,11 @@
 /* eslint-disable react-refresh/only-export-components -- context module exports a provider + hook by design */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { DayOfWeek, MiniAppId } from '../types'
+import type { DayOfWeek, MiniAppId, StickerSeason } from '../types'
 import { usePersistentState } from '../lib/storage'
 import { dowOf } from '../lib/date'
 import { hashStr } from '../lib/hash'
 import { CBSound } from '../lib/audio'
+import { stopSpeaking } from '../lib/speech'
 
 interface AppSettingsValue {
   selectedDay: DayOfWeek
@@ -14,6 +15,8 @@ interface AppSettingsValue {
   setFilterChild: (id: string | null) => void
   soundEnabled: boolean
   setSoundEnabled: (on: boolean) => void
+  stickerSeason: StickerSeason
+  setStickerSeason: (s: StickerSeason) => void
   enabledMiniApps: MiniAppId[]
   /** Toggle a mini-app; refuses to disable the last enabled one. */
   toggleMiniApp: (id: MiniAppId) => void
@@ -24,13 +27,14 @@ interface AppSettingsValue {
   exitParentMode: () => void
 }
 
-const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature']
+const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature', 'cafe', 'read']
 
 const AppSettingsContext = createContext<AppSettingsValue | null>(null)
 
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   // Persisted preferences.
   const [soundEnabled, setSoundEnabled] = usePersistentState<boolean>('st_sound', true)
+  const [stickerSeason, setStickerSeason] = usePersistentState<StickerSeason>('st_sticker_season', 'auto')
   const [enabledMiniApps, setEnabledMiniApps] = usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
   const [pinHash, setPinHash] = usePersistentState<number | null>('st_parent_pin', null)
 
@@ -41,6 +45,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     CBSound.enabled = soundEnabled
+    // Speech is behind the same toggle: muting must also cut an utterance in flight.
+    if (!soundEnabled) stopSpeaking()
   }, [soundEnabled])
 
   const toggleMiniApp = useCallback(
@@ -84,6 +90,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       setFilterChild,
       soundEnabled,
       setSoundEnabled,
+      stickerSeason,
+      setStickerSeason,
       enabledMiniApps,
       toggleMiniApp,
       parentMode,
@@ -91,7 +99,20 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       enterParentMode,
       exitParentMode,
     }),
-    [selectedDay, filterChild, soundEnabled, setSoundEnabled, enabledMiniApps, toggleMiniApp, parentMode, pinHash, enterParentMode, exitParentMode],
+    [
+      selectedDay,
+      filterChild,
+      soundEnabled,
+      setSoundEnabled,
+      stickerSeason,
+      setStickerSeason,
+      enabledMiniApps,
+      toggleMiniApp,
+      parentMode,
+      pinHash,
+      enterParentMode,
+      exitParentMode,
+    ],
   )
 
   return <AppSettingsContext.Provider value={value}>{children}</AppSettingsContext.Provider>

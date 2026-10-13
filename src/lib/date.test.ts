@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DAYS } from '../types'
-import { dateForDayInWeek, dowOf, todayIso, yesterdayTodayTomorrow } from './date'
+import { DAY_FULL_NAMES, dateForDayInWeek, dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from './date'
 
 function nextSunday(from: Date): Date {
   const d = new Date(from)
@@ -54,5 +54,14 @@ describe('yesterdayTodayTomorrow', () => {
   it('defaults to the real current date when no reference is given', () => {
     const result = yesterdayTodayTomorrow()
     expect(result.today).toBe(dowOf())
+  })
+})
+
+describe('fullDayName', () => {
+  it('maps all 7 abbreviations to their full names', () => {
+    expect(DAYS.map(fullDayName)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
+    for (const day of DAYS) {
+      expect(fullDayName(day)).toBe(DAY_FULL_NAMES[day])
+    }
   })
 })

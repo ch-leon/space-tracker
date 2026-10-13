@@ -7,14 +7,14 @@
 ## Problem
 Families need a fun, low-friction way for kids to see and complete their daily routines,
 earn rewards, and build streaks — on a shared tablet. Existing kid-tracker UIs feel
-generic and soft. Space Tracker gives routines a bold "Comic Book" identity that kids
-actually want to open.
+generic and soft. Space Tracker gives routines the Cozy Pixel Workshop identity —
+parchment panels, pixel display type, companion sprites — that kids actually want to open.
 
 ## Solution
 An iPad-first PWA where a household logs in once, sets up child profiles and recurring
 activities, and kids mark tasks done to earn stars. Stars climb a rocket toward a daily
-goal, feed streak bonuses, and are spent in a Star Shop. Two mini-apps (Focus timer, Days
-learning game) award bonus stars into the same jar.
+goal, feed streak bonuses, and are spent in a Star Shop. Focus, Days, Cafe, and Read & Feed award
+bonus stars into the same jar.
 
 ## Audience (v1)
 **Your own family first** — a personal PWA installed on your household's iPad(s), not
@@ -28,6 +28,9 @@ publicly distributed yet. Architecture keeps the door open to internal beta / pu
   count goes up immediately.
 - As a **kid**, I run a Focus mission or play the Days game to earn bonus stars.
 - As a **kid**, I spend my stars in the Star Shop on treats, unlocks, and big rewards.
+- As a **family**, we pool stars into shared goals — several at once — and see who
+  contributed what; a parent confirms the real-world reward once we've saved enough.
+- As a **family**, we can see everything we've redeemed from the Star Shop and what it cost.
 - As a **family**, our state syncs across our devices in real time.
 
 ## Implementation decisions (see spec for detail)

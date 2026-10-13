@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { useFamily } from '../contexts/FamilyContext'
+import { useStarLedger } from '../contexts/StarLedgerContext'
 import { usePersistentState } from '../lib/storage'
 import { toggleCompletionIn } from '../lib/completions'
 import { todayIso } from '../lib/date'
+import { starsSpentBy } from '../lib/ledger'
 import {
   availableStars,
   earnedForChildOnDay,
@@ -13,15 +15,14 @@ import {
   progressPercent,
   starGoalForDay,
   streakBonus,
+  walletBalance as deriveWalletBalance,
 } from '../lib/stars'
 import type { Completion, DayOfWeek } from '../types'
 
 interface StarStats {
-  // Interim local ledger — incrementally updated counters, not a SQL view. Superseded
-  // by a derived Supabase view in BAK-141 (see foundation spec's "derived, never
-  // stored" rule); `available` below is already computed correctly today.
+  /** Lifetime earned. Spending is deliberately NOT here — it derives from
+   * StarLedgerContext's append-only spend list, so earned and spent cannot drift apart. */
   totalStarsEarned: number
-  totalStarsSpent: number
   /** date (YYYY-MM-DD) -> that day's most recent progress %, so streaks survive reload. */
   completionHistory: Record<string, number>
   /** Dates that have ever been credited a streak bonus — permanent, so toggling a task
@@ -38,7 +39,6 @@ interface StarStats {
 
 const INITIAL_STATS: StarStats = {
   totalStarsEarned: 0,
-  totalStarsSpent: 0,
   completionHistory: {},
   streakAwardedDates: {},
   currentStreak: 0,
@@ -96,6 +96,7 @@ function applyDayOutcome(
  */
 export function useStars() {
   const { activities, completions, toggleCompletion: familyToggle } = useFamily()
+  const { totalSpent, spends } = useStarLedger()
   const [stats, setStats] = usePersistentState<StarStats>('st_star_stats', INITIAL_STATS)
 
   // Mirrors FamilyContext's completions, but advanced SYNCHRONOUSLY inside
@@ -184,22 +185,32 @@ export function useStars() {
     [activities, setStats],
   )
 
-  /** Blocks the spend and returns false if the balance is insufficient. */
-  const spendStars = useCallback(
-    (cost: number): boolean => {
-      if (availableStars(stats.totalStarsEarned, stats.totalStarsSpent) < cost) return false
-      setStats((prev) => ({ ...prev, totalStarsSpent: prev.totalStarsSpent + cost }))
-      return true
-    },
-    [stats, setStats],
+  /**
+   * Affordability guard only — it does NOT record the spend. Callers write the actual row
+   * through StarLedgerContext (`addPurchase` / `addPledge` / `addCareSpend`), which is what
+   * moves the balance. Named `canAfford` rather than `spendStars` so any unconverted caller
+   * is a typecheck error instead of a silent free spend.
+   */
+  const canAfford = useCallback(
+    (cost: number): boolean => availableStars(stats.totalStarsEarned, totalSpent) >= cost,
+    [stats.totalStarsEarned, totalSpent],
   )
+
+  const walletBalance = useCallback(
+    (childId: string) => deriveWalletBalance(childId, activities, completions, stats.bonusByDate, spends),
+    [activities, completions, spends, stats.bonusByDate],
+  )
+
+  const spentBy = useCallback((childId: string) => starsSpentBy(spends, childId), [spends])
 
   return {
     statsFor,
     toggleTaskCompletion,
     addBonusStars,
-    spendStars,
-    available: availableStars(stats.totalStarsEarned, stats.totalStarsSpent),
+    canAfford,
+    walletBalance,
+    spentBy,
+    available: availableStars(stats.totalStarsEarned, totalSpent),
     totalStarsEarned: stats.totalStarsEarned,
     currentStreak: stats.currentStreak,
     longestStreak: stats.longestStreak,

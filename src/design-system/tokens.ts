@@ -1,6 +1,6 @@
-// Fixed Comic Book palette for JS/SVG consumers (mirrors the @theme tokens in
-// src/styles/global.css). Components that need a colour value in JS — e.g. SVG fills,
-// computed strokes — read it from here. Tailwind utilities read it from @theme.
+// Design tokens. MC = Cozy Pixel Workshop / Mechanical Companions, the app skin.
+// CB remains as legacy constants for unused comic primitives. It is not the app skin.
+// Mirrored in src/styles/global.css @theme for Tailwind utilities.
 
 export const CB = {
   ink: '#15110d',
@@ -25,3 +25,23 @@ export const CB_BLOCKS = { morning: CB.yellow, afternoon: CB.green, bedtime: CB.
 /** Comic Book structural invariants. */
 export const CB_BORDER = `3.5px solid ${CB.ink}`
 export const CB_SHADOW = `5px 5px 0 0 ${CB.ink}`
+
+/** Mechanical Companions / cozy pixel palette (Gearwolf sheet + parchment UI). */
+export const MC = {
+  ink: '#1a2332',
+  paper: '#f4ecd8',
+  paperHi: '#faf6ee',
+  mute: '#6b7280',
+  gold: '#c9a227',
+  core: '#3ecff0',
+  night: '#2d3a5c',
+  warm: '#e8dcc4',
+} as const
+
+export type MCColor = keyof typeof MC
+
+export const MC_BLOCKS = { morning: '#e8d49a', afternoon: '#a8d4b8', bedtime: '#b8a8d8' } as const
+
+/** Soft UI chrome — replaces hard comic ink on Quests. */
+export const MC_BORDER = `2px solid ${MC.ink}`
+export const MC_SHADOW = `0 4px 12px rgba(26, 35, 50, 0.12)`

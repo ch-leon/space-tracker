@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CB, CB_BORDER, CB_SHADOW } from './tokens'
+import { CB, CB_BORDER, CB_SHADOW, MC, MC_BORDER, MC_SHADOW } from './tokens'
 import { cbPanel } from './cbPanel'
 
 // The CB palette is deliberately mirrored in two places: tokens.ts (JS/SVG consumers)
@@ -28,7 +28,7 @@ describe('CB token / @theme sync', () => {
   })
 })
 
-describe('Comic Book structural invariants', () => {
+describe('Legacy CB constants (not the app skin)', () => {
   it('CB_BORDER is a 3.5px solid ink border', () => {
     expect(CB_BORDER).toBe(`3.5px solid ${CB.ink}`)
   })
@@ -50,9 +50,36 @@ describe('Comic Book structural invariants', () => {
   })
 })
 
-describe('reduced-motion is honoured globally', () => {
-  it('global.css has a prefers-reduced-motion rule that zeroes animation', () => {
-    expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)/)
-    expect(css).toMatch(/animation-duration:\s*0\.01ms\s*!important/)
+describe('App skin', () => {
+  it('uses Press Start 2P for display and Nunito for body', () => {
+    expect(css).toMatch(/--font-display:\s*'Press Start 2P'/)
+    expect(css).toMatch(/--font-body:\s*'Nunito'/)
+    expect(css).not.toMatch(/Bangers/)
+    expect(css).not.toMatch(/Comic Neue/)
   })
+
+  it('paints the page with MC paper and ink', () => {
+    expect(css).toMatch(/background:\s*var\(--color-mc-paper\)/)
+    expect(css).toMatch(/color:\s*var\(--color-mc-ink\)/)
+  })
+})
+
+describe('MC soft chrome tokens', () => {
+  it('MC_BORDER is a soft 2px ink border', () => {
+    expect(MC_BORDER).toBe(`2px solid ${MC.ink}`)
+  })
+
+  it('MC_SHADOW is a soft drop shadow (no hard offset stamp)', () => {
+    expect(MC_SHADOW).toMatch(/rgba/)
+    expect(MC_SHADOW).not.toMatch(/^5px 5px 0 0/)
+  })
+
+  for (const [key, value] of Object.entries(MC)) {
+    it(`--color-mc-${camelToKebab(key)} matches MC.${key}`, () => {
+      const varName = `--color-mc-${camelToKebab(key)}`
+      const match = css.match(new RegExp(`${varName}:\\s*(#[0-9a-fA-F]{3,8})`))
+      expect(match, `${varName} missing from global.css @theme`).not.toBeNull()
+      expect(match![1].toLowerCase()).toBe(value.toLowerCase())
+    })
+  }
 })

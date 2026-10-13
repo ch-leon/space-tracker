@@ -1,0 +1,76 @@
+{
+  "contractVersion": 2,
+  "runId": "PP-1-run-1",
+  "dispatchId": "PP-1:e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d",
+  "attempt": 1,
+  "ticket": {
+    "id": "PP-1",
+    "notionUrl": "https://www.notion.so/space-tracker-work-item-pp-1",
+    "title": "Observable outcome",
+    "version": "e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d"
+  },
+  "run": {
+    "runId": "PP-1-run-1",
+    "workItemId": "PP-1",
+    "packetVersion": "e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d",
+    "requestedProvider": "Cursor",
+    "actualProvider": "Cursor",
+    "executionTarget": "managed-cloud",
+    "model": "cursor-composer-fixture",
+    "sessionId": "cursor-session-fixture-1",
+    "attempt": 1,
+    "claimedAt": "2026-09-05T00:59:00.000Z",
+    "startedAt": "2026-09-05T01:00:00.000Z",
+    "finishedAt": "2026-09-05T01:30:00.000Z",
+    "workspace": ".worktrees/pp-1-observable-outcome",
+    "branch": "leon/pp-1-observable-outcome",
+    "baseCommit": "1111111111111111111111111111111111111111",
+    "headCommit": "2222222222222222222222222222222222222222",
+    "changedFiles": ["docs/example.md"],
+    "idempotencyKey": "PP-1:/Users/leoncreed-baker/Documents/Cavehole/Space tracker/.worktrees/pp-executor-adapters-v2-claude/e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6dttempt-1",
+    "summary": "Cursor delivered the approved documentation change and recorded independent verification."
+  },
+  "implementer": {
+    "id": "cursor-implementer-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/cursor-implementer-fixture"
+  },
+  "verifier": {
+    "id": "cursor-verifier-fixture",
+    "provider": "Cursor",
+    "runUrl": "https://cursor.com/runs/cursor-verifier-fixture"
+  },
+  "git": {
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "branch": "leon/pp-1-observable-outcome",
+    "baseCommit": "1111111111111111111111111111111111111111",
+    "headCommit": "2222222222222222222222222222222222222222",
+    "mergeCommit": "3333333333333333333333333333333333333333",
+    "prUrl": "https://github.com/ch-leon/space-tracker/pull/1"
+  },
+  "checks": [
+    {"name": "delivery:check", "status": "PASS", "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-delivery-check"},
+    {"name": "typecheck", "status": "PASS", "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-typecheck"},
+    {"name": "lint", "status": "PASS", "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-lint"},
+    {"name": "test", "status": "PASS", "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-test"},
+    {"name": "build", "status": "PASS", "url": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-build"}
+  ],
+  "acceptanceCriteria": [
+    {
+      "id": "AC-1",
+      "status": "PASS",
+      "method": "Automated",
+      "expectedEvidence": "Exit 0 and changed-file list",
+      "evidenceUrl": "https://github.com/ch-leon/space-tracker/actions/runs/fixture-test",
+      "evidence": {"Automated": {"command": "git diff --check", "exit": 0, "outputSummary": "Exit 0 and changed-file list", "artifactSha256": null}}
+    }
+  ],
+  "deployment": {"environment": "Local", "status": "not-required", "url": null, "commit": null},
+  "smoke": {"environment": "Local", "status": "not-required", "url": null, "evidence": null},
+  "rollback": {"status": "not-required", "undoPath": "Revert the documentation commit", "evidence": null},
+  "failure": null,
+  "failureFingerprint": null,
+  "status": "Passed",
+  "startedAt": "2026-09-05T01:00:00.000Z",
+  "finishedAt": "2026-09-05T01:30:00.000Z"
+}

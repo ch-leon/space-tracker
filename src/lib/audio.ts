@@ -6,13 +6,20 @@ type Cue = 'pop' | 'unpop' | 'whoosh' | 'coin' | 'tick' | 'fanfare' | 'tada' | '
 
 let ctx: AudioContext | null = null
 
-function getCtx(): AudioContext | null {
+/** The app's one AudioContext — shared with clips.ts so iOS has a single context to unlock. */
+export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null
   const Ctor =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctor) return null
   if (!ctx) ctx = new Ctor()
-  if (ctx.state === 'suspended') void ctx.resume()
+  // Resume unless running or closed: Safari also reports a non-standard 'interrupted' state. The call
+  // stays synchronous because iOS only unlocks audio inside the tap that triggers it. A rejected
+  // resume (e.g. autoplay policy) is swallowed so it can't surface as an unhandled rejection.
+  if (ctx.state !== 'running' && ctx.state !== 'closed') {
+    const resumed = ctx.resume()
+    if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {})
+  }
   return ctx
 }
 
@@ -82,7 +89,7 @@ export const CBSound = {
   enabled: true,
   play(cue: Cue): void {
     if (!this.enabled) return
-    const ac = getCtx()
+    const ac = getAudioContext()
     if (!ac) return
     cues[cue](ac)
   },

@@ -1,29 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
-import { useViewport } from '../../hooks/useViewport'
-import { dateForDayInWeek, dowOf } from '../../lib/date'
+import { useCreature } from '../../hooks/useCreature'
+import { CBSound } from '../../lib/audio'
+import { dateForDayInWeek, todayIso } from '../../lib/date'
+import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
-import { CB, CBCaption, cbPanel } from '../../design-system'
+import { usePersistentState } from '../../lib/storage'
+import { MC, mcPanel } from '../../design-system'
+import { SEED_CREATURES } from '../../data/seed'
+import { clipFor, speciesFor } from '../creature/species'
 import { DayPicker } from './DayPicker'
 import { CrewFilter } from './CrewFilter'
 import { ChapterStrip } from './ChapterStrip'
-import { RocketRail } from './RocketRail'
-import { HeroBanner } from './HeroBanner'
+import { MissionStrip } from './MissionStrip'
 import { Celebration } from './Celebration'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import type { Activity, TimeBlock } from '../../types'
-
-const DAY_NAMES: Record<string, string> = {
-  Mon: 'MONDAY',
-  Tue: 'TUESDAY',
-  Wed: 'WEDNESDAY',
-  Thu: 'THURSDAY',
-  Fri: 'FRIDAY',
-  Sat: 'SATURDAY',
-  Sun: 'SUNDAY',
-}
 
 const BLOCKS: { block: TimeBlock; label: string }[] = [
   { block: 'MORNING', label: 'MORNING' },
@@ -31,19 +25,20 @@ const BLOCKS: { block: TimeBlock; label: string }[] = [
   { block: 'BEDTIME', label: 'BEDTIME' },
 ]
 
+/** Demo species for seed kids until they adopt — keeps the rail lively without writing st_creatures. */
+const DEMO_SPECIES: Record<string, string> = Object.fromEntries(SEED_CREATURES.map((c) => [c.childId, c.speciesKey]))
+
 export function QuestsPage() {
   const { activities, children: crew, completions, isComplete, saveActivity, deleteActivity } = useFamily()
   const { selectedDay, setSelectedDay, filterChild, setFilterChild, parentMode } = useAppSettings()
   const stars = useStars()
-  const { phone } = useViewport()
+  const { creatureFor } = useCreature()
 
   const [activityModal, setActivityModal] = useState<{ open: boolean; editing?: Activity }>({ open: false })
 
   const date = useMemo(() => dateForDayInWeek(selectedDay), [selectedDay])
 
-  // When a crew filter is active, the whole scoreboard (jar tally + rocket) scopes to
-  // that child's own tasks + bonus stars — not the family aggregate — matching the
-  // "<Name>'s jar" label. `statsFor`'s optional childId does this scoping for us.
+  // When a crew filter is active, progress scopes to that child's own tasks.
   const dayStats = stars.statsFor(selectedDay, date, filterChild ?? undefined)
 
   const boardActivities = useMemo(
@@ -51,90 +46,156 @@ export function QuestsPage() {
     [activities, selectedDay, filterChild],
   )
 
-  // The day's one "hero" panel — the last bedtime task, a positional rule (not tied to
-  // any specific activity id) so it holds up for any user-created board.
-  const bedtimeTasks = boardActivities.filter((a) => a.timeBlock === 'BEDTIME' && a.type === 'TASK')
-  const heroActivityId = bedtimeTasks.at(-1)?.id
-
   const [celebrationDismissedFor, setCelebrationDismissedFor] = useState<string | null>(null)
-  const showCelebration = dayStats.pct >= 100 && celebrationDismissedFor !== date
+  const [landingReady, setLandingReady] = useState(false)
+  const dismissKey = `${date}:${filterChild ?? 'all'}`
+  const showCelebration = landingReady && celebrationDismissedFor !== dismissKey
+
+  // Lucky-day reveal: the stamp's slap-in + coin cue play once, the first time TODAY is
+  // seen while it's lucky — a parent browsing ahead to a later lucky day (via the day
+  // picker) sees the static stamp only, so they don't spend that day's own moment early.
+  // `revealFor` is state the effect itself sets — computing luckyReveal straight from
+  // `dayStats.lucky && !luckySeen.includes(date)` would flip false on the very next
+  // render (the same effect adds `date` to luckySeen), dropping the slap mid-animation.
+  const [luckySeen, setLuckySeen] = usePersistentState<string[]>('st_lucky_seen', [])
+  const [revealFor, setRevealFor] = useState<string | null>(null)
+  const luckyRevealedRef = useRef<Set<string>>(new Set())
+  const luckyReveal = revealFor === date
+
+  useEffect(() => {
+    if (!dayStats.lucky || date !== todayIso()) return
+    if (luckySeen.includes(date) || luckyRevealedRef.current.has(date)) return
+    luckyRevealedRef.current.add(date)
+    CBSound.play('coin')
+    setRevealFor(date)
+    setLuckySeen((prev) => (prev.includes(date) ? prev : [...prev, date]))
+    // luckySeen/setLuckySeen intentionally excluded: this must fire once per date/lucky
+    // transition, not re-run when luckySeen itself changes (the ref guard is the source
+    // of truth for "already revealed this date" within this session).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, dayStats.lucky])
 
   const filteredChild = filterChild ? crew.find((c) => c.id === filterChild) : undefined
 
+  const speciesKeyFor = (childId: string) =>
+    creatureFor(childId)?.speciesKey ?? DEMO_SPECIES[childId] ?? 'gearwolf'
+
+  const companionFor = (childId: string) => {
+    const species = speciesFor(speciesKeyFor(childId))
+    return {
+      idle: clipFor(species, 'idle'),
+      celebrate: clipFor(species, 'celebrate'),
+      emoji: species.emoji,
+    }
+  }
+
+  const railTravelers = useMemo(() => {
+    const kids = filteredChild ? [filteredChild] : crew
+    return kids.map((child) => ({
+      child,
+      speciesKey: speciesKeyFor(child.id),
+      pct: stars.statsFor(selectedDay, date, child.id).pct,
+    }))
+    // speciesKeyFor closes over creatureFor; list identity is enough for memo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredChild, crew, creatureFor, stars, selectedDay, date])
+
+  useEffect(() => {
+    if (dayStats.pct < 100 || celebrationDismissedFor === dismissKey) {
+      setLandingReady(false)
+      return
+    }
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) {
+      setLandingReady(true)
+      return
+    }
+    const id = window.setTimeout(() => setLandingReady(true), LANDING_BEAT_MS)
+    return () => window.clearTimeout(id)
+  }, [dayStats.pct, dismissKey, celebrationDismissedFor])
+
+  const stripRef = useRef<HTMLElement>(null)
+
   return (
-    <div className={phone ? '' : 'flex items-start gap-4'}>
-      <div className="min-w-0 flex-1">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <DayPicker selected={selectedDay} onSelect={setSelectedDay} />
-          <CrewFilter
-            crew={crew}
-            filterChild={filterChild}
-            onSelect={setFilterChild}
-            starsFor={(childId) => stars.statsFor(selectedDay, date, childId).earned}
-          />
-        </div>
-
-        {phone && <HeroBanner pct={dayStats.pct} earned={dayStats.earned} goal={dayStats.goal} />}
-
-        <div className="relative overflow-hidden" style={cbPanel({ background: CB.blue, padding: 20 })}>
-          <CBCaption rot={-1.5}>
-            {filteredChild
-              ? `${filteredChild.name.toUpperCase()}'S JAR`
-              : selectedDay === dowOf()
-                ? "TODAY'S MISSION!"
-                : `${DAY_NAMES[selectedDay]}'S MISSION!`}
-          </CBCaption>
-          <p className="mt-3 font-body text-sm font-bold text-white">
-            ★ {dayStats.earned} / {dayStats.goal} stars{dayStats.lucky ? ' — LUCKY DAY! ✨' : ''}
-          </p>
-        </div>
-
-        {boardActivities.length === 0 ? (
-          <div className="mt-6 text-center" style={cbPanel({ padding: 32, background: CB.paperHi })}>
-            <p className="font-display text-2xl">A BLANK PAGE!</p>
-            <p className="mt-1 font-body text-sm text-cb-mute">No quests for this day yet.</p>
-            {parentMode && (
-              <button
-                type="button"
-                onClick={() => setActivityModal({ open: true, editing: undefined })}
-                className="mt-3 border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display"
-              >
-                + WRITE PANEL ONE!
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            {BLOCKS.map(({ block, label }) => (
-              <ChapterStrip
-                key={block}
-                label={label}
-                timeBlock={block}
-                activities={boardActivities.filter((a) => a.timeBlock === block)}
-                crew={crew}
-                counts={blockTaskCounts(activities, completions, selectedDay, date, block, filterChild ?? undefined)}
-                isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
-                onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
-                heroActivityId={block === 'BEDTIME' ? heroActivityId : undefined}
-                onEditActivity={parentMode ? (a) => setActivityModal({ open: true, editing: a }) : undefined}
-              />
-            ))}
-            {parentMode && (
-              <button
-                type="button"
-                onClick={() => setActivityModal({ open: true, editing: undefined })}
-                className="mt-6 w-full border-[3px] border-dashed border-cb-ink py-3 font-display text-cb-mute"
-              >
-                TO BE CONTINUED… ADD A PANEL!
-              </button>
-            )}
-          </>
-        )}
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <DayPicker selected={selectedDay} onSelect={setSelectedDay} />
+        <CrewFilter
+          crew={crew}
+          filterChild={filterChild}
+          onSelect={setFilterChild}
+          companionFor={companionFor}
+        />
       </div>
 
-      {!phone && <RocketRail pct={dayStats.pct} earned={dayStats.earned} goal={dayStats.goal} />}
+      {boardActivities.length === 0 ? (
+        <div className="mt-6 text-center" style={mcPanel({ padding: 32 })}>
+          <p className="font-display text-2xl" style={{ color: MC.ink }}>
+            A BLANK PAGE!
+          </p>
+          <p className="mt-1 font-body text-sm" style={{ color: MC.mute }}>
+            No quests for this day yet.
+          </p>
+          {parentMode && (
+            <button
+              type="button"
+              onClick={() => setActivityModal({ open: true, editing: undefined })}
+              className="mt-3 rounded-xl px-4 py-2 font-display"
+              style={{ border: `2px solid ${MC.ink}`, background: MC.gold, color: MC.ink }}
+            >
+              + WRITE PANEL ONE!
+            </button>
+          )}
+        </div>
+      ) : (
+        <>
+          {BLOCKS.map(({ block, label }) => (
+            <ChapterStrip
+              key={block}
+              label={label}
+              timeBlock={block}
+              activities={boardActivities.filter((a) => a.timeBlock === block)}
+              crew={crew}
+              counts={blockTaskCounts(activities, completions, selectedDay, date, block, filterChild ?? undefined)}
+              isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
+              onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}
+              onEditActivity={parentMode ? (a) => setActivityModal({ open: true, editing: a }) : undefined}
+              companionFor={companionFor}
+            />
+          ))}
+          {parentMode && (
+            <button
+              type="button"
+              onClick={() => setActivityModal({ open: true, editing: undefined })}
+              className="mt-6 w-full rounded-xl py-3 font-display"
+              style={{ border: `2px dashed ${MC.ink}`, color: MC.mute }}
+            >
+              TO BE CONTINUED… ADD A PANEL!
+            </button>
+          )}
+        </>
+      )}
 
-      {showCelebration && <Celebration onDismiss={() => setCelebrationDismissedFor(date)} />}
+      <div className="mt-6">
+        <MissionStrip
+          ref={stripRef}
+          selectedDay={selectedDay}
+          filteredChild={filteredChild}
+          travelers={railTravelers}
+          stats={{ pct: dayStats.pct, lucky: dayStats.lucky }}
+          luckyReveal={luckyReveal}
+        />
+      </div>
+
+      {showCelebration && (
+        <Celebration
+          crew={filteredChild ? [filteredChild] : crew}
+          onDismiss={() => setCelebrationDismissedFor(dismissKey)}
+        />
+      )}
 
       <ActivityModal
         open={activityModal.open}

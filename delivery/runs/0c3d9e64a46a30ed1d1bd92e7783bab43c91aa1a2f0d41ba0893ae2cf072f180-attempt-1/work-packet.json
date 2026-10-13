@@ -1,0 +1,111 @@
+{
+  "contractVersion": 1,
+  "ticket": {
+    "id": "PP-12",
+    "notionUrl": "https://app.notion.com/p/3e00870d4c4481f8a5bafd0e4c64f898",
+    "title": "Implement Climb fight resolution (C2)",
+    "status": "Ready",
+    "authorizedBy": "2bcd872b-594c-8194-b178-000244937be2",
+    "authorizedAt": "2026-09-20T07:21:00.000Z",
+    "version": "0c3d9e64a46a30ed1d1bd92e7783bab43c91aa1a2f0d41ba0893ae2cf072f180"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "5695c1607ff85ea2b90a4319acb8dcc0e5ebd188",
+    "killSwitch": false
+  },
+  "delivery": {
+    "executor": "Cursor",
+    "environment": "Local",
+    "risk": "Medium",
+    "attempt": 1,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert only the C2 implementation commit for the active attempt and retain its delivery evidence. No data rollback is required.",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "Ship pure TypeScript Climb fight resolution on Local: startFight, affordability checks, card play with Core spend and effect resolution, quiz resolution for card/titan/hope, end-turn wild act with hope handling, and scaleWild minimums — all covered by failing-then-passing unit tests.",
+    "context": "C2 adds combat only on top of Done PP-9 Climb C1 foundations already on main under src/lib/climb. Follow GitHub issue 31 and the pinned Climb design specification plus slice-1 ticket plan without redesigning product decisions or numeric constants. Exact-path intent.inScope applies. Required git branch for this attempt-1 delivery is exactly leon/pp-12-climb-c2-fight-resolution (ticket id PP-12 normalises by stripping a leading pp- after lowercasing; never leon/pp-PP-12-…).",
+    "inScope": [
+      "src/lib/climb/combat.ts",
+      "src/lib/climb/combat.test.ts"
+    ],
+    "outOfScope": [
+      "NG-1 — No run reducer, content catalogs, React views, routes, persistence hooks, speech, or Creature-page integration.",
+      "NG-2 — No C3–C14 scope from the slice-1 ticket plan.",
+      "NG-3 — No remote service wiring, schema evolution, privileged material handling, or live-environment changes.",
+      "NG-4 — No edits outside the in-scope allowlist except required delivery evidence paths if mandated at Ready.",
+      "NG-5 — No Code Heroes or other projects.",
+      "NG-6 — No relic, snack, or shop combat paths (explicitly excluded by C2 definition)."
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "Playing an affordable card reduces Cores by its cost and applies declared effects; unaffordable play is a no-op or explicit refuse with unchanged Core count.",
+        "method": "Automated",
+        "verification": "npx vitest run src/lib/climb/combat.test.ts covers spend and refuse cases.",
+        "expectedEvidence": "PASS lines naming spend and refuse cases; exit 0."
+      },
+      {
+        "id": "AC-2",
+        "result": "Block absorbs then resets on the hero turn; Weak times 0.75 and Vulnerable times 1.5 apply and tick down.",
+        "method": "Automated",
+        "verification": "combat.test.ts asserts absorb/reset and status multipliers/ticks.",
+        "expectedEvidence": "PASS assertions for block and status cases."
+      },
+      {
+        "id": "AC-3",
+        "result": "Wild intents cycle in pattern order; scaleWild yields configured HP and damage minimums from C1 config.",
+        "method": "Automated",
+        "verification": "combat tests for intent cycle and scaleWild floors.",
+        "expectedEvidence": "PASS lines for pattern order and minimums."
+      },
+      {
+        "id": "AC-4",
+        "result": "Titan quiz correct applies Vulnerable 2, wrong no change; at 0 Hearts with hopes left enter quiz kind hope; hope correct restores Hearts per config and decrements hope then starts a new turn; hope wrong or no hopes yields defeat; last wild down yields victory.",
+        "method": "Automated",
+        "verification": "combat tests for titan quiz, hope correct/wrong, victory.",
+        "expectedEvidence": "PASS for each named case."
+      },
+      {
+        "id": "AC-5",
+        "result": "Draw reshuffles discard when empty; hand never exceeds hand cap from config.",
+        "method": "Automated",
+        "verification": "combat tests for reshuffle and cap.",
+        "expectedEvidence": "PASS assertions."
+      },
+      {
+        "id": "AC-6",
+        "result": "Required Local checks exit 0 on the implementation head: npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build.",
+        "method": "Automated",
+        "verification": "Run the five commands on a clean checkout of the PR head.",
+        "expectedEvidence": "Exit codes 0 and command summaries or CI URL."
+      },
+      {
+        "id": "AC-7",
+        "result": "A fresh independent verifier checks the exact packet, base and head commits, file allowlist (exact paths), acceptance evidence, and command results and returns PASS.",
+        "method": "Automated",
+        "verification": "Validate the committed verification artifact against the immutable packet and exact verifier head.",
+        "expectedEvidence": "An append-only verification.json from a separate Cursor run records every AC and an overall PASS, and the verification validator exits 0 with no scope_mismatch."
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://github.com/ch-leon/space-tracker/blob/4de1ff965187cedc077834615d51eb749b10b008/docs/superpowers/specs/2026-09-09-climb-mini-app-design.md",
+        "version": "4de1ff965187cedc077834615d51eb749b10b008"
+      },
+      {
+        "url": "https://github.com/ch-leon/space-tracker/issues/31",
+        "version": "body-sha256:80ece4a886f22a138242e4630eb9eb4a2b5086e5e42c8084427983f0324e07e9"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/4de1ff965187cedc077834615d51eb749b10b008/docs/superpowers/plans/2026-09-09-climb-slice-1-tickets.md",
+    "workflowCommit": "5695c1607ff85ea2b90a4319acb8dcc0e5ebd188"
+  },
+  "dispatchId": "PP-12:0c3d9e64a46a30ed1d1bd92e7783bab43c91aa1a2f0d41ba0893ae2cf072f180"
+}

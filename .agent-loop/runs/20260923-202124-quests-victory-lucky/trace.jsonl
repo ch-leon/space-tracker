@@ -1,0 +1,9 @@
+{"time":"2026-09-23T10:21:24Z","event":"run_started","detail":"Quests track Q2/Q3 (#77/#78); worktree quests-polish-gh77-78; branch leon/gh-77-78-quests-victory-lucky off c2cacfc; npm ci exit 0"}
+{"time":"2026-09-23T11:46:29Z","event":"implemented","issues":"#77 #78","detail":"Q2 bb7bbd7 authored-clip fallback + MC victory sparkles · Q3 589d9d6 lucky stamp + coin reveal (+ goal rounding, later reverted); sonnet implementer in isolated worktree"}
+{"time":"2026-09-23T11:46:29Z","event":"review_completed","axis":"spec","blocking":3,"detail":"round 1 BLOCKED: B1 slap cancelled by seen-marking re-render; B2 sparkles clumped (linear hashStr); B3 goal rounding moved the 100%/streak threshold with no displayed goal (out of #78 scope)"}
+{"time":"2026-09-23T11:46:29Z","event":"fix_applied","sha":"e0e31cc","detail":"B1 latched reveal + today-only gate; B2 mixHash; B3 reverted stars.ts/test byte-for-byte to main; manifest drift test added"}
+{"time":"2026-09-23T11:46:29Z","event":"review_completed","axis":"spec","blocking":0,"detail":"round 2 PASS (probes: slap persists across rerender/filter, coin once under StrictMode, sparkles spread in 5 contexts, drift test fails on mutation)"}
+{"time":"2026-09-23T11:46:29Z","event":"fix_applied","sha":"33c1e3b","detail":"drift test resolves manifests from the test file + asserts shipped packs found (reviewer non-blocking)"}
+{"time":"2026-09-23T11:46:29Z","event":"check_run","name":"delivery:check|typecheck|lint|test|build","status":"passed","detail":"orchestrator worktree at 33c1e3b: 53 files / 456 tests"}
+{"time":"2026-09-23T11:46:35Z","event":"pr_created","url":"https://github.com/ch-leon/space-tracker/pull/89"}
+{"time":"2026-09-23T11:46:35Z","event":"held","reason":"merge_policy MERGE_BLOCKED autonomy_disabled (project.yml auto_merge_enabled:false)","risk":"medium"}

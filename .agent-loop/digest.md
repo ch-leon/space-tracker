@@ -4,6 +4,45 @@ Append-only log of merges and holds. Each entry carries an undo line.
 
 ---
 
+## 2026-09-24 — 20260923-202124-quests-victory-lucky — **MERGED** (medium)
+- **PR:** https://github.com/ch-leon/space-tracker/pull/89 → squashed to `main` as `0883790`.
+- **Gate:** Leon said "merge" in chat (2026-09-24) — the deterministic gate was `MERGE_BLOCKED autonomy_disabled`
+  (project.yml kill switch); no outward actions; risk medium, no panel.
+- **Scope:** #77 victory idle audit — gearwolf dropped to the 🐺 emoji at 100% because `celebrate.png` was never
+  painted → species `authored` list + idle fallback (locked to `manifest.json` by a drift test), MC.warm victory panel
+  (ad-hoc hex removed), six `mixHash` gold sparkles, proven to persist after the Celebration dismiss. #78 lucky-day
+  `LUCKY DAY!` stamp on any lucky date; slap + `coin` once, today only (`st_lucky_seen`). "Friendly goal" bullet N/A
+  (no goal numeral rendered since the MC reskin; rounding only moved the streak threshold) — Leon's call if wanted.
+- **Checks:** delivery:check / typecheck / lint / test 53 files·456 / build all exit 0; CI Verify + delivery-verification
+  SUCCESS. Fresh review round 1 BLOCKED (slap cancelled by seen-marking re-render; sparkles clumped; goal rounding out
+  of scope) → fixed/reverted → round 2 PASS.
+- **Owed:** iPad look at the MC.warm tint (1.15:1) and whether `coin` plays on a cold launch.
+- **Undo:** `git revert 0883790`.
+
+## 2026-09-24 — 20260923-202124-focus-pre-reader-polish — **MERGED** (medium)
+- **PR:** https://github.com/ch-leon/space-tracker/pull/88 → squashed to `main` as `92fe2df`.
+- **Gate:** Leon said "merge" in chat (2026-09-24); gate was `MERGE_BLOCKED autonomy_disabled`; no outward actions.
+- **Scope:** #79 comic mode panels (⚡🛸🌙🦸, per-mode CB colour, `★N` burst, box-shadow selection ring) · #80 rocket
+  wake fill (`scaleX`, progressbar role) · #81 completion star stamp + per-child pilot celebrate · #82 read-only
+  companion buddy beside the clock. Review round 1 BLOCKED on two real bugs measured in a browser (wake track's
+  `overflow-hidden` clipped the rocket to 11%; celebrate signal followed the selected pilot → false burst on hand-over)
+  → fixed with regression tests → round 2 PASS.
+- **Checks:** all five required exit 0; test 53 files·459; CI SUCCESS ×2.
+- **Owed:** iPad portrait look at the 8px selection ring against neighbouring panels.
+- **Undo:** `git revert 92fe2df`.
+
+## 2026-09-24 — 20260923-201411-days-pre-reader-polish — **MERGED** (medium)
+- **PR:** https://github.com/ch-leon/space-tracker/pull/87 → squashed to `main` as `54c8e04`.
+- **Gate:** Leon said "merge" in chat (2026-09-24); gate was `MERGE_BLOCKED autonomy_disabled`; no outward actions.
+- **Scope:** #83 spoken day names (pick / place / lift / win) · #84 sticker seasons (CLASSIC/SPACE/AUTUMN/BIRTHDAY,
+  AU-autumn month table, Family HQ parent override `st_sticker_season`) · #85 first-win Time Explorer postcard, quiet
+  replay · #86 once-per-child voice tutorial (flag burnt on `onstart`, mute defers/cuts) · lands the C7 speech wrapper
+  `src/lib/speech.ts` (#36). Review round 1 BLOCKED (mute did not stop in-flight speech) → fixed → round 2 PASS.
+- **Checks:** all five required exit 0; test 55 files·492; CI SUCCESS ×2. Stale draft PR #25 will now conflict on
+  `AppSettingsContext.tsx`.
+- **Owed:** iPad by-ear check on a production build (tutorial once per child, day names, mute mid-sentence).
+- **Undo:** `git revert 54c8e04`.
+
 ## 2026-07-01 · BAK-120 · Skeleton + design system — **HELD (checks_failed)**
 
 - **PR:** https://github.com/ch-leon/space-tracker/pull/1 (branch `leon/bak-120-1-skeleton-design-system`)
@@ -322,3 +361,35 @@ Append-only log of merges and holds. Each entry carries an undo line.
 - **Follow-ups:** reward pools are append-only (index-derived) until BAK-141 persists
   resolved souvenir keys; log/seen-list compaction folds into BAK-141.
 - **Undo:** `git revert ee49e00`.
+
+## 2026-08-12 · (no Linear issue) · Quests Mission Strip — home screen rework — **MERGED**
+
+- **PR:** https://github.com/ch-leon/space-tracker/pull/18 → squashed to `main` as `aae77df`.
+- **Gate:** `MERGE_ALLOWED` (medium — src/ + docs/ paths only, no data-model/persistence
+  change, stars.ts/ledger untouched; fresh-context review round 2 PASS). No outward actions.
+- **Scope:** Leon's Direction A + "go bigger": one animated **MissionStrip** (parallax
+  starfield, milestone planets, rocket with flame/exhaust/bob, crew avatars riding as
+  passengers, landing at 100%) replaces all three progress surfaces (mission-jar banner,
+  RocketRail, HeroBanner — deleted). New `lib/journey.ts` (TDD) + `mixHash` in lib/hash.
+  **CBAvatar** animated sprite avatars (idle/celebrate, static fallback until Leon's art;
+  `/sprites` gallery section added) rendered through CBCrewDot app-wide. Card chrome diet:
+  uniform grid, mosaic/`auto-rows-fr`/#N badges/oversized bursts removed (fixes the
+  half-empty hardcoded bedtime hero card + sibling row inflation, both measured); crew
+  buttons gained accessible names; DayPicker slimmed.
+- **Measured:** boxes above the fold 58 → 31 (desktop); mobile first-card 485px → 342px;
+  progress readout now renders exactly once.
+- **Checks:** ✅ CI (self-hosted) + local typecheck · lint · test (381) · build. Live
+  browser-verified desktop+mobile: rocket flight on completion, crew-filter solo ride,
+  100% landing + celebration, no sibling card inflation.
+- **Review:** round 1 **BLOCKED** on two real bugs invisible to jsdom (cb-rocket-bob
+  animating the CSS `translate` property cancelled the rocket's Tailwind-translate
+  centering — different position under reduced motion; starfield degenerate from linear
+  hashStr + signed shifts — near layer 100% off-panel). Fixed in `852dced` with regression
+  tests; round 2 PASS with independent node + browser repro. 4 non-blocking findings also
+  taken (planet double-shift, phantom whoosh on day/filter switch, caption-accurate
+  aria-label, CBAvatar probe cache + celebrate guard).
+- **Follow-ups (minor, open):** screen readers announce the caption twice (region name =
+  visible text); mobile first-card 342px vs ~250px aspiration (would need merging control
+  rows — declined for kid tap targets); avatar/rocket sprite art is Leon's (drop sheets at
+  `public/sprites/avatars/<childId>/`, conventions in the /sprites gallery).
+- **Undo:** `git revert aae77df`.

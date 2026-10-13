@@ -1,11 +1,9 @@
-import type { ReactNode } from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FamilyHqPage } from './FamilyHqPage'
-import { AuthProvider } from '../../contexts/AuthContext'
-import { FamilyProvider } from '../../contexts/FamilyContext'
-import { AppSettingsProvider, useAppSettings } from '../../contexts/AppSettingsContext'
+import { AppProviders } from '../../contexts/AppProviders'
+import { useAppSettings } from '../../contexts/AppSettingsContext'
 import type { Activity, Child } from '../../types'
 
 const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
@@ -34,17 +32,10 @@ function Harness() {
 }
 
 function renderPage() {
-  const Providers = ({ children }: { children: ReactNode }) => (
-    <AuthProvider>
-      <FamilyProvider>
-        <AppSettingsProvider>{children}</AppSettingsProvider>
-      </FamilyProvider>
-    </AuthProvider>
-  )
   return render(
-    <Providers>
+    <AppProviders>
       <Harness />
-    </Providers>,
+    </AppProviders>,
   )
 }
 
@@ -140,7 +131,39 @@ describe('FamilyHqPage', () => {
     await user.click(screen.getByRole('button', { name: /focus/i }))
     await user.click(screen.getByRole('button', { name: /days/i }))
     await user.click(screen.getByRole('button', { name: /creature/i }))
+    await user.click(screen.getByRole('button', { name: /cafe/i }))
+    await user.click(screen.getByRole('button', { name: /📖 read/i }))
     // Now only Quests remains enabled — its toggle must refuse to disable.
     expect(screen.getByRole('button', { name: /quests/i })).toBeDisabled()
+  })
+
+  it('days stickers: buttons are disabled without parent mode', async () => {
+    seed()
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('tab', { name: 'MINI-APPS' }))
+    const group = screen.getByRole('group', { name: 'Days stickers' })
+    for (const button of within(group).getAllByRole('button')) {
+      expect(button).toBeDisabled()
+    }
+  })
+
+  it('days stickers: AUTO is pressed by default, and a parent can switch to SPACE (persisted)', async () => {
+    seed()
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('tab', { name: 'MINI-APPS' }))
+    const group = screen.getByRole('group', { name: 'Days stickers' })
+    expect(within(group).getByRole('button', { name: /auto/i })).toHaveAttribute('aria-pressed', 'true')
+
+    enterParentMode()
+    const spaceButton = within(group).getByRole('button', { name: /^🪐 SPACE$/ })
+    await user.click(spaceButton)
+
+    expect(spaceButton).toHaveAttribute('aria-pressed', 'true')
+    expect(within(group).getByRole('button', { name: /auto/i })).toHaveAttribute('aria-pressed', 'false')
+    expect(JSON.parse(localStorage.getItem('st_sticker_season')!)).toBe('space')
   })
 })

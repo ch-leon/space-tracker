@@ -54,12 +54,45 @@ export interface BonusStarEvent {
   meta?: string
 }
 
-export interface Purchase {
+/** A big shared prize the family saves toward together. Progress is the sum of its pledges. */
+export interface FamilyGoal {
   id: string
-  rewardId: string
+  title: string
+  description?: string
+  icon: string
   cost: number
-  date: string
+  /** ISO timestamp. */
+  createdAt: string
+  /** Stamped when a parent taps WE DID IT — also the archive marker. */
+  redeemedAt?: string
 }
+
+/** Derived from `redeemedAt` + the pledge total. Never stored. */
+export type GoalStatus = 'ACTIVE' | 'REACHED' | 'REDEEMED'
+
+export type SpendKind = 'PURCHASE' | 'PLEDGE' | 'CARE'
+
+/**
+ * Append-only. Every way a star leaves the bank, in ONE list — so `totalSpent` is the sum
+ * of a single collection and a future spend kind cannot be silently left out of it.
+ */
+export interface StarSpend {
+  id: string
+  kind: SpendKind
+  /** PURCHASE -> rewardId · PLEDGE -> goalId · CARE -> CareAction. */
+  refId: string
+  cost: number
+  /** YYYY-MM-DD. */
+  date: string
+  /**
+   * Hero who paid. New Shop PURCHASE rows and PLEDGE rows set this.
+   * Historical spends may omit it; those rows stay unattributed.
+   */
+  childId?: string
+}
+
+/** A PLEDGE-kind spend, with `childId` narrowed to always-present. */
+export type Pledge = StarSpend & { kind: 'PLEDGE'; childId: string }
 
 export type CareAction = 'feed' | 'clean' | 'train'
 
@@ -131,4 +164,9 @@ export interface DailyVariety {
   bonusMultiplier: number
 }
 
-export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature'
+export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature' | 'cafe' | 'read'
+
+/** Days "Time Explorer" sticker sets — registry in src/features/days/dayStickers.ts. */
+export type StickerSetId = 'classic' | 'space' | 'autumn' | 'birthday'
+/** Parent setting: `auto` follows the calendar month; an id pins one set. */
+export type StickerSeason = 'auto' | StickerSetId

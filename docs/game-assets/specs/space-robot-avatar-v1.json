@@ -1,0 +1,68 @@
+{
+  "master_asset_id": "space-robot-style-master-v1",
+  "representative_asset_id": "space-robot-avatar-v1",
+  "assets": [
+    {
+      "id": "space-robot-style-master-v1",
+      "family": "space-robot",
+      "kind": "reference",
+      "logical_size": [
+        96,
+        96
+      ],
+      "output_path": "processed/space-robot-style-master-v1.png",
+      "project_destination": "work/game-assets/library/space-robot-style-master-v1.png",
+      "prompt": "Create one friendly retro boxy space robot character for a kid-facing comic-book family routine game. Show a centered, front-facing, full-body neutral pose with a large readable silhouette, short sturdy limbs, a square torso, and a simple expressive face screen. Use crisp chunky pixel art, a restrained 16-colour feel, neutral silver and graphite metal, an off-white face screen, thick near-black comic ink outlines in #15110d, and clearly separated uncoloured accent panels for future recolouring. No text, logo, cast shadow, scenery, glow, gradients, tiny clutter, extra characters, or cropped parts. Put the robot alone on a perfectly flat solid #ff00ff magenta background, with no magenta anywhere on the robot and generous clear space on every side. Compose for deterministic reduction to an exact 96 by 96 transparent avatar.",
+      "processing": {
+        "chroma_key": "#ff00ff",
+        "padding": 4,
+        "max_palette": 24
+      },
+      "qa_requirements": {
+        "expected_alpha": "required",
+        "edge_policy": "transparent-padding",
+        "human_review_required": [
+          "identity",
+          "style",
+          "silhouette",
+          "readability-at-96px",
+          "transparency"
+        ]
+      }
+    },
+    {
+      "id": "space-robot-avatar-v1",
+      "family": "space-robot",
+      "kind": "sprite",
+      "logical_size": [
+        96,
+        96
+      ],
+      "output_path": "processed/space-robot-v1.png",
+      "project_destination": "public/assets/avatars/space-robot-v1.png",
+      "prompt": "Create one friendly retro boxy space robot character for a kid-facing comic-book family routine game. Show a centered, front-facing, full-body neutral pose with a large readable silhouette, short sturdy limbs, a square torso, and a simple expressive face screen. Use crisp chunky pixel art, a restrained 16-colour feel, neutral silver and graphite metal, an off-white face screen, thick near-black comic ink outlines in #15110d, and clearly separated uncoloured accent panels for future recolouring. No text, logo, cast shadow, scenery, glow, gradients, tiny clutter, extra characters, or cropped parts. Put the robot alone on a perfectly flat solid #ff00ff magenta background, with no magenta anywhere on the robot and generous clear space on every side. Compose for deterministic reduction to an exact 96 by 96 transparent avatar.",
+      "processing": {
+        "chroma_key": "#ff00ff",
+        "padding": 4,
+        "max_palette": 24
+      },
+      "qa_requirements": {
+        "expected_alpha": "required",
+        "edge_policy": "transparent-padding",
+        "human_review_required": [
+          "identity",
+          "style",
+          "silhouette",
+          "readability-at-96px",
+          "transparency"
+        ]
+      },
+      "load_mode": "image",
+      "integration_target": "src/data/avatars.ts",
+      "catalog_key": "robot",
+      "decorative": false,
+      "semantic_role": "selectable-child-avatar",
+      "accessible_label": "Space Robot avatar"
+    }
+  ]
+}

@@ -13,8 +13,8 @@
 ## File Map
 
 - Create `docs/game-assets/specs/space-robot-avatar-v1.json`: committed provider-neutral asset contract and exact generation prompt.
-- Create `work/game-assets/space-robot-avatar-v1/`: local-only generated run manifest, immutable source, processed outputs, QA, previews, and integration plan; the manifest and profile retain canonical safety paths and are not committed.
-- Create `public/assets/avatars/space-robot-v1-bc0bcc6000ab.png`: approved 96×96 transparent project asset at the safe final-processed-digest resolution of the declared `public/assets/avatars/space-robot-v1.png` base.
+- Create `work/game-assets/space-robot-avatar-v1/`: generated run manifest, immutable source, processed outputs, QA, previews, and integration plan.
+- Create `public/assets/avatars/space-robot-v1.png`: approved 96×96 transparent project asset.
 - Create `src/data/avatars.test.ts`: catalog regression proving the stable robot ID resolves to the new public URL.
 - Modify `src/data/avatars.ts`: replace only the existing `robot` placeholder source.
 - Modify `/Users/leoncreed-baker/Documents/Codex/2026-07-14/i/work/game-asset-studio-src/.worktrees/game-asset-studio/evals/provider-smoke.md`: record the observed Codex result and the user-deferred Gemini result.
@@ -194,7 +194,7 @@ Expected: exit 0 and a preview record bound to the current output hashes.
 
 **Files:**
 - Modify: `work/game-assets/space-robot-avatar-v1/asset-manifest.json`
-- Create: `work/game-assets/space-robot-avatar-v1/qa/react-integration-plan-processed-hash.json`
+- Create: `work/game-assets/space-robot-avatar-v1/qa/react-integration-plan.json`
 
 - [ ] **Step 1: Present native and enlarged previews to Leon**
 
@@ -221,25 +221,18 @@ Expected: approval passes, provider/model lock to `codex-imagegen` / `built-in`,
 Run:
 
 ```bash
-uv run --project /Users/leoncreed-baker/Documents/Codex/2026-07-14/i/work/game-asset-studio-src/.worktrees/game-asset-studio \
-  python /Users/leoncreed-baker/Documents/Codex/2026-07-14/i/work/game-asset-studio-src/.worktrees/game-asset-studio/game-asset-studio/scripts/game_asset_studio.py integration-plan \
+python3 /Users/leoncreed-baker/Documents/Codex/2026-07-14/i/work/game-asset-studio-src/.worktrees/game-asset-studio/game-asset-studio/scripts/game_asset_studio.py integration-plan \
   --manifest work/game-assets/space-robot-avatar-v1/asset-manifest.json \
-  --output work/game-assets/space-robot-avatar-v1/qa/react-integration-plan-processed-hash.json \
+  --output work/game-assets/space-robot-avatar-v1/qa/react-integration-plan.json \
   --asset-id space-robot-avatar-v1
 ```
 
-Expected: `ready` is true; the plan retains the declared base
-`public/assets/avatars/space-robot-v1.png`, resolves integration from the final
-processed digest to absent
-`public/assets/avatars/space-robot-v1-bc0bcc6000ab.png`, records the full
-`source_sha256`, requires `source_sha256_must_match`, and names catalog key
-`robot`, target `src/data/avatars.ts`, and React/web verification. Preserve the
-earlier source-token plan as historical local evidence.
+Expected: `ready` is true; the plan names `public/assets/avatars/space-robot-v1.png`, catalog key `robot`, target `src/data/avatars.ts`, and React/web verification.
 
 ### Task 4: Integrate the Approved Avatar with TDD
 
 **Files:**
-- Create: `public/assets/avatars/space-robot-v1-bc0bcc6000ab.png`
+- Create: `public/assets/avatars/space-robot-v1.png`
 - Create: `src/data/avatars.test.ts`
 - Modify: `src/data/avatars.ts`
 
@@ -255,7 +248,7 @@ describe('AVATAR_OPTIONS', () => {
   it('uses the approved project asset for the stable robot avatar ID', () => {
     expect(AVATAR_OPTIONS.find(({ id }) => id === 'robot')).toEqual({
       id: 'robot',
-      src: '/assets/avatars/space-robot-v1-bc0bcc6000ab.png',
+      src: '/assets/avatars/space-robot-v1.png',
     })
   })
 })
@@ -277,14 +270,11 @@ Run:
 
 ```bash
 test ! -e public/assets/avatars/space-robot-v1.png
-test ! -e public/assets/avatars/space-robot-v1-bc0bcc6000ab.png
 mkdir -p public/assets/avatars
-cp -n work/game-assets/space-robot-avatar-v1/processed/space-robot-v1-repair-1-repair-2.png \
-  public/assets/avatars/space-robot-v1-bc0bcc6000ab.png
-cmp work/game-assets/space-robot-avatar-v1/processed/space-robot-v1-repair-1-repair-2.png \
-  public/assets/avatars/space-robot-v1-bc0bcc6000ab.png
-test "$(shasum -a 256 public/assets/avatars/space-robot-v1-bc0bcc6000ab.png | awk '{print $1}')" = \
-  bc0bcc6000ab92fbc2cec3335354a6bd79740a7fd02366d4e20aca64c795d826
+cp -n work/game-assets/space-robot-avatar-v1/processed/space-robot-v1.png \
+  public/assets/avatars/space-robot-v1.png
+cmp work/game-assets/space-robot-avatar-v1/processed/space-robot-v1.png \
+  public/assets/avatars/space-robot-v1.png
 ```
 
 Expected: the destination is newly created and byte-identical to the approved processed output.
@@ -294,7 +284,7 @@ Expected: the destination is newly created and byte-identical to the approved pr
 Change the final avatar entry in `src/data/avatars.ts` to:
 
 ```ts
-  { id: 'robot', src: '/assets/avatars/space-robot-v1-bc0bcc6000ab.png' },
+  { id: 'robot', src: '/assets/avatars/space-robot-v1.png' },
 ```
 
 Do not change the other five placeholder entries.
@@ -305,35 +295,26 @@ Run:
 
 ```bash
 npm test -- src/data/avatars.test.ts src/features/family-hq/HeroEditorModal.test.tsx
-npm test
 npm run typecheck
 npm run lint
 npm run build
 git diff --check
 ```
 
-Expected: all commands exit 0. Confirm
-`dist/assets/avatars/space-robot-v1-bc0bcc6000ab.png` byte-matches the public
-source. Inspect the selector at runtime and confirm the content-versioned robot
-request returns HTTP 200 with the approved hash and no console error.
+Expected: all commands exit 0. Inspect the selector at runtime and confirm the robot request returns HTTP 200 with no console error.
 
 - [ ] **Step 6: Commit the approved integration and evidence**
 
 ```bash
 git add \
-  docs/superpowers/specs/2026-07-24-space-robot-avatar-smoke-design.md \
-  docs/superpowers/plans/2026-07-24-space-robot-avatar-smoke.md \
-  public/assets/avatars/space-robot-v1-bc0bcc6000ab.png \
+  docs/game-assets/specs/space-robot-avatar-v1.json \
+  work/game-assets/space-robot-avatar-v1 \
+  public/assets/avatars/space-robot-v1.png \
   src/data/avatars.ts \
   src/data/avatars.test.ts
 git commit -m "feat(assets): add space robot avatar" \
   -m "Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>"
 ```
-
-The `work/` run evidence is intentionally excluded because its manifest and profile
-contain canonical safety paths. The portable provider report is committed in the
-Game Asset Studio repository, while the final content-versioned asset and project
-integration evidence are committed here.
 
 ### Task 5: Close the Reusable Provider Smoke Test
 

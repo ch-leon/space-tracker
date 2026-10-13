@@ -1,0 +1,62 @@
+name: Capture verify log
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  capture:
+    name: Capture verify log
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, space-tracker]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run Verify and post the tail
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          {
+            echo "=== npm ci ==="
+            npm ci
+            echo "NPM_CI:$?"
+            echo "=== typecheck ==="
+            npm run typecheck
+            echo "TYPECHECK:$?"
+            echo "=== lint ==="
+            npm run lint
+            echo "LINT:$?"
+            echo "=== test ==="
+            npm test
+            echo "TEST:$?"
+            echo "=== build ==="
+            npm run build
+            echo "BUILD:$?"
+          } > "$RUNNER_TEMP/verify-out.txt" 2>&1
+          tail -c 45000 "$RUNNER_TEMP/verify-out.txt" > "$RUNNER_TEMP/verify-tail.txt"
+          python3 - << 'PY'
+          import json, os, urllib.request
+          tail = open(os.environ["RUNNER_TEMP"] + "/verify-tail.txt", encoding="utf-8", errors="replace").read()
+          body = "Temporary Verify capture:\n\n```\n" + tail[-40000:] + "\n```"
+          data = json.dumps({"body": body}).encode()
+          repo = os.environ["GITHUB_REPOSITORY"]
+          num = os.environ["PR_NUMBER"]
+          req = urllib.request.Request(
+            f"https://api.github.com/repos/{repo}/issues/{num}/comments",
+            data=data,
+            headers={
+              "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+              "X-GitHub-Api-Version": "2022-11-28",
+            },
+          )
+          print(urllib.request.urlopen(req).status)
+          PY

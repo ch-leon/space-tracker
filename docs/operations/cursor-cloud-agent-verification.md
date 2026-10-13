@@ -99,11 +99,11 @@ packet/version with the managed-cloud verification method and authorize it
 `Ready`. That new run must preserve the old PR and attempt history rather than
 rewriting it as attempt 4.
 
-The in-PR evidence path of `delivery-verification` still runs on the approved
-self-hosted Mac (`runs-on: [self-hosted, macOS, space-tracker]`). Packet-only
-pull requests use the external evidence path below, and only that path uses a
-GitHub-hosted runner. An unavailable Mac runner remains a blocker for the
-in-PR path. It is not a reason to run in-PR validation on GitHub-hosted.
+The in-PR evidence path and the external evidence path of `delivery-verification`
+both run on the approved self-hosted Mac (`runs-on: [self-hosted, macOS, space-tracker]`).
+Packet-only pull requests use the external evidence path below, on that same
+self-hosted Mac. An unavailable Mac runner remains a blocker for both paths.
+It is not a reason to run either path on a GitHub-hosted runner.
 
 ## Stop conditions
 
@@ -138,8 +138,9 @@ ambiguous or contradictory detection. There is no waiver and no
    evidence ref, and it must not run on a GitHub-hosted runner.
 2. **External evidence.** The changed set contains exactly one attempt-aware
    `work-packet.json` and does not contain `verification.json` or
-   `retry-context.json`. This path runs only on a GitHub-hosted runner
-   (`ubuntu-latest`). It must not run on the self-hosted Mac runner.
+   `retry-context.json`. This path also runs on the self-hosted Mac
+   (`runs-on: [self-hosted, macOS, space-tracker]`). It must not run on a
+   GitHub-hosted runner.
 
 The external path loads files only from this Git ref, bound to the product
 pull request head, the packet `ticket.version`, and the attempt:
@@ -164,11 +165,13 @@ path loads that ref, checks the sha256 binding, and materializes
 1) to concrete files at
 `delivery/runs/<64-hex-ticket.version>-attempt-<N>/`. It then passes those
 paths to `scripts/delivery/validate-verification.mjs` as `--verification` and,
-when needed, `--retry-context`. Both the in-PR path and the external path set
-`--base-sha` and `--head-sha` to the product pull request base and head. The
-evidence ref's own commit is never passed as the product head. Digest checks
-alone do not pass the gate. The gate passes only when that real validator
-exits 0.
+when needed, `--retry-context`, plus `--external-evidence bound`. Both the
+in-PR path and the external path set `--base-sha` and `--head-sha` to the
+product pull request base and head. The evidence ref's own commit is never
+passed as the product head. Digest checks alone do not pass the gate. The gate
+passes only when that real validator exits 0. On a packet-only tree the bound
+file is not a blob of the product head, so `--external-evidence bound` is what
+lets a structurally valid verification pass.
 
 The gate is fail-closed. It exits non-zero, with no waiver, when external
 evidence is missing, when the product head, ticket version, attempt, or sha256

@@ -1,4 +1,4 @@
-import { CB, type CBSpriteClip } from '../../design-system'
+import { MC, MC_BLOCKS, type CBSpriteClip } from '../../design-system'
 
 /**
  * Static species catalog — starters (first-run picker) + collection unlocks.
@@ -49,7 +49,7 @@ export interface CreatureSpecies {
 
 type FrameMeta = { frameWidth: number; frameHeight: number; frameCount: number }
 
-const MC: FrameMeta = { frameWidth: 128, frameHeight: 128, frameCount: 8 }
+const FRAME: FrameMeta = { frameWidth: 128, frameHeight: 128, frameCount: 8 }
 const LEGACY: FrameMeta = { frameWidth: 32, frameHeight: 32, frameCount: 4 }
 
 function clip(speciesKey: string, name: string, meta: FrameMeta, fps: number): CBSpriteClip {
@@ -90,10 +90,9 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     description: 'Loyal, brave, and full of energy. Loyalty crystal.',
     emoji: '🐺',
     color: '#1E7AD4',
-    clips: careClips('gearwolf', MC),
-    loco: locoClips('gearwolf', MC, ['run']),
-    // Matches public/sprites/gearwolf/manifest.json — only idle + run on disk.
-    // A prior AI provisional 9-clip pack was rejected (soft edges / cell bleed / pose drift).
+    clips: careClips('gearwolf', FRAME),
+    loco: locoClips('gearwolf', FRAME, ['run']),
+    // Matches public/sprites/gearwolf/manifest.json — only idle + run are painted so far.
     authored: ['idle', 'run'],
   },
   {
@@ -101,7 +100,7 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     name: 'Ember',
     description: 'A fiery little hothead with a big heart.',
     emoji: '🔥',
-    color: CB.red,
+    color: MC.night,
     clips: careClips('ember', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
   },
   {
@@ -109,7 +108,7 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     name: 'Splash',
     description: 'A bubbly water sprite who loves bath time.',
     emoji: '💧',
-    color: CB.blue,
+    color: MC.core,
     clips: careClips('splash', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
   },
   {
@@ -117,7 +116,7 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     name: 'Sprout',
     description: 'A leafy pal who grows on you.',
     emoji: '🌱',
-    color: CB.green,
+    color: MC_BLOCKS.afternoon,
     clips: careClips('sprout', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
   },
   {
@@ -125,7 +124,7 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     name: 'Zappy',
     description: 'A crackling spark that never sits still.',
     emoji: '⚡',
-    color: CB.yellow,
+    color: MC.gold,
     clips: careClips('zappy', LEGACY, { idle: 6, eat: 6, clean: 6, train: 6, sleep: 6, celebrate: 6, sad: 6 }),
   },
 ]
@@ -138,8 +137,8 @@ export const COLLECTION_SPECIES: readonly CreatureSpecies[] = [
     description: 'A clockwork saber-tooth. Loyal hunter with an Ember core.',
     emoji: '🐯',
     color: '#E25A1A',
-    clips: careClips('sabertiger', MC),
-    loco: locoClips('sabertiger', MC, LOCO_CLIP_NAMES),
+    clips: careClips('sabertiger', FRAME),
+    loco: locoClips('sabertiger', FRAME, LOCO_CLIP_NAMES),
   },
 ]
 

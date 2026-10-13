@@ -50,30 +50,20 @@ those are enforced by the local pipeline.
 
 ## Outputs and Integration
 
-The asset contract declares this requested base destination:
+The proposed project output is:
 
 - file: `public/assets/avatars/space-robot-v1.png`
-
-Integration resolves that declaration to an absent, content-versioned destination
-without overwriting:
-
-- authoritative file: `public/assets/avatars/space-robot-v1-bc0bcc6000ab.png`
-- runtime URL: `/assets/avatars/space-robot-v1-bc0bcc6000ab.png`
+- runtime URL: `/assets/avatars/space-robot-v1.png`
 - avatar registry entry: the existing `robot` item in `src/data/avatars.ts`
-
-The version token comes from the final processed PNG digest, not the immutable
-provider source. The integration plan also records the full final
-`source_sha256` and requires it to match before the no-overwrite copy.
 
 Generation and processing stop at an approval preview. Until Leon approves the
 rendered robot, the current robot emoji/SVG entry remains unchanged. After approval,
 integration changes only that entry's image source; the other five avatars and all
 creature sprite definitions remain untouched. Rollback is the corresponding one-line
-registry reversal plus removal of the content-versioned PNG.
+registry reversal plus removal of the new PNG.
 
-Both the declared base path and authoritative resolved path must be absent before
-integration. If either exists or becomes unsafe, the workflow fails closed and does
-not overwrite it.
+The output path must be absent before integration. If it exists or becomes unsafe,
+the workflow fails closed and does not overwrite it.
 
 ## Validation and Evidence
 
@@ -85,11 +75,6 @@ The smoke-test record must retain:
 - native-size and enlarged visual previews;
 - Leon's approval or rejection;
 - final integration and verification result.
-
-The live run manifest and project-profile snapshot remain local-only because they
-contain canonical safety paths. Portable provider reporting is committed in the
-workflow's owning repository, while Space Tracker commits the approved final PNG,
-catalog regression, catalog URL, and these portable project documents.
 
 After approval and integration, verify:
 

@@ -6,6 +6,7 @@ import { dowOf, todayIso } from '../../lib/date'
 import { earnedForChildOnDay } from '../../lib/stars'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import { HeroEditorModal } from './HeroEditorModal'
+import { ReadingLevels } from './ReadingLevels'
 import { resolveStickerSet, STICKER_SETS } from '../days/dayStickers'
 import type { Activity, Child, MiniAppId } from '../../types'
 
@@ -16,7 +17,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'miniapps', label: 'MINI-APPS' },
 ]
 
-const MINI_APP_LABELS: Record<MiniAppId, string> = { quests: '🚀 Quests', focus: '⏱️ Focus', days: '🗓️ Days', creature: '🐾 Creature', cafe: '🍔 Cafe' }
+const MINI_APP_LABELS: Record<MiniAppId, string> = { quests: '🚀 Quests', focus: '⏱️ Focus', days: '🗓️ Days', creature: '🐾 Creature', cafe: '🍔 Cafe', read: '📖 Read' }
 
 export function FamilyHqPage() {
   const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =
@@ -223,6 +224,8 @@ export function FamilyHqPage() {
               </button>
             ))}
           </div>
+
+          <ReadingLevels />
         </div>
       )}
 

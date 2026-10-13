@@ -29,12 +29,14 @@
 
   --font-display: 'Press Start 2P', system-ui, sans-serif;
   --font-body: 'Nunito', system-ui, sans-serif;
+  /* Read & Feed letters use Nunito, the body face. */
+  --font-reading: 'Nunito', system-ui, sans-serif;
 
   /* Strong UI easing — built-in `ease`/`ease-out` are too weak for the snap. */
   --ease-cb-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-/* ─── Focus + press feedback (design-system level) ───────────────────────────
+/* ─── Focus + press feedback (design-system level) ─────────────────────────────
    Every focusable gets a core-cyan ring. Press feedback is the baseline
    physicality for a touch-first kid app. */
 :focus-visible {
@@ -217,6 +219,17 @@ body {
     opacity: 0;
     transform: scale(0.96);
   }
+}
+
+/* Read & Feed: a right picture flies up into the companion, who chomps. */
+@keyframes read-gobble {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-140px) scale(0.2); opacity: 0; }
+}
+@keyframes read-chomp {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.12, 0.88); }
+  60% { transform: scale(0.94, 1.06); }
 }
 
 /* Honour reduced-motion globally. */

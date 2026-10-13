@@ -33,7 +33,7 @@ function pressProps(fire: () => void) {
 
 /**
  * The request. Every control is a button that fires on touch (see pressProps). Letters use
- * Andika (`font-reading`). Holding a letter must not open iOS's copy / look-up callout.
+ * Nunito (`font-reading`). Holding a letter must not open iOS's copy / look-up callout.
  */
 export function Sign({ request, lit, onLetter, onWord, onReplay }: SignProps) {
   return (

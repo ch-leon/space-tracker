@@ -80,6 +80,11 @@ polish welcome — replace the file in place; metadata already points at it.
 
 Celebrate / jump / care clips remain missing.
 
+**2026-09-24 — rejected provisional attempt:** AI-generated full-pack strips were tried and
+pulled from `public/sprites/gearwolf/` (soft edges, cell bleed, floating limbs, pose
+drift vs the locked key). Do not re-promote blank generations. Finish clips by editing
+the locked key pose only, then palette-lock and hand-pixel to bible §12 before `ready`.
+
 For each clip:
 
 1. Edit `key-pose-hero-hd.png` (or `key-pose-128.png`) into 8 poses. Same silhouette, same palette, side-right, quadruped.

@@ -1,4 +1,4 @@
-import { CB } from '../design-system/tokens'
+import { MC, MC_BLOCKS } from '../design-system/tokens'
 
 // Placeholder built-in avatars as inline-SVG data URIs. The 6 real avatar PNGs
 // arrive with the Supabase/auth pass; the Hero editor already reads these options.
@@ -13,20 +13,20 @@ export interface AvatarOption {
 }
 
 export const AVATAR_OPTIONS: AvatarOption[] = [
-  { id: 'wizard', src: av(CB.purple, '🧙') },
-  { id: 'fish', src: av(CB.blue, '🐟') },
-  { id: 'cow', src: av(CB.paperHi, '🐄') },
-  { id: 'alien', src: av(CB.green, '👽') },
-  { id: 'dragon', src: av(CB.red, '🐉') },
-  { id: 'robot', src: av(CB.mute, '🤖') },
+  { id: 'wizard', src: av(MC_BLOCKS.bedtime, '🧙') },
+  { id: 'fish', src: av(MC.core, '🐟') },
+  { id: 'cow', src: av(MC.paperHi, '🐄') },
+  { id: 'alien', src: av(MC_BLOCKS.afternoon, '👽') },
+  { id: 'dragon', src: av(MC.gold, '🐉') },
+  { id: 'robot', src: av(MC.mute, '🤖') },
 ]
 
 export const COLOR_OPTIONS: readonly string[] = [
-  CB.blue,
-  CB.red,
-  CB.green,
-  CB.yellow,
-  CB.pink,
-  CB.purple,
-  CB.orange,
+  MC.core,
+  MC.gold,
+  MC.night,
+  MC.warm,
+  MC_BLOCKS.morning,
+  MC_BLOCKS.afternoon,
+  MC_BLOCKS.bedtime,
 ]

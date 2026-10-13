@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { CB, CBBurst, CBConfetti, CBCrewDot, cbPanel, type CrewChild } from '../../design-system'
+import { MC, CBBurst, CBConfetti, CBCrewDot, mcPanel, type CrewChild } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 
 export interface CelebrationProps {
@@ -40,7 +40,7 @@ export function Celebration({ onDismiss, crew }: CelebrationProps) {
       className="cb-overlay-in fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/50"
     >
       <CBConfetti />
-      <div className="cb-pop-in text-center" style={cbPanel({ padding: 32, background: CB.paperHi })}>
+      <div className="cb-pop-in text-center" style={mcPanel({ padding: 32, background: MC.paperHi })}>
         <div className="flex justify-center" data-testid="celebration-crew">
           {crew.map((c, i) => (
             <div
@@ -58,7 +58,7 @@ export function Celebration({ onDismiss, crew }: CelebrationProps) {
           ⭐
         </div>
         <div className="mx-auto mt-1 w-fit">
-          <CBBurst size={110} fill={CB.red} text={'KA-POW!'} fontSize={18} rot={-4} slap />
+          <CBBurst size={110} fill={MC.night} text={'KA-POW!'} fontSize={18} rot={-4} slap />
         </div>
         <button
           ref={closeRef}
@@ -68,11 +68,11 @@ export function Celebration({ onDismiss, crew }: CelebrationProps) {
             onDismiss()
           }}
           aria-label="Close"
-          className="mt-4 border-[3.5px] border-cb-ink bg-cb-yellow px-5 py-3 font-display text-4xl leading-none"
+          className="mt-4 rounded-xl border-2 border-mc-ink bg-mc-gold px-5 py-3 font-display text-4xl leading-none"
         >
           ★
         </button>
-        <p className="mt-2 font-body text-sm font-bold text-cb-mute">or tap anywhere</p>
+        <p className="mt-2 font-body text-sm font-bold text-mc-mute">or tap anywhere</p>
       </div>
     </div>
   )

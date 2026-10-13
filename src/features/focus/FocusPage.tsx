@@ -6,8 +6,7 @@ import { useCreature } from '../../hooks/useCreature'
 import { usePersistentState } from '../../lib/storage'
 import { dowOf, todayIso } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
-import { CB, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBSprite, cbPanel } from '../../design-system'
-import { hashStr } from '../../lib/hash'
+import { MC, MC_BLOCKS, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBSprite, mcPanel } from '../../design-system'
 import { RocketArt } from '../quests/RocketArt'
 import { clipFor, speciesFor } from '../creature/species'
 import { formatClock, MISSION_MODES, type MissionMode } from './modes'
@@ -147,7 +146,7 @@ export function FocusPage() {
               <CBCrewDot
                 child={c}
                 size={44}
-                ring={pilotId === c.id ? CB.yellow : undefined}
+                ring={pilotId === c.id ? MC.gold : undefined}
                 celebrateSignal={wins[c.id] ?? 0}
               />
             </button>
@@ -160,7 +159,6 @@ export function FocusPage() {
         <div className="flex gap-2" role="group" aria-label="Mission">
           {MISSION_MODES.map((m, i) => {
             const selected = modeId === m.id
-            const tilt = (hashStr(m.id) % 5) - 2
             return (
               <button
                 key={m.id}
@@ -170,14 +168,9 @@ export function FocusPage() {
                 aria-label={`${m.label} mission, ${m.minutes} minutes, ${m.stars} stars`}
                 data-mode={m.id}
                 style={{
-                  ...cbPanel({ background: m.color, padding: '10px 6px' }),
-                  transform: `rotate(${tilt}deg)${selected ? ' scale(1.06)' : ''}`,
-                  // A boxShadow ring (not outline) so it never masks the native
-                  // :focus-visible outline; keeps cbPanel's own offset shadow as the
-                  // last layer so the panel doesn't go flat when selected.
-                  boxShadow: selected
-                    ? `0 0 0 4px ${CB.paperHi}, 0 0 0 8px ${CB.ink}, 5px 5px 0 0 ${CB.ink}`
-                    : undefined,
+                  ...mcPanel({ background: m.color, padding: '10px 6px' }),
+                  transform: selected ? 'scale(1.06)' : undefined,
+                  boxShadow: selected ? `0 0 0 3px ${MC.gold}` : undefined,
                   // Only dim unselected modes while idle — once a mission is running,
                   // dimming comes solely from disabled:opacity-40, so the selected
                   // mode never ends up fainter than the ones you can't pick anymore.
@@ -190,14 +183,14 @@ export function FocusPage() {
                 </span>
                 <CBBurst
                   size={40 + i * 6}
-                  fill={CB.paperHi}
-                  textColor={CB.ink}
+                  fill={MC.paperHi}
+                  textColor={MC.ink}
                   text={`★${m.stars}`}
                   fontSize={12 + i}
                   spikes={8 + i * 2}
                   rot={-6 + i * 4}
                 />
-                <span className="text-[10px] tracking-wide text-cb-ink">
+                <span className="text-[10px] tracking-wide text-mc-ink">
                   {m.label} · {m.minutes}m
                 </span>
               </button>
@@ -206,7 +199,7 @@ export function FocusPage() {
         </div>
       </fieldset>
 
-      <div className="relative overflow-hidden text-center" style={cbPanel({ background: CB.blue, padding: 24 })}>
+      <div className="relative overflow-hidden text-center" style={mcPanel({ background: MC.core, padding: 24 })}>
         <div className="flex items-center justify-center gap-4">
           <p className="font-display text-6xl text-white">{formatClock(displayMs)}</p>
           {buddy && buddySpecies && (
@@ -228,8 +221,8 @@ export function FocusPage() {
           )}
         </div>
         <div
-          className="relative mx-auto mt-4 h-4 w-full max-w-xs border-[3px] border-cb-ink"
-          style={{ background: `${CB.paperHi}33` }}
+          className="relative mx-auto mt-4 h-4 w-full max-w-xs rounded-xl border-2 border-mc-ink"
+          style={{ background: `${MC.paperHi}33` }}
           role="progressbar"
           aria-label="Mission progress"
           aria-valuenow={fillPercent}
@@ -247,7 +240,7 @@ export function FocusPage() {
             aria-hidden
             className="absolute inset-y-0 left-0 w-full origin-left"
             style={{
-              background: `linear-gradient(90deg, ${CB.orange}, ${CB.yellow})`,
+              background: `linear-gradient(90deg, ${MC_BLOCKS.morning}, ${MC.gold})`,
               transform: `scaleX(${fill})`,
               transition: 'transform 250ms linear',
             }}
@@ -269,7 +262,7 @@ export function FocusPage() {
 
         {phase === 'done' && pilot && (
           <div className="mt-4 flex flex-col items-center gap-1" data-testid="focus-complete-stamp">
-            <CBBurst size={124} fill={CB.yellow} textColor={CB.ink} text={`★+${mode.stars}`} fontSize={30} rot={-7} spikes={14} slap />
+            <CBBurst size={124} fill={MC.gold} textColor={MC.ink} text={`★+${mode.stars}`} fontSize={30} rot={-7} spikes={14} slap />
             <p className="font-display text-lg text-white">MISSION COMPLETE, {pilot.name.toUpperCase()}!</p>
           </div>
         )}
@@ -280,17 +273,17 @@ export function FocusPage() {
               type="button"
               onClick={launch}
               disabled={!pilotId}
-              className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display disabled:opacity-40 cb-raise"
+              className="rounded-xl border-2 border-mc-ink bg-mc-gold px-6 py-2 font-display disabled:opacity-40 cb-raise"
             >
               🚀 LAUNCH
             </button>
           )}
           {phase === 'running' && (
             <>
-              <button type="button" onClick={pause} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
+              <button type="button" onClick={pause} className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display cb-raise">
                 ⏸ PAUSE
               </button>
-              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
+              <button type="button" onClick={reset} className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display cb-raise">
                 ↺ RESET
               </button>
               {parentMode && (
@@ -298,7 +291,7 @@ export function FocusPage() {
                   type="button"
                   onClick={finish}
                   title="Skip (parent mode demo affordance)"
-                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise"
+                  className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display cb-raise"
                 >
                   ⏩ SKIP
                 </button>
@@ -307,16 +300,16 @@ export function FocusPage() {
           )}
           {phase === 'paused' && (
             <>
-              <button type="button" onClick={resume} className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display cb-raise">
+              <button type="button" onClick={resume} className="rounded-xl border-2 border-mc-ink bg-mc-gold px-4 py-2 font-display cb-raise">
                 ▶ RESUME
               </button>
-              <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display cb-raise">
+              <button type="button" onClick={reset} className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display cb-raise">
                 ↺ RESET
               </button>
             </>
           )}
           {phase === 'done' && (
-            <button type="button" onClick={reset} className="border-[3px] border-cb-ink bg-cb-yellow px-6 py-2 font-display cb-raise">
+            <button type="button" onClick={reset} className="rounded-xl border-2 border-mc-ink bg-mc-gold px-6 py-2 font-display cb-raise">
               🚀 LAUNCH AGAIN
             </button>
           )}
@@ -330,7 +323,7 @@ export function FocusPage() {
             {log.map((entry, i) => {
               const entryPilot = crew.find((c) => c.id === entry.pilotId)
               return (
-                <li key={i} className="font-body text-sm" style={cbPanel({ padding: '8px 12px', background: CB.paperHi })}>
+                <li key={i} className="font-body text-sm" style={mcPanel({ padding: '8px 12px', background: MC.paperHi })}>
                   {entryPilot?.name ?? 'Someone'} · {entry.minutes}m · ★{entry.stars}
                 </li>
               )

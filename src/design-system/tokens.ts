@@ -1,5 +1,5 @@
-// Design tokens. CB = legacy Comic Book (still used outside Quests).
- // MC = Mechanical Companions / cozy pixel (Quests soft chrome + companion accents).
+// Design tokens. MC = Cozy Pixel Workshop / Mechanical Companions, the app skin.
+// CB remains as legacy constants for unused comic primitives. It is not the app skin.
 // Mirrored in src/styles/global.css @theme for Tailwind utilities.
 
 export const CB = {

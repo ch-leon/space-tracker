@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { CB } from '../../design-system'
+import { MC, MC_BLOCKS } from '../../design-system'
 import { AUTO_SET_BY_MONTH, DAY_STICKERS, resolveStickerSet, STICKER_SETS } from './dayStickers'
 import { DAYS } from '../../types'
 
-const CB_ACCENT_COLORS: readonly string[] = [CB.red, CB.orange, CB.yellow, CB.green, CB.blue, CB.purple, CB.pink]
+const MC_ACCENT_COLORS: readonly string[] = [...Object.values(MC), ...Object.values(MC_BLOCKS)]
 
 describe('STICKER_SETS', () => {
   it('has at least 4 sets, classic first, and DAY_STICKERS equals the classic set', () => {
@@ -12,7 +12,7 @@ describe('STICKER_SETS', () => {
     expect(DAY_STICKERS).toEqual(STICKER_SETS[0].stickers)
   })
 
-  it.each(STICKER_SETS.map((s) => [s.id, s] as const))('%s: 7 stickers, all weekdays, unique emojis, CB accent colours', (_id, set) => {
+  it.each(STICKER_SETS.map((s) => [s.id, s] as const))('%s: 7 stickers, all weekdays, unique emojis, MC accent colours', (_id, set) => {
     expect(set.stickers).toHaveLength(7)
     const days = set.stickers.map((s) => s.day)
     expect(new Set(days)).toEqual(new Set(DAYS))
@@ -20,7 +20,7 @@ describe('STICKER_SETS', () => {
     const emojis = set.stickers.map((s) => s.emoji)
     expect(new Set(emojis).size).toBe(emojis.length) // unique emojis within the set
     for (const sticker of set.stickers) {
-      expect(CB_ACCENT_COLORS).toContain(sticker.color)
+      expect(MC_ACCENT_COLORS).toContain(sticker.color)
     }
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatClock, MISSION_MODES } from './modes'
-import { CB } from '../../design-system'
+import { MC, MC_BLOCKS } from '../../design-system'
 
 describe('formatClock', () => {
   it('formats whole minutes', () => {
@@ -38,8 +38,8 @@ describe('mission icons and colors', () => {
     expect(new Set(icons).size).toBe(icons.length)
   })
 
-  it('picks each mode color from the CB accent palette', () => {
-    const allowed = new Set<string>([CB.red, CB.orange, CB.yellow, CB.green, CB.blue, CB.purple, CB.pink])
+  it('picks each mode color from the MC palette', () => {
+    const allowed = new Set<string>([...Object.values(MC), ...Object.values(MC_BLOCKS)])
     for (const m of MISSION_MODES) {
       expect(allowed.has(m.color)).toBe(true)
     }

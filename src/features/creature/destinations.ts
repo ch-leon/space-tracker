@@ -1,4 +1,4 @@
-import { CB } from '../../design-system'
+import { MC, MC_BLOCKS } from '../../design-system'
 import type { Souvenir } from '../../types'
 
 /**
@@ -30,7 +30,7 @@ export const DESTINATIONS: readonly Destination[] = [
     key: 'crystal-caves',
     name: 'Crystal Caves',
     emoji: '💎',
-    color: CB.purple,
+    color: MC_BLOCKS.bedtime,
     durationHours: 2,
     stories: [
       '{name} squeezed through a gap and found a cavern that sang in echoes!',
@@ -51,7 +51,7 @@ export const DESTINATIONS: readonly Destination[] = [
     key: 'comet-fields',
     name: 'Comet Fields',
     emoji: '☄️',
-    color: CB.blue,
+    color: MC.core,
     durationHours: 4,
     stories: [
       '{name} raced a comet and ALMOST won. Rematch tomorrow!',
@@ -72,7 +72,7 @@ export const DESTINATIONS: readonly Destination[] = [
     key: 'robot-bazaar',
     name: 'Robot Bazaar',
     emoji: '🤖',
-    color: CB.orange,
+    color: MC_BLOCKS.morning,
     durationHours: 4,
     stories: [
       '{name} haggled a rusty bot down from twelve bolts to three. Born trader!',
@@ -93,7 +93,7 @@ export const DESTINATIONS: readonly Destination[] = [
     key: 'nebula-reef',
     name: 'Nebula Reef',
     emoji: '🪼',
-    color: CB.pink,
+    color: MC.warm,
     durationHours: 6,
     stories: [
       '{name} swam with cloud-jellyfish through a sea of seven colors.',
@@ -114,7 +114,7 @@ export const DESTINATIONS: readonly Destination[] = [
     key: 'moon-garden',
     name: 'Moon Garden',
     emoji: '🌙',
-    color: CB.yellow,
+    color: MC.gold,
     durationHours: 8,
     stories: [
       '{name} planted a moonflower and it bloomed by morning. Overnight magic!',

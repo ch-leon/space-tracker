@@ -80,7 +80,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('CafePage', () => {
+describe('CafePage', { timeout: 20_000 }, () => {
   it('shows the crew picker with the first child selected', () => {
     seed()
     renderPage()

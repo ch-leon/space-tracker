@@ -132,6 +132,7 @@ describe('FamilyHqPage', () => {
     await user.click(screen.getByRole('button', { name: /days/i }))
     await user.click(screen.getByRole('button', { name: /creature/i }))
     await user.click(screen.getByRole('button', { name: /cafe/i }))
+    await user.click(screen.getByRole('button', { name: /📖 read/i }))
     // Now only Quests remains enabled — its toggle must refuse to disable.
     expect(screen.getByRole('button', { name: /quests/i })).toBeDisabled()
   })

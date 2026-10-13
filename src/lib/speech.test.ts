@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { speak, speechAvailable, stopSpeaking, type SpeechSynthLike } from './speech'
+import { primeSpeech, speak, speechAvailable, stopSpeaking, type SpeechSynthLike } from './speech'
 
 // jsdom has neither SpeechSynthesis nor SpeechSynthesisUtterance — a fake utterance
 // constructor stands in so tests can inspect what would have been spoken.
@@ -7,9 +7,12 @@ class FakeUtterance {
   text: string
   rate = 1
   pitch = 1
+  volume = 1
   lang = ''
   voice: SpeechSynthesisVoice | null = null
   onstart: (() => void) | null = null
+  onend: (() => void) | null = null
+  onerror: (() => void) | null = null
   constructor(text: string) {
     this.text = text
   }
@@ -162,5 +165,75 @@ describe('speak onStart', () => {
     expect(speak('hello', { enabled: false, synth, utteranceCtor, onStart })).toBe(false)
     expect(synth.speak).not.toHaveBeenCalled()
     expect(onStart).not.toHaveBeenCalled()
+  })
+})
+
+describe('speak onEnd', () => {
+  const utteranceCtor = FakeUtterance as unknown as new (text: string) => SpeechSynthesisUtterance
+
+  it('fires onEnd when the utterance ends, not when it is queued', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    expect(speak('hello', { enabled: true, synth, utteranceCtor, onEnd })).toBe(true)
+    expect(onEnd).not.toHaveBeenCalled() // queued, not finished
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onend?.()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires onEnd when the utterance fails (a cancelled one reports an error)', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    speak('hello', { enabled: true, synth, utteranceCtor, onEnd })
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onerror?.()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('fires onEnd once, even when an error is followed by an end', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    speak('hello', { enabled: true, synth, utteranceCtor, onEnd })
+    const queued = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    queued.onerror?.()
+    queued.onend?.()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+  })
+
+  it('never fires onEnd when nothing was queued (the false return is the signal)', () => {
+    const synth = fakeSynth()
+    const onEnd = vi.fn()
+    expect(speak('hello', { enabled: false, synth, utteranceCtor, onEnd })).toBe(false)
+    expect(speak('   ', { enabled: true, synth, utteranceCtor, onEnd })).toBe(false)
+    expect(onEnd).not.toHaveBeenCalled()
+  })
+})
+
+describe('primeSpeech', () => {
+  const utteranceCtor = FakeUtterance as unknown as new (text: string) => SpeechSynthesisUtterance
+
+  it('queues one silent utterance and cancels nothing', () => {
+    const synth = fakeSynth()
+    expect(primeSpeech({ enabled: true, synth, utteranceCtor })).toBe(true)
+    expect(synth.speak).toHaveBeenCalledTimes(1)
+    expect(synth.cancel).not.toHaveBeenCalled()
+    const utterance = synth.speak.mock.calls[0][0] as unknown as FakeUtterance
+    expect(utterance.text).toBe(' ')
+    expect(utterance.volume).toBe(0)
+  })
+
+  it('is a no-op when disabled', () => {
+    const synth = fakeSynth()
+    expect(primeSpeech({ enabled: false, synth, utteranceCtor })).toBe(false)
+    expect(synth.speak).not.toHaveBeenCalled()
+    expect(synth.cancel).not.toHaveBeenCalled()
+  })
+
+  it('is a no-op when speech is unavailable', () => {
+    expect(primeSpeech({ enabled: true, synth: null, utteranceCtor })).toBe(false)
+    expect(primeSpeech({ enabled: true })).toBe(false) // jsdom: no window.speechSynthesis
+    const synth = fakeSynth()
+    expect(primeSpeech({ enabled: true, synth })).toBe(false) // jsdom: no SpeechSynthesisUtterance
+    expect(synth.speak).not.toHaveBeenCalled()
   })
 })

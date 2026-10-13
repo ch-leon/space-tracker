@@ -18,6 +18,9 @@ export interface SpeakOptions {
   /** Fires when the browser actually starts speaking (not merely when queued). Browsers may
    *  silently drop an utterance queued outside a user gesture — use this for one-shot flags. */
   onStart?: () => void
+  /** Fires once when the utterance finishes or fails (a cancelled one reports an error). Never
+   *  fires when nothing was queued: speak() returned false. iOS can drop the event, so cap waits. */
+  onEnd?: () => void
 }
 
 function defaultSynth(): SpeechSynthLike | null {
@@ -68,6 +71,17 @@ export function speak(text: string, opts: SpeakOptions): boolean {
     const onStart = opts.onStart
     utterance.onstart = () => onStart()
   }
+  if (opts.onEnd) {
+    const onEnd = opts.onEnd
+    let ended = false
+    const end = () => {
+      if (ended) return
+      ended = true
+      onEnd()
+    }
+    utterance.onend = end
+    utterance.onerror = end
+  }
 
   const voice = pickVoice(synth.getVoices())
   if (voice) {
@@ -85,4 +99,24 @@ export function speak(text: string, opts: SpeakOptions): boolean {
 export function stopSpeaking(synth?: SpeechSynthLike | null): void {
   const resolved = resolveSynth(synth)
   resolved?.cancel()
+}
+
+/**
+ * Queues a silent utterance. Call it inside a tap: iOS Safari drops the first speak() made
+ * outside a user gesture, and the first word of a game may follow a clip or a pointer-down.
+ * Cancels nothing. Not via speak(), which rejects blank text. Returns true iff it was queued.
+ */
+export function primeSpeech(opts: {
+  enabled: boolean
+  synth?: SpeechSynthLike | null
+  utteranceCtor?: new (text: string) => SpeechSynthesisUtterance
+}): boolean {
+  if (!opts.enabled) return false
+  const synth = resolveSynth(opts.synth)
+  if (!synth || !hasUtteranceCtor(opts.utteranceCtor)) return false
+  const Ctor = opts.utteranceCtor ?? SpeechSynthesisUtterance
+  const utterance = new Ctor(' ')
+  utterance.volume = 0
+  synth.speak(utterance)
+  return true
 }

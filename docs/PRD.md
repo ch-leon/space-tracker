@@ -13,7 +13,7 @@ parchment panels, pixel display type, companion sprites — that kids actually w
 ## Solution
 An iPad-first PWA where a household logs in once, sets up child profiles and recurring
 activities, and kids mark tasks done to earn stars. Stars climb a rocket toward a daily
-goal, feed streak bonuses, and are spent in a Star Shop. Focus, Days, and Cafe award
+goal, feed streak bonuses, and are spent in a Star Shop. Focus, Days, Cafe, and Read & Feed award
 bonus stars into the same jar.
 
 ## Audience (v1)

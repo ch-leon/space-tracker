@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
-/* ─── Comic Book design tokens ───────────────────────────────────────────────
-   The single fixed CB palette. All colour/type comes from here — no ad-hoc hex
-   elsewhere. Mirrored in src/design-system/tokens.ts for JS/SVG consumers. */
+/* ─── Cozy Pixel Workshop / MC design tokens ────────────────────────────────────
+   MC is the app skin. Legacy CB colour variables stay so old class names still
+   resolve, but pages use MC. Mirrored in src/design-system/tokens.ts. */
 @theme {
   --color-cb-ink: #15110d;
   --color-cb-paper: #f5ead2;
@@ -27,35 +27,29 @@
   --color-mc-night: #2d3a5c;
   --color-mc-warm: #e8dcc4;
 
-  --font-display: 'Bangers', system-ui, sans-serif;
-  --font-body: 'Comic Neue', 'Comic Sans MS', cursive;
-  /* Read & Feed letters: single-storey a and g, designed for beginning readers. */
-  --font-reading: 'Andika', 'Comic Neue', system-ui, sans-serif;
+  --font-display: 'Press Start 2P', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, sans-serif;
 
-  /* Strong UI easing — built-in `ease`/`ease-out` are too weak for comic snap. */
+  /* Strong UI easing — built-in `ease`/`ease-out` are too weak for the snap. */
   --ease-cb-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* ─── Focus + press feedback (design-system level) ───────────────────────────
-   The UA hairline ring is invisible next to 3.5px ink borders, so every focusable
-   gets a bold comic ring; yellow variant for controls on ink surfaces. Press
-   feedback is the baseline physicality for a touch-first kid app. */
+   Every focusable gets a core-cyan ring. Press feedback is the baseline
+   physicality for a touch-first kid app. */
 :focus-visible {
-  outline: 3px solid var(--color-cb-blue);
+  outline: 3px solid var(--color-mc-core);
   outline-offset: 2px;
-}
-.bg-cb-ink :focus-visible {
-  outline-color: var(--color-cb-yellow);
 }
 
 /* Interactive elements transition their individual transform properties (translate /
-   scale — Tailwind v4 hover: utilities drive these, and they compose with the inline
-   `transform: rotate()` the comic panels use) plus box-shadow for the hover "pop". */
+   scale — Tailwind v4 hover: utilities drive these) plus box-shadow for the hover lift. */
 a,
 button,
 .cb-interactive,
 .cb-raise,
 .cb-lift,
+.cb-pop,
 .cb-bump {
   transition:
     transform 120ms var(--ease-cb-out),
@@ -67,27 +61,26 @@ button:not(:disabled):active {
   transform: scale(0.97);
 }
 
-/* ─── Hover affordances (pointer devices only) ───────────────────────────────
+/* ─── Hover affordances (pointer devices only) ──────────────────────────────────
    Gated on (hover: hover) so they never fire on touch, where a tap leaves a "stuck"
    hover that reads as broken. These use the standalone `translate` / `scale`
    properties (NOT the `transform` shorthand) so they compose with the inline
    `transform: rotate()` the comic panels carry — Tailwind's translate/scale
    utilities compile to `transform` and would be clobbered by that inline rotation.
 
-   - cb-raise: flat controls lift and gain a hard offset shadow (rise off the page)
-   - cb-lift + cb-pop: already-shadowed comic panels lift and deepen their shadow
-     (shadow is inline via cbPanel(), so the override is deliberately !important)
+   - cb-raise: flat controls lift and gain the soft MC shadow
+   - cb-lift + cb-pop: panels lift; shadow stays the soft MC drop (no ink offset)
    - cb-bump: circular tokens (crew dots) swell slightly */
 @media (hover: hover) and (pointer: fine) {
   .cb-raise:hover:not(:disabled) {
     translate: 0 -2px;
-    box-shadow: 3px 3px 0 0 var(--color-cb-ink);
+    box-shadow: 0 4px 12px rgba(26, 35, 50, 0.12);
   }
   .cb-lift:hover {
     translate: 0 -3px;
   }
   .cb-pop:hover {
-    box-shadow: 7px 7px 0 0 var(--color-cb-ink) !important;
+    box-shadow: 0 4px 12px rgba(26, 35, 50, 0.12) !important;
   }
   .cb-bump:hover:not(:disabled) {
     scale: 1.1;
@@ -99,9 +92,9 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: var(--color-cb-paper);
+  background: var(--color-mc-paper);
   font-family: var(--font-body);
-  color: var(--color-cb-ink);
+  color: var(--color-mc-ink);
 }
 
 #root {
@@ -109,7 +102,7 @@ body {
   min-height: 100vh;
 }
 
-/* ─── Comic Book animations (ported from the prototype) ─────────────────────── */
+/* ─── Comic Book animations (ported from the prototype) ─────────────────── */
 @keyframes cb-slap {
   0% { transform: scale(2.4) rotate(var(--r, -12deg)); opacity: 0; }
   60% { transform: scale(0.88) rotate(var(--r, -12deg)); opacity: 1; }
@@ -204,7 +197,7 @@ body {
   50% { opacity: 1; transform: scale(1.15) rotate(20deg); }
 }
 
-/* ─── Overlay / dialog entrances ─────────────────────────────────────────────
+/* ─── Overlay / dialog entrances ───────────────────────────────────────────
    Mounted-on-open surfaces ease in via @starting-style; exits stay instant
    (deliberate asymmetry: the system snaps, the arrival is softened). */
 .cb-overlay-in {
@@ -224,17 +217,6 @@ body {
     opacity: 0;
     transform: scale(0.96);
   }
-}
-
-/* Read & Feed: a right picture flies up into the companion, who chomps. */
-@keyframes read-gobble {
-  0% { transform: translateY(0) scale(1); opacity: 1; }
-  100% { transform: translateY(-140px) scale(0.2); opacity: 0; }
-}
-@keyframes read-chomp {
-  0%, 100% { transform: scale(1); }
-  30% { transform: scale(1.12, 0.88); }
-  60% { transform: scale(0.94, 1.06); }
 }
 
 /* Honour reduced-motion globally. */

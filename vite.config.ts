@@ -29,6 +29,10 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
+    // The self-hosted Mac is sometimes several times slower than a quiet run.
+    // Cafe shifts already needed more than the 5s default; give the suite the same room.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     // Unit tests always run in local/CI auth mode. Live secrets are for `test:rls` / manual QA.
     env: {
       VITE_SUPABASE_URL: '',

@@ -22,7 +22,7 @@ export interface StarLedgerValue {
   openGoals: FamilyGoal[]
   /** Redeemed goals, newest first — the trophy shelf. */
   redeemedGoals: FamilyGoal[]
-  addPurchase: (rewardId: string, cost: number) => void
+  addPurchase: (rewardId: string, cost: number, childId: string) => void
   addPledge: (goalId: string, childId: string, stars: number) => void
   /** Creature feed/clean/train — keeps care inside the one ledger. */
   addCareSpend: (action: CareAction, cost: number) => void
@@ -95,7 +95,10 @@ export function StarLedgerProvider({ children }: { children: ReactNode }) {
   )
 
   const addPurchase = useCallback(
-    (rewardId: string, cost: number) => append({ kind: 'PURCHASE', refId: rewardId, cost }),
+    (rewardId: string, cost: number, childId: string) => {
+      if (!childId) return
+      append({ kind: 'PURCHASE', refId: rewardId, cost, childId })
+    },
     [append],
   )
 

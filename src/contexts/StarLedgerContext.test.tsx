@@ -48,10 +48,17 @@ describe('StarLedgerProvider', () => {
 
   it('records a purchase and reflects it in totalSpent', () => {
     const { result } = setup()
-    act(() => result.current.addPurchase('movie', 60))
+    act(() => result.current.addPurchase('movie', 60, 'ava'))
     expect(result.current.totalSpent).toBe(60)
     expect(result.current.purchases).toHaveLength(1)
-    expect(result.current.purchases[0]).toMatchObject({ kind: 'PURCHASE', refId: 'movie', cost: 60 })
+    expect(result.current.purchases[0]).toMatchObject({ kind: 'PURCHASE', refId: 'movie', cost: 60, childId: 'ava' })
+  })
+
+  it('refuses a shop purchase that has no acting childId', () => {
+    const { result } = setup()
+    act(() => result.current.addPurchase('movie', 60, ''))
+    expect(result.current.spends).toEqual([])
+    expect(result.current.totalSpent).toBe(0)
   })
 
   it('records a pledge with its hero', () => {
@@ -70,7 +77,7 @@ describe('StarLedgerProvider', () => {
 
   it('sums all three kinds into one total', () => {
     const { result } = setup()
-    act(() => result.current.addPurchase('movie', 60))
+    act(() => result.current.addPurchase('movie', 60, 'kid'))
     act(() => result.current.addPledge('goal1', 'kid', 10))
     act(() => result.current.addCareSpend('train', 3))
     expect(result.current.totalSpent).toBe(73)
@@ -88,7 +95,7 @@ describe('StarLedgerProvider', () => {
 
   it('persists spends across a remount', () => {
     const first = setup()
-    act(() => first.result.current.addPurchase('toy', 200))
+    act(() => first.result.current.addPurchase('toy', 200, 'kid'))
     first.unmount()
     const second = setup()
     expect(second.result.current.totalSpent).toBe(200)
@@ -100,6 +107,7 @@ describe('StarLedgerProvider', () => {
     const { result } = setup()
     expect(result.current.totalSpent).toBe(75)
     expect(result.current.spends.some((s) => s.refId === LEGACY_REF_ID)).toBe(true)
+    expect(result.current.spends.every((s) => s.childId === undefined)).toBe(true)
   })
 
   it('migrates correctly under StrictMode double-invocation', () => {

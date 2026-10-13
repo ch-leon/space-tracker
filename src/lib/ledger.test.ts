@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StarSpend } from '../types'
-import { LEGACY_REF_ID, migrateLegacySpends, pledgesOf, spendsOfKind, sumSpends } from './ledger'
+import { LEGACY_REF_ID, migrateLegacySpends, pledgesOf, spendsOfKind, starsSpentBy, sumSpends } from './ledger'
 
 const spend = (over: Partial<StarSpend> = {}): StarSpend => ({
   id: 's1',
@@ -46,6 +46,30 @@ describe('pledgesOf', () => {
       spend({ id: 'c', kind: 'PLEDGE', cost: 5 }),
     ]
     expect(pledgesOf(spends).map((p) => p.id)).toEqual(['a'])
+  })
+})
+
+describe('starsSpentBy', () => {
+  it('sums only spends attributed to that child', () => {
+    const spends = [
+      spend({ id: 'a', kind: 'PURCHASE', cost: 10, childId: 'ava' }),
+      spend({ id: 'b', kind: 'PURCHASE', cost: 4, childId: 'ben' }),
+      spend({ id: 'c', kind: 'PLEDGE', cost: 3, childId: 'ava' }),
+      spend({ id: 'd', kind: 'CARE', cost: 100 }),
+    ]
+    expect(starsSpentBy(spends, 'ava')).toBe(13)
+    expect(starsSpentBy(spends, 'ben')).toBe(4)
+    expect(starsSpentBy(spends, 'sam')).toBe(0)
+  })
+
+  it('leaves a spend with no childId unattributed and does not rewrite it', () => {
+    const historical = spend({ id: 'old', kind: 'PURCHASE', refId: 'movie', cost: 40, date: '2026-01-01' })
+    const spends = [historical]
+    const before = JSON.stringify(spends)
+    expect(historical.childId).toBeUndefined()
+    expect(starsSpentBy(spends, 'ava')).toBe(0)
+    expect(JSON.stringify(spends)).toBe(before)
+    expect(spends[0]).toEqual({ id: 'old', kind: 'PURCHASE', refId: 'movie', cost: 40, date: '2026-01-01' })
   })
 })
 

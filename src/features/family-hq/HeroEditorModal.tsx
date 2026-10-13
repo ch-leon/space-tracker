@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CB, CBDialog, cbPanel } from '../../design-system'
+import { MC, CBDialog, mcPanel } from '../../design-system'
 import { AVATAR_OPTIONS, COLOR_OPTIONS } from '../../data/avatars'
 import type { Child } from '../../types'
 
@@ -30,7 +30,7 @@ export function HeroEditorModal({ open, initial, onSave, onClose }: HeroEditorMo
   return (
     <CBDialog open={open} label={initial ? 'Edit hero' : 'New hero'} onClose={onClose} panelClassName="my-8 w-full max-w-md">
       {(close) => (
-        <div style={cbPanel({ padding: 24, background: CB.paperHi })}>
+        <div style={mcPanel({ padding: 24, background: MC.paperHi })}>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -53,7 +53,7 @@ export function HeroEditorModal({ open, initial, onSave, onClose }: HeroEditorMo
               ref={nameInputRef}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+              className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
             />
 
             <fieldset className="mt-3">
@@ -66,7 +66,7 @@ export function HeroEditorModal({ open, initial, onSave, onClose }: HeroEditorMo
                     onClick={() => setAvatar(a.src)}
                     aria-pressed={avatar === a.src}
                     aria-label={a.id}
-                    className={`h-12 w-12 overflow-hidden rounded-full border-[3px] ${avatar === a.src ? 'border-cb-ink' : 'border-transparent'}`}
+                    className={`h-12 w-12 overflow-hidden rounded-full border-2 ${avatar === a.src ? 'border-mc-ink' : 'border-transparent'}`}
                   >
                     <img src={a.src} alt="" className="h-full w-full object-cover" />
                   </button>
@@ -84,7 +84,7 @@ export function HeroEditorModal({ open, initial, onSave, onClose }: HeroEditorMo
                     onClick={() => setColor(c)}
                     aria-pressed={color === c}
                     aria-label={c}
-                    className={`h-8 w-8 rounded-full border-[3px] ${color === c ? 'border-cb-ink' : 'border-transparent'}`}
+                    className={`h-8 w-8 rounded-full border-2 ${color === c ? 'border-mc-ink' : 'border-transparent'}`}
                     style={{ background: c }}
                   />
                 ))}
@@ -92,16 +92,16 @@ export function HeroEditorModal({ open, initial, onSave, onClose }: HeroEditorMo
             </fieldset>
 
             {error && (
-              <p role="alert" className="mt-3 font-body text-sm font-bold text-cb-red">
+              <p role="alert" className="mt-3 font-body text-sm font-bold text-mc-night">
                 {error}
               </p>
             )}
 
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={close} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={close} className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display">
                 CANCEL
               </button>
-              <button type="submit" className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display">
+              <button type="submit" className="rounded-xl border-2 border-mc-ink bg-mc-gold px-4 py-2 font-display">
                 SAVE
               </button>
             </div>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import packetFixture from "../fixtures/valid-work-packet.json" with { type: "json" };
+import packetV2Fixture from "../fixtures/valid-v2-work-packet.json" with { type: "json" };
 import verificationFixture from "../fixtures/valid-verification.json" with { type: "json" };
 import failVerificationFixture from "../fixtures/valid-fail-verification.json" with { type: "json" };
 import previewVerificationFixture from "../fixtures/valid-preview-verification.json" with { type: "json" };
@@ -72,6 +73,26 @@ test("valid Local PASS verifier artifact has the exact v1 schema", () => {
     "implementer", "nextAction", "packetPath", "prUrl", "repository", "requiredChecks",
     "riskReview", "ticket", "verdict", "verifier",
   ]);
+});
+
+test("v2 verifier artifacts require their own execution target while v1 stays exact", () => {
+  const packet = clone(packetV2Fixture);
+  const valid = clone(verificationFixture);
+  refreshIdentity(valid, packet);
+  valid.executionTarget = "managed-cloud";
+  assertValid(valid, packet);
+
+  const missing = clone(valid);
+  delete missing.executionTarget;
+  assertInvalid(missing, packet);
+
+  const unsupported = clone(valid);
+  unsupported.executionTarget = "remote-control";
+  assertInvalid(unsupported, packet);
+
+  const v1Extra = clone(verificationFixture);
+  v1Extra.executionTarget = "managed-cloud";
+  assertInvalid(v1Extra, packetFixture);
 });
 
 test("Preview PASS permits only a post-merge deferred Live criterion", () => {

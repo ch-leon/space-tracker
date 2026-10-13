@@ -1,0 +1,127 @@
+{
+  "contractVersion": 1,
+  "dispatchId": "PP-13:1096ef2a319e2d6a42f880e539f5182213d119e5d1a7ed27e177a148df256b57",
+  "ticket": {
+    "id": "PP-13",
+    "notionUrl": "https://app.notion.com/p/3e00870d4c4481e0b5a4fad5625a23aa",
+    "title": "Implement per-child wallets for Shop spend (Option A follow-on)",
+    "status": "Ready",
+    "authorizedBy": "2bcd872b-594c-8194-b178-000244937be2",
+    "authorizedAt": "2026-09-24T01:41:35.000Z",
+    "version": "1096ef2a319e2d6a42f880e539f5182213d119e5d1a7ed27e177a148df256b57"
+  },
+  "project": {
+    "name": "Space Tracker",
+    "notionUrl": "https://app.notion.com/p/3a70870d4c4481ad818df915d7c0f4ac",
+    "repository": "https://github.com/ch-leon/space-tracker",
+    "baseBranch": "main",
+    "baseCommit": "613456d54bf2e1d0bdad6c735c08f373aae26cc0",
+    "killSwitch": false
+  },
+  "delivery": {
+    "executor": "Cursor",
+    "environment": "Local",
+    "risk": "Medium",
+    "attempt": 2,
+    "retryLimit": 2,
+    "rollbackPolicy": "Revert only the wallet and Shop allowlist implementation commit(s) for the active attempt and retain delivery evidence. Leave historical decision docs intact. No Local data rewrite of unattributed spends.",
+    "costLimit": null
+  },
+  "intent": {
+    "outcome": "Make Option A real for the smallest shippable Local slice: each child has a derived wallet balance (earned minus spent attributed to that child); Star Shop afford and spend uses the acting child's wallet, where acting child is the one selected by the existing crew filter; confirm copy names the payer; the household anonymous bank is no longer the Shop spend source.",
+    "context": "Implements Done PP-10 Option A (per-child wallets). Shop acting child is the existing crew filter (Leon 2026-09-20). Historical Shop spends with no childId stay unattributed and are not backfilled (Leon 2026-09-24). Base is origin/main at 613456d54bf2e1d0bdad6c735c08f373aae26cc0. Exact-path intent.inScope applies. Required git branch for attempt 1 is exactly leon/pp-13-per-child-wallets-shop (ticket id PP-13 normalises by stripping a leading pp- after lowercasing; never leon/pp-PP-13-…).",
+    "inScope": [
+      "src/types.ts",
+      "src/lib/stars.ts",
+      "src/lib/stars.test.ts",
+      "src/lib/ledger.ts",
+      "src/lib/ledger.test.ts",
+      "src/hooks/useStars.ts",
+      "src/hooks/useStars.test.tsx",
+      "src/contexts/StarLedgerContext.tsx",
+      "src/contexts/StarLedgerContext.test.tsx",
+      "src/features/shop/ShopPage.tsx",
+      "src/features/shop/ShopPage.test.tsx"
+    ],
+    "outOfScope": [
+      "NG-1 — No re-opening Option A vs Option B; Option A is settled.",
+      "NG-2 — No family-jar model and no hybrid jar+wallets model.",
+      "NG-3 — No Creature care debit attribution UI or rules in this slice.",
+      "NG-4 — No family-goals pledge UX redesign beyond keeping existing pledge childId behaviour unbroken.",
+      "NG-5 — No Climb award routing changes.",
+      "NG-6 — No remote service wiring, schema evolution, privileged material handling, or live-environment changes.",
+      "NG-7 — No Code Heroes or unrelated projects.",
+      "NG-8 — No purchase-history surface redesign beyond what Shop tests need for payer attribution.",
+      "NG-9 — No one-time backfill or rewrite of pre-wallet Shop spends that lack childId; leave untouched."
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC-1",
+        "result": "A pure helper or equivalent exported API returns walletBalance(childId) = starsEarnedBy(childId) minus starsSpentBy(childId) and never goes negative in the public available accessor.",
+        "method": "Automated",
+        "verification": "npx vitest run src/lib/stars.test.ts src/lib/ledger.test.ts covers earned and spent attribution cases.",
+        "expectedEvidence": "PASS assertions with two children having independent balances."
+      },
+      {
+        "id": "AC-2",
+        "result": "New Shop purchases append a ledger spend that includes the acting childId and debit that child's wallet only.",
+        "method": "Automated",
+        "verification": "StarLedger and Shop tests show purchase row childId set and sibling balance unchanged.",
+        "expectedEvidence": "PASS test names plus spend fixture quote."
+      },
+      {
+        "id": "AC-3",
+        "result": "Shop afford and cannot-afford uses the acting child's wallet, not the household sum.",
+        "method": "Automated",
+        "verification": "ShopPage tests with child A rich and child B poor.",
+        "expectedEvidence": "PASS showing B cannot buy while A can."
+      },
+      {
+        "id": "AC-4",
+        "result": "Shop confirm path copy references the acting child's stars (for example your or the child name), not an anonymous family bank.",
+        "method": "Automated",
+        "verification": "ShopPage test queries confirm string including payer framing.",
+        "expectedEvidence": "Quoted confirm text in test output."
+      },
+      {
+        "id": "AC-5",
+        "result": "Required Local checks exit 0 on the implementation head: npm run delivery:check, npm run typecheck, npm run lint, npm test, and npm run build.",
+        "method": "Automated",
+        "verification": "Run the five commands on a clean checkout of the PR head.",
+        "expectedEvidence": "Exit codes 0 and command summaries or CI URL."
+      },
+      {
+        "id": "AC-6",
+        "result": "Diff contains only the listed in-scope paths plus required delivery evidence paths if mandated.",
+        "method": "Automated",
+        "verification": "Changed-file allowlist check against intent.inScope.",
+        "expectedEvidence": "Changed-file list with no off-allowlist product paths."
+      },
+      {
+        "id": "AC-7",
+        "result": "Pre-existing ledger spends with no childId remain unattributed; they are not rewritten, backfilled, or assigned to a child in this slice. New Shop spends still require acting childId.",
+        "method": "Automated",
+        "verification": "ledger or Shop tests assert an unattributed historical fixture is unchanged after wallet helpers run and that wallet balance ignores it for debit.",
+        "expectedEvidence": "PASS with fixture quote showing null or absent childId preserved."
+      }
+    ]
+  },
+  "sources": {
+    "productDocuments": [
+      {
+        "url": "https://app.notion.com/p/3df0870d4c44810a8a72c8bffbce39f0",
+        "version": "decided-option-a-2026-09-18"
+      },
+      {
+        "url": "https://github.com/ch-leon/space-tracker/blob/613456d54bf2e1d0bdad6c735c08f373aae26cc0/docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md",
+        "version": "613456d54bf2e1d0bdad6c735c08f373aae26cc0"
+      },
+      {
+        "url": "https://github.com/ch-leon/space-tracker/blob/613456d54bf2e1d0bdad6c735c08f373aae26cc0/docs/PRD.md",
+        "version": "613456d54bf2e1d0bdad6c735c08f373aae26cc0"
+      }
+    ],
+    "technicalPlan": "https://github.com/ch-leon/space-tracker/blob/613456d54bf2e1d0bdad6c735c08f373aae26cc0/docs/superpowers/specs/2026-09-18-star-economy-wallets-vs-family-jar.md",
+    "workflowCommit": "613456d54bf2e1d0bdad6c735c08f373aae26cc0"
+  }
+}

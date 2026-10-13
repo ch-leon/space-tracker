@@ -1,14 +1,14 @@
 import type { Activity, Child, Creature, Family } from '../types'
 import { AVATAR_OPTIONS } from './avatars'
-import { CB } from '../design-system/tokens'
+import { MC, MC_BLOCKS } from '../design-system/tokens'
 
 /** The single implicit local family (replaced by real auth in BAK-141). */
 export const SEED_FAMILY: Family = { id: 'local-family', name: 'The Crew' }
 
 export const SEED_CHILDREN: Child[] = [
-  { id: 'leo', name: 'Leo', avatar: AVATAR_OPTIONS[4].src, color: CB.blue },
-  { id: 'mia', name: 'Mia', avatar: AVATAR_OPTIONS[1].src, color: CB.pink },
-  { id: 'sam', name: 'Sam', avatar: AVATAR_OPTIONS[3].src, color: CB.green },
+  { id: 'leo', name: 'Leo', avatar: AVATAR_OPTIONS[4].src, color: MC.core },
+  { id: 'mia', name: 'Mia', avatar: AVATAR_OPTIONS[1].src, color: MC.gold },
+  { id: 'sam', name: 'Sam', avatar: AVATAR_OPTIONS[3].src, color: MC_BLOCKS.afternoon },
 ]
 
 /** Demo companions so Quests rail + assignee dots show sprites without the adopt flow. */

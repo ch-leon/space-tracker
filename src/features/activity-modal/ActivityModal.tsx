@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CB, CBCrewDot, CBDialog, cbPanel } from '../../design-system'
+import { MC, CBCrewDot, CBDialog, mcPanel } from '../../design-system'
 import { EMOJI_PALETTE } from '../../data/emojis'
 import { newId } from '../../lib/id'
 import { DAYS, TIME_BLOCKS, type Activity, type ActivityType, type Child, type DayOfWeek, type TimeBlock } from '../../types'
@@ -82,7 +82,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
   return (
     <CBDialog open={open} label={initial ? 'Edit activity' : 'New activity'} onClose={onClose} panelClassName="my-8 w-full max-w-lg">
       {(close) => (
-        <div style={cbPanel({ padding: 24, background: CB.paperHi })}>
+        <div style={mcPanel({ padding: 24, background: MC.paperHi })}>
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -102,7 +102,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                   role="radio"
                   aria-checked={type === t}
                   onClick={() => setType(t)}
-                  className={`flex-1 border-[3px] border-cb-ink py-2 font-display text-sm ${type === t ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                  className={`flex-1 rounded-xl border-2 border-mc-ink py-2 font-display text-sm ${type === t ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
                 >
                   {t === 'TASK' ? '◆ QUEST' : '◇ EVENT'}
                 </button>
@@ -117,7 +117,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
               ref={titleInputRef}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+              className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
             />
 
             <label htmlFor="activity-hint" className="mt-3 block font-body text-sm font-bold">
@@ -127,7 +127,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
               id="activity-hint"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+              className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
             />
 
             <fieldset className="mt-3">
@@ -140,7 +140,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                     onClick={() => setIcon(e)}
                     aria-pressed={icon === e}
                     aria-label={`Icon ${e}`}
-                    className={`flex h-8 w-8 items-center justify-center border-2 text-lg ${icon === e ? 'border-cb-ink bg-cb-yellow' : 'border-transparent'}`}
+                    className={`flex h-8 w-8 items-center justify-center border-2 text-lg ${icon === e ? 'border-mc-ink bg-mc-gold' : 'border-transparent'}`}
                   >
                     {e}
                   </button>
@@ -158,7 +158,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                       type="button"
                       onClick={() => setStars(s)}
                       aria-pressed={stars === s}
-                      className={`flex-1 border-[3px] border-cb-ink py-1.5 font-display text-sm ${stars === s ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                      className={`flex-1 rounded-xl border-2 border-mc-ink py-1.5 font-display text-sm ${stars === s ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
                     >
                       ★{s}
                     </button>
@@ -175,7 +175,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
                   placeholder="e.g. 16:30"
-                  className="mt-1 w-full border-[3px] border-cb-ink px-3 py-2 font-body"
+                  className="mt-1 w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body"
                 />
               </div>
             )}
@@ -189,7 +189,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                     type="button"
                     onClick={() => setTimeBlock(b)}
                     aria-pressed={timeBlock === b}
-                    className={`flex-1 border-[3px] border-cb-ink py-1.5 font-display text-xs ${timeBlock === b ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                    className={`flex-1 rounded-xl border-2 border-mc-ink py-1.5 font-display text-xs ${timeBlock === b ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
                   >
                     {b}
                   </button>
@@ -206,7 +206,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                     type="button"
                     onClick={() => setDays((prev) => toggleInSet(prev, d))}
                     aria-pressed={days.has(d)}
-                    className={`border-[3px] border-cb-ink px-2.5 py-1 font-display text-xs ${days.has(d) ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                    className={`rounded-xl border-2 border-mc-ink px-2.5 py-1 font-display text-xs ${days.has(d) ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
                   >
                     {d.toUpperCase()}
                   </button>
@@ -234,7 +234,7 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
             </fieldset>
 
             {error && (
-              <p role="alert" className="mt-3 font-body text-sm font-bold text-cb-red">
+              <p role="alert" className="mt-3 font-body text-sm font-bold text-mc-night">
                 {error}
               </p>
             )}
@@ -248,16 +248,16 @@ export function ActivityModal({ open, initial, defaultDay, crew, onSave, onDelet
                     onDelete(initial.id)
                     close()
                   }}
-                  className="border-[3px] border-cb-ink bg-cb-paper-hi px-3 py-2 font-display text-sm text-cb-red"
+                  className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-3 py-2 font-display text-sm text-mc-night"
                 >
                   DELETE
                 </button>
               )}
               <div className="flex-1" />
-              <button type="button" onClick={close} className="border-[3px] border-cb-ink bg-cb-paper-hi px-4 py-2 font-display">
+              <button type="button" onClick={close} className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-4 py-2 font-display">
                 CANCEL
               </button>
-              <button type="submit" className="border-[3px] border-cb-ink bg-cb-yellow px-4 py-2 font-display">
+              <button type="submit" className="rounded-xl border-2 border-mc-ink bg-mc-gold px-4 py-2 font-display">
                 SAVE
               </button>
             </div>

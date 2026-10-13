@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { CB, CBBurst, CBCrewDot, CBDots, cbPanel } from '../../design-system'
-import { hashStr } from '../../lib/hash'
+import { MC, MC_BLOCKS, CBBurst, CBCrewDot, CBDots, mcPanel } from '../../design-system'
 import { contributionsByChild, goalProgress } from '../../lib/goals'
 import { PledgeControl } from './PledgeControl'
 import type { Child, FamilyGoal, Pledge } from '../../types'
@@ -32,42 +31,40 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
   const orphanedContribution = Object.entries(contributions)
     .filter(([childId]) => !knownIds.has(childId))
     .reduce((sum, [, stars]) => sum + stars, 0)
-  // Deterministic per-goal tilt — never random, so it can't jitter between renders.
-  const rot = ((hashStr(goal.id) % 100) / 100 - 0.5) * 1.6
   const reached = status === 'REACHED'
 
   return (
-    <div className="overflow-visible" style={{ ...cbPanel(), transform: `rotate(${rot}deg)` }}>
+    <div className="overflow-visible" style={mcPanel()}>
       <div className="absolute inset-0 overflow-hidden">
-        <CBDots color={reached ? CB.green : CB.purple} size={12} opacity={0.16} />
+        <CBDots color={reached ? MC_BLOCKS.afternoon : MC_BLOCKS.bedtime} size={12} opacity={0.16} />
       </div>
       <div className="absolute -right-2.5 -top-3 z-10">
         {/* The stamp itself reports the state: cost while saving, a celebration once reached. */}
         {reached ? (
-          <CBBurst size={72} fill={CB.green} text="DONE!" rot={12} fontSize={17} slap />
+          <CBBurst size={72} fill={MC_BLOCKS.afternoon} text="DONE!" rot={12} fontSize={17} slap />
         ) : (
-          <CBBurst size={62} fill={CB.yellow} text={`★${goal.cost}`} textColor={CB.ink} rot={12} fontSize={15} />
+          <CBBurst size={62} fill={MC.gold} text={`★${goal.cost}`} textColor={MC.ink} rot={12} fontSize={15} />
         )}
       </div>
 
       <div className="relative flex flex-col gap-3 px-4 pb-4 pt-5">
         <div
-          className="flex h-[62px] w-[62px] items-center justify-center rounded-full border-[3.5px] border-cb-ink bg-cb-paper-hi text-3xl"
-          style={{ boxShadow: `2px 2px 0 0 ${CB.ink}` }}
+          className="flex h-[62px] w-[62px] items-center justify-center rounded-full border-2 border-mc-ink bg-mc-paper-hi text-3xl"
+          style={{ boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
         >
           {goal.icon}
         </div>
 
-        <h3 className="font-display text-2xl uppercase leading-[0.95] text-cb-ink">{goal.title}</h3>
-        {goal.description && <p className="font-body text-xs font-bold leading-tight text-cb-mute">{goal.description}</p>}
+        <h3 className="font-display text-2xl uppercase leading-[0.95] text-mc-ink">{goal.title}</h3>
+        {goal.description && <p className="font-body text-xs font-bold leading-tight text-mc-mute">{goal.description}</p>}
 
         <div>
-          <div className="h-5 w-full border-[3px] border-cb-ink bg-cb-paper">
-            <div className="h-full" style={{ width: `${pct}%`, background: reached ? CB.green : CB.purple }} />
+          <div className="h-5 w-full rounded-xl border-2 border-mc-ink bg-mc-paper">
+            <div className="h-full" style={{ width: `${pct}%`, background: reached ? MC_BLOCKS.afternoon : MC_BLOCKS.bedtime }} />
           </div>
-          <div className="mt-1 font-display text-sm tracking-wide text-cb-ink">
+          <div className="mt-1 font-display text-sm tracking-wide text-mc-ink">
             ★{pledged} / ★{goal.cost}
-            {!reached && <span className="text-cb-mute"> · ★{remaining} TO GO</span>}
+            {!reached && <span className="text-mc-mute"> · ★{remaining} TO GO</span>}
           </div>
         </div>
 
@@ -78,7 +75,7 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
               .map((child) => (
                 <div key={child.id} className="flex items-center gap-1">
                   <CBCrewDot child={child} size={30} ring={child.color} />
-                  <span className="font-display text-sm text-cb-ink">★{contributions[child.id]}</span>
+                  <span className="font-display text-sm text-mc-ink">★{contributions[child.id]}</span>
                 </div>
               ))}
             {/* A hero removed from the family keeps their pledge in the ledger (it is
@@ -87,12 +84,12 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
             {orphanedContribution > 0 && (
               <div className="flex items-center gap-1" title="A hero who has since left the crew">
                 <div
-                  className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-[3px] border-cb-ink bg-cb-paper font-display text-sm text-cb-mute"
-                  style={{ boxShadow: `2px 2px 0 0 ${CB.ink}` }}
+                  className="flex h-[30px] w-[30px] items-center justify-center rounded-full border-2 border-mc-ink bg-mc-paper font-display text-sm text-mc-mute"
+                  style={{ boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
                 >
                   ?
                 </div>
-                <span className="font-display text-sm text-cb-mute">★{orphanedContribution}</span>
+                <span className="font-display text-sm text-mc-mute">★{orphanedContribution}</span>
               </div>
             )}
           </div>
@@ -100,7 +97,7 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
 
         {reached ? (
           <div className="flex flex-wrap items-center gap-3">
-            <div className="font-display text-xl tracking-wide text-cb-green">✓ REACHED!</div>
+            <div className="font-display text-xl tracking-wide text-mc-ink">✓ REACHED!</div>
             {/* Redeeming is the one action in this feature with NO undo: a redeemed goal
                 can't be edited, deleted or un-redeemed, so a mis-tap is only recoverable by
                 hand-editing storage. It therefore gets the same two-step confirm as delete —
@@ -108,21 +105,21 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
             {parentMode &&
               (confirmingRedeem ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-body text-xs font-bold text-cb-mute">
+                  <span className="font-body text-xs font-bold text-mc-mute">
                     Got the real reward? This can&apos;t be undone.
                   </span>
                   <button
                     type="button"
                     onClick={onRedeem}
-                    className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
-                    style={{ background: CB.green, color: CB.paperHi }}
+                    className="rounded-xl border-2 border-mc-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                    style={{ background: MC_BLOCKS.afternoon, color: MC.paperHi }}
                   >
                     YES, WE DID IT
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmingRedeem(false)}
-                    className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                    className="rounded-xl border-2 border-mc-ink px-3 py-1.5 font-display text-sm tracking-wide"
                   >
                     NOT YET
                   </button>
@@ -134,8 +131,8 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
                     setConfirmingDelete(false) // never offer "refund everything" and "burn everything" at once
                     setConfirmingRedeem(true)
                   }}
-                  className="cb-raise border-[3.5px] border-cb-ink px-3 py-2 font-display text-base tracking-wide"
-                  style={{ background: CB.green, color: CB.paperHi, boxShadow: `3px 3px 0 0 ${CB.ink}` }}
+                  className="cb-raise rounded-xl border-2 border-mc-ink px-3 py-2 font-display text-base tracking-wide"
+                  style={{ background: MC_BLOCKS.afternoon, color: MC.paperHi, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
                 >
                   WE DID IT!
                 </button>
@@ -148,28 +145,28 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
         {parentMode &&
           (confirmingDelete ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-body text-xs font-bold text-cb-mute">
+              <span className="font-body text-xs font-bold text-mc-mute">
                 Deleting gives ★{pledged} back to the bank.
               </span>
               <button
                 type="button"
                 onClick={onDelete}
-                className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
-                style={{ background: CB.red, color: CB.paperHi }}
+                className="rounded-xl border-2 border-mc-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                style={{ background: MC.night, color: MC.paperHi }}
               >
                 YES, DELETE
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
-                className="border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm tracking-wide"
+                className="rounded-xl border-2 border-mc-ink px-3 py-1.5 font-display text-sm tracking-wide"
               >
                 KEEP IT
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-3">
-              <button type="button" onClick={onEdit} className="font-body text-xs font-bold text-cb-mute underline">
+              <button type="button" onClick={onEdit} className="font-body text-xs font-bold text-mc-mute underline">
                 Edit goal
               </button>
               <button
@@ -178,7 +175,7 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
                   setConfirmingRedeem(false)
                   setConfirmingDelete(true)
                 }}
-                className="font-body text-xs font-bold text-cb-mute underline"
+                className="font-body text-xs font-bold text-mc-mute underline"
               >
                 Delete goal
               </button>

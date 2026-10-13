@@ -1,6 +1,6 @@
 # CLAUDE.md — Space Tracker
 
-Kid-facing **family routine tracker** with a "Comic Book" visual identity. iPad-first PWA.
+Kid-facing **family routine tracker** with the Cozy Pixel Workshop / MC visual identity. iPad-first PWA.
 
 ## Overview & docs
 - Product requirements: `docs/PRD.md`
@@ -18,8 +18,8 @@ Kid-facing **family routine tracker** with a "Comic Book" visual identity. iPad-
 
 ## Layout
 ```
-src/design-system/   isolated Comic Book primitives + tokens (CBDots, CBBurst, CBCaption,
-                     CBBubble, CBCrewDot, cbPanel). NEVER inline these styles elsewhere.
+src/design-system/   isolated MC primitives + tokens (mcPanel, MC palette). NEVER inline
+                     these styles elsewhere. Legacy CB modules are not the app skin.
 src/lib/             supabase.ts · audio.ts · hash.ts · stars.ts
 src/contexts/        Auth · Family · AppSettings
 src/hooks/           useActivities · useStars · useViewport · ...
@@ -28,11 +28,12 @@ supabase/migrations/ schema + RLS as SQL (every table family-scoped; child table
 ```
 
 ## Design-token rules
-- All colour/type comes from the fixed `CB` palette in Tailwind `@theme` — no ad-hoc hex.
-- Comic Book invariants: 3.5px solid ink (`#15110d`) borders; **hard, non-blurred** offset
-  shadows (`Npx Npx 0 0 ink`); no rounded corners except circles; Ben-Day halftone on
-  colour surfaces; `Bangers` for display, `Comic Neue 700` for body.
-- Per-item rotation is **deterministic** via `hashStr(id)` — never random (no re-render jitter).
+- All colour/type comes from the `MC` palette in Tailwind `@theme` — no ad-hoc hex.
+- Cozy Pixel Workshop chrome: 2px solid `MC.ink` borders; soft shadow
+  `0 4px 12px rgba(26, 35, 50, 0.12)`; `rounded-xl` panels; circles for crew dots.
+  No ink offset shadows, Ben-Day halftone, or action-burst stamps.
+- Display type is `Press Start 2P`. Body is `Nunito`. These are the faces named in the
+  28 Aug draft.
 - Honour `prefers-reduced-motion` globally.
 
 ## Testing rules

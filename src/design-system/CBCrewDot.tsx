@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CB } from './tokens'
+import { MC, MC_BLOCKS } from './tokens'
 import { CBAvatar } from './CBAvatar'
 import { CBSprite, type CBSpriteClip } from './CBSprite'
 
@@ -27,12 +27,12 @@ export interface CBCrewDotProps {
 }
 
 const SHARDS: { dx: number; dy: number; rot: string; color: string }[] = [
-  { dx: 20, dy: -26, rot: '-24deg', color: CB.yellow },
-  { dx: 28, dy: 2, rot: '18deg', color: CB.orange },
-  { dx: 14, dy: 24, rot: '40deg', color: CB.pink },
-  { dx: -16, dy: 22, rot: '-12deg', color: CB.green },
-  { dx: -28, dy: -4, rot: '8deg', color: CB.blue },
-  { dx: -12, dy: -24, rot: '-36deg', color: CB.purple },
+  { dx: 20, dy: -26, rot: '-24deg', color: MC.gold },
+  { dx: 28, dy: 2, rot: '18deg', color: MC.core },
+  { dx: 14, dy: 24, rot: '40deg', color: MC.warm },
+  { dx: -16, dy: 22, rot: '-12deg', color: MC_BLOCKS.afternoon },
+  { dx: -28, dy: -4, rot: '8deg', color: MC_BLOCKS.morning },
+  { dx: -12, dy: -24, rot: '-36deg', color: MC_BLOCKS.bedtime },
 ]
 
 /** Round inked crew portrait with a green tick when done. */
@@ -41,7 +41,7 @@ export function CBCrewDot({
   done = false,
   locked = false,
   size = 40,
-  ring = CB.ink,
+  ring = MC.ink,
   celebrateSignal,
   companion,
 }: CBCrewDotProps) {
@@ -77,9 +77,8 @@ export function CBCrewDot({
           height: '100%',
           borderRadius: '50%',
           overflow: 'hidden',
-          border: `3px solid ${done ? CB.green : ring}`,
-          background: CB.paperHi,
-          boxShadow: `2px 2px 0 0 ${CB.ink}`,
+          border: `2px solid ${done ? MC.core : ring}`,
+          background: MC.paperHi,
           filter: locked ? 'grayscale(1) opacity(0.5)' : 'none',
           animation: burstKey > 0 ? 'cb-face-slam 280ms cubic-bezier(.2,1.4,.4,1)' : undefined,
         }}
@@ -122,7 +121,6 @@ export function CBCrewDot({
               style={{
                 fontSize: size * 0.42,
                 color: s.color,
-                textShadow: `1px 1px 0 ${CB.ink}`,
                 animation: 'cb-star-shard 280ms ease-out forwards',
                 ['--dx' as string]: `${s.dx}px`,
                 ['--dy' as string]: `${s.dy}px`,
@@ -143,13 +141,13 @@ export function CBCrewDot({
             width: size * 0.42,
             height: size * 0.42,
             borderRadius: '50%',
-            background: CB.green,
-            border: `2.5px solid ${CB.ink}`,
+            background: MC.core,
+            border: `2px solid ${MC.ink}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: size * 0.24,
-            color: CB.paperHi,
+            color: MC.ink,
             fontWeight: 900,
           }}
         >

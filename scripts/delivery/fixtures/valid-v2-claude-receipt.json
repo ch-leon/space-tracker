@@ -15,6 +15,7 @@
     "packetVersion": "e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d",
     "requestedProvider": "Claude",
     "actualProvider": "Claude",
+    "executionTarget": "managed-cloud",
     "model": "claude-opus-fixture",
     "sessionId": "claude-session-fixture-1",
     "attempt": 1,

@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from 'react'
-import { CB } from './tokens'
+import { MC, MC_BLOCKS } from './tokens'
 
-const COLORS = [CB.red, CB.blue, CB.yellow, CB.green, CB.pink, CB.purple, CB.orange]
+const COLORS = [MC.gold, MC.core, MC.warm, MC.night, MC_BLOCKS.morning, MC_BLOCKS.afternoon, MC_BLOCKS.bedtime]
 
 export interface CBConfettiProps {
   count?: number
@@ -45,7 +45,7 @@ export function CBConfetti({ count = 48 }: CBConfettiProps) {
               width: 10,
               height: 10,
               background: p.color,
-              border: `1.5px solid ${CB.ink}`,
+              border: `1.5px solid ${MC.ink}`,
               animation: `cb-confetti 1.1s ease-out ${p.delay} both`,
               '--tx': p.tx,
               '--ty': p.ty,

@@ -84,7 +84,10 @@ export interface StarSpend {
   cost: number
   /** YYYY-MM-DD. */
   date: string
-  /** PLEDGE only — which hero contributed. */
+  /**
+   * Hero who paid. New Shop PURCHASE rows and PLEDGE rows set this.
+   * Historical spends may omit it; those rows stay unattributed.
+   */
   childId?: string
 }
 
@@ -161,7 +164,7 @@ export interface DailyVariety {
   bonusMultiplier: number
 }
 
-export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature'
+export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature' | 'cafe'
 
 /** Days "Time Explorer" sticker sets — registry in src/features/days/dayStickers.ts. */
 export type StickerSetId = 'classic' | 'space' | 'autumn' | 'birthday'

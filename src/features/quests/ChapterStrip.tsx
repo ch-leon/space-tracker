@@ -1,4 +1,4 @@
-import { CBCaption, MC, MC_BLOCKS, mcPanel, type CBSpriteClip } from '../../design-system'
+import { MC, MC_BLOCKS, mcPanel, type CBSpriteClip } from '../../design-system'
 import type { Activity, Child, TimeBlock } from '../../types'
 import { StoryPanel } from './StoryPanel'
 
@@ -36,9 +36,12 @@ export function ChapterStrip({
   return (
     <section className="mt-6">
       <div className="mb-3 flex items-center gap-3">
-        <CBCaption color={BLOCK_COLOR[timeBlock]} rot={-1}>
+        <span
+          className="rounded-xl px-3 py-1.5 font-display text-xs"
+          style={{ border: `2px solid ${MC.ink}`, background: BLOCK_COLOR[timeBlock], color: MC.ink }}
+        >
           {label}
-        </CBCaption>
+        </span>
         {counts.total > 0 && (
           <span className="font-display text-sm" style={{ color: MC.mute }}>
             {counts.done}/{counts.total} CLEARED

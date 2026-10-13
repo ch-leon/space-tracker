@@ -15,6 +15,7 @@
     "packetVersion": "e495facb59bee8e9a56f0e8099b606e3589a68f50a0b4950631779198c790e6d",
     "requestedProvider": "Codex",
     "actualProvider": "Codex",
+    "executionTarget": "managed-cloud",
     "model": "codex-fixture-model",
     "sessionId": "codex-session-fixture-1",
     "attempt": 1,

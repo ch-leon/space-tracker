@@ -1,4 +1,4 @@
-import { CB } from '../../design-system'
+import { MC, MC_BLOCKS } from '../../design-system'
 
 export interface MissionMode {
   id: 'micro' | 'quick' | 'deep' | 'hero'
@@ -10,10 +10,10 @@ export interface MissionMode {
 }
 
 export const MISSION_MODES: readonly MissionMode[] = [
-  { id: 'micro', label: 'MICRO', minutes: 5, stars: 2, icon: '⚡', color: CB.yellow },
-  { id: 'quick', label: 'QUICK', minutes: 10, stars: 4, icon: '🛸', color: CB.blue },
-  { id: 'deep', label: 'DEEP', minutes: 15, stars: 6, icon: '🌙', color: CB.purple },
-  { id: 'hero', label: 'HERO', minutes: 25, stars: 10, icon: '🦸', color: CB.red },
+  { id: 'micro', label: 'MICRO', minutes: 5, stars: 2, icon: '⚡', color: MC_BLOCKS.morning },
+  { id: 'quick', label: 'QUICK', minutes: 10, stars: 4, icon: '🛸', color: MC.core },
+  { id: 'deep', label: 'DEEP', minutes: 15, stars: 6, icon: '🌙', color: MC_BLOCKS.bedtime },
+  { id: 'hero', label: 'HERO', minutes: 25, stars: 10, icon: '🦸', color: MC.gold },
 ]
 
 export function formatClock(ms: number): string {

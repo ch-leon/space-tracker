@@ -10,33 +10,13 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['apple-touch-icon.png', 'sounds/phonics/*.mp3'],
-      // Fonts come from Google Fonts. Cache them so letters keep Andika's school-style
-      // a/g offline (Workbox's Google Fonts recipe). The default precache globs are untouched.
-      workbox: {
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-stylesheets' },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-webfonts',
-              cacheableResponse: { statuses: [0, 200] },
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-        ],
-      },
+      includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Space Tracker',
         short_name: 'Space Tracker',
         display: 'standalone',
-        theme_color: '#e8362a',
-        background_color: '#f5ead2',
+        theme_color: '#2d3a5c',
+        background_color: '#f4ecd8',
         icons: [
           { src: 'app-icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'app-icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -49,6 +29,10 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     css: true,
+    // The self-hosted Mac is sometimes several times slower than a quiet run.
+    // Cafe shifts already needed more than the 5s default; give the suite the same room.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
     // Unit tests always run in local/CI auth mode. Live secrets are for `test:rls` / manual QA.
     env: {
       VITE_SUPABASE_URL: '',

@@ -164,7 +164,7 @@ export interface DailyVariety {
   bonusMultiplier: number
 }
 
-export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature' | 'read'
+export type MiniAppId = 'quests' | 'focus' | 'days' | 'creature' | 'cafe'
 
 /** Days "Time Explorer" sticker sets — registry in src/features/days/dayStickers.ts. */
 export type StickerSetId = 'classic' | 'space' | 'autumn' | 'birthday'

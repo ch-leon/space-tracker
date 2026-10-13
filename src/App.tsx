@@ -12,6 +12,8 @@ import { ShopPage } from './features/shop/ShopPage'
 import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { CreaturePage } from './features/creature/CreaturePage'
 import { CafePage } from './features/cafe/CafePage'
+import { ReadPage } from './features/read/ReadPage'
+import { SoundsPage } from './features/read/SoundsPage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
 
@@ -30,6 +32,7 @@ const router = createBrowserRouter(
             { path: 'days', element: <DaysPage /> },
             { path: 'creature', element: <CreaturePage /> },
             { path: 'cafe', element: <CafePage /> },
+            { path: 'read', element: <ReadPage /> },
             { path: 'goals', element: <GoalsPage /> },
             { path: 'shop', element: <ShopPage /> },
             { path: 'family', element: <FamilyHqPage /> },
@@ -37,6 +40,8 @@ const router = createBrowserRouter(
             { path: 'preview', element: <PreviewGallery /> },
             // Sprite-sheet art iteration gallery — dev tool, stays out of the nav.
             { path: 'sprites', element: <SpriteGalleryPage /> },
+            // Phonics audition — dev tool, stays out of the nav.
+            { path: 'sounds', element: <SoundsPage /> },
           ],
         },
       ],

@@ -167,7 +167,7 @@ function runCli(fixture, args, env = {}) {
       DELIVERY_BASE_SHA: fixture.baseSha,
       DELIVERY_HEAD_SHA: fixture.productHead,
       DELIVERY_HEAD_REF: "leon/pp-17-external-evidence-path",
-      DELIVERY_RUNNER: "github-hosted",
+      DELIVERY_RUNNER: "self-hosted-mac",
       ...env,
     },
   });
@@ -204,12 +204,12 @@ test("changed-set routing prefers in-PR siblings and fails closed when ambiguous
 
 test("runner eligibility is mutually exclusive and has no silent swap", () => {
   assert.deepEqual(assertRouteRunner("in-pr", "self-hosted-mac"), { ok: true });
-  assert.deepEqual(assertRouteRunner("external", "github-hosted"), { ok: true });
+  assert.deepEqual(assertRouteRunner("external", "self-hosted-mac"), { ok: true });
   assert.equal(assertRouteRunner("in-pr", "github-hosted").ok, false);
   assert.match(assertRouteRunner("in-pr", "github-hosted").message, /GitHub-hosted/);
-  assert.equal(assertRouteRunner("external", "self-hosted-mac").ok, false);
-  assert.match(assertRouteRunner("external", "self-hosted-mac").message, /self-hosted Mac/);
-  assert.equal(assertRouteRunner("fail", "github-hosted").ok, false);
+  assert.equal(assertRouteRunner("external", "github-hosted").ok, false);
+  assert.match(assertRouteRunner("external", "github-hosted").message, /self-hosted Mac/);
+  assert.equal(assertRouteRunner("fail", "self-hosted-mac").ok, false);
   assert.equal(assertRouteRunner("external", "ubuntu-latest").ok, false);
 });
 
@@ -224,6 +224,7 @@ test("validation argv uses the product base and head, never an evidence ref comm
     "--verification", packet.replace("work-packet.json", "verification.json"),
     "--base-sha", "d".repeat(40),
     "--head-sha", productHead,
+    "--external-evidence", "bound",
     "--retry-context", packet.replace("work-packet.json", "retry-context.json"),
   ]);
   assert.equal(args.includes(evidenceCommit), false);
@@ -261,12 +262,11 @@ test("real validator receives the product head and a structurally valid material
   });
   try {
     const result = runCli(fixture, ["--external-gate"]);
-    assert.equal(result.status, 1, `${result.stderr}\n${result.stdout}`);
+    assert.equal(result.status, 0, `${result.stderr}\n${result.stdout}`);
     assert.equal(readFileSync(join(fixture.product, fixture.verificationPath)).equals(verificationBytes), true);
-    const codes = validatorBody(result).errors.map((error) => error.code);
-    assert.deepEqual(codes, ["immutable_evidence_invalid"]);
-    assert.equal(codes.includes("input_unreadable"), false);
-    assert.equal(codes.includes("checkout_head_mismatch"), false);
+    const body = validatorBody(result);
+    assert.equal(body.valid, true);
+    assert.equal(body.errors, undefined);
   } finally { fixture.cleanup(); }
 });
 
@@ -324,7 +324,7 @@ for (const [name, options, message] of [
 test("in-PR siblings, Mac runner, and ambiguous sets do not reach validate-verification", () => {
   const cases = [
     [{ siblings: "in-pr" }, { DELIVERY_RUNNER: "github-hosted" }, /GitHub-hosted/],
-    [{}, { DELIVERY_RUNNER: "self-hosted-mac" }, /self-hosted Mac/],
+    [{}, { DELIVERY_RUNNER: "github-hosted" }, /self-hosted Mac/],
     [{ siblings: "retry-only" }, {}, /ambiguous/],
     [{ siblings: "two-packets" }, {}, /ambiguous/],
   ];
@@ -360,8 +360,8 @@ test("operations runbook documents the external evidence ref, manifest, and dual
     "fail-closed",
     "missing",
     "[self-hosted, macOS, space-tracker]",
+    "self-hosted Mac",
     "GitHub-hosted",
-    "ubuntu-latest",
     "PR #96",
     "4205b78925d736ea45ec77a8e17a321682639f84",
     "--base-sha",

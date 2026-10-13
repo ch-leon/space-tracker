@@ -28,10 +28,11 @@ Shared domain language for the project. Keep terms here as they firm up.
 - **Lucky day** — 20% chance per calendar day; goal ×0.75, star gains ×1.5. Persisted per date.
 - **Streak** — consecutive calendar days completed to 100%; triggers bonus stars at 3/7/14/30.
 - **Parent mode** — PIN-gated state unlocking add/edit/delete + mini-app toggles.
-- **Mini-app** — an optional surface in the nav: Quests, Focus, Days (≥1 must stay enabled).
+- **Mini-app** — an optional surface in the nav: Quests, Focus, Days, Creature, Cafe (≥1 must stay enabled).
 - **Quests** — the main tracker (story-panel mosaic + companion journey rail).
 - **Focus** — a focus-timer mini-app; missions award 2/4/6/10 stars.
 - **Days ("Time Explorer")** — a learning mini-app; order Yesterday/Today/Tomorrow; tap-to-place.
+- **Cafe** — a calm cafe game: build orders, cook at stations, Checkout counts play money; 5 stars for the first shift per child per day.
 - **Star Shop** — spend stars on a fixed catalog of treats / unlocks / big rewards.
 - **Cozy Pixel Workshop / MC** — the visual identity: parchment panels, 2px ink borders,
   soft shadows, rounded corners, Press Start 2P display type, Nunito body. Tokens live

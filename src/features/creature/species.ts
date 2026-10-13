@@ -92,7 +92,8 @@ export const STARTER_SPECIES: readonly CreatureSpecies[] = [
     color: '#1E7AD4',
     clips: careClips('gearwolf', FRAME),
     loco: locoClips('gearwolf', FRAME, ['run']),
-    // Matches public/sprites/gearwolf/manifest.json — only idle + run are painted so far.
+    // Matches public/sprites/gearwolf/manifest.json — only idle + run on disk.
+    // A prior AI provisional 9-clip pack was rejected (soft edges / cell bleed / pose drift).
     authored: ['idle', 'run'],
   },
   {

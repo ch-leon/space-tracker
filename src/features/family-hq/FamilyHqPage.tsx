@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
-import { CB, CBCaption, CBCrewDot, cbPanel } from '../../design-system'
+import { MC, CBCaption, CBCrewDot, mcPanel } from '../../design-system'
 import { dowOf, todayIso } from '../../lib/date'
 import { earnedForChildOnDay } from '../../lib/stars'
 import { ActivityModal } from '../activity-modal/ActivityModal'
 import { HeroEditorModal } from './HeroEditorModal'
-import { ReadingLevels } from './ReadingLevels'
 import { resolveStickerSet, STICKER_SETS } from '../days/dayStickers'
 import type { Activity, Child, MiniAppId } from '../../types'
 
@@ -17,13 +16,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'miniapps', label: 'MINI-APPS' },
 ]
 
-const MINI_APP_LABELS: Record<MiniAppId, string> = {
-  quests: '🚀 Quests',
-  focus: '⏱️ Focus',
-  days: '🗓️ Days',
-  creature: '🐾 Creature',
-  read: '📖 Read',
-}
+const MINI_APP_LABELS: Record<MiniAppId, string> = { quests: '🚀 Quests', focus: '⏱️ Focus', days: '🗓️ Days', creature: '🐾 Creature', cafe: '🍔 Cafe' }
 
 export function FamilyHqPage() {
   const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =
@@ -48,7 +41,7 @@ export function FamilyHqPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`border-[3px] border-cb-ink px-3 py-1.5 font-display text-sm ${tab === t.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi cb-raise'}`}
+            className={`rounded-xl border-2 border-mc-ink px-3 py-1.5 font-display text-sm ${tab === t.id ? 'bg-mc-gold' : 'bg-mc-paper-hi cb-raise'}`}
           >
             {t.label}
           </button>
@@ -56,20 +49,20 @@ export function FamilyHqPage() {
       </div>
 
       {!parentMode && (
-        <p className="mb-4 font-body text-sm font-bold text-cb-mute">🔒 Ask a parent to unlock editing.</p>
+        <p className="mb-4 font-body text-sm font-bold text-mc-mute">🔒 Ask a parent to unlock editing.</p>
       )}
 
       {tab === 'heroes' && (
         <div>
-          {crew.length === 0 && <p className="font-body text-sm text-cb-mute">No heroes yet.</p>}
+          {crew.length === 0 && <p className="font-body text-sm text-mc-mute">No heroes yet.</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {crew.map((c) => (
-              <div key={c.id} style={cbPanel({ padding: 16, background: CB.paperHi })}>
+              <div key={c.id} style={mcPanel({ padding: 16, background: MC.paperHi })}>
                 <div className="flex items-center gap-3">
                   <CBCrewDot child={c} size={48} />
                   <div>
                     <p className="font-display text-lg">{c.name}</p>
-                    <p className="font-body text-xs text-cb-mute">
+                    <p className="font-body text-xs text-mc-mute">
                       {activities.filter((a) => a.assignees.includes(c.id)).length} quests · ★
                       {earnedForChildOnDay(activities, completions, c.id, date, today)} today
                     </p>
@@ -80,7 +73,7 @@ export function FamilyHqPage() {
                     <button
                       type="button"
                       onClick={() => setHeroModal({ open: true, editing: c })}
-                      className="border-[3px] border-cb-ink bg-cb-paper-hi px-2 py-1 font-display text-xs"
+                      className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-1 font-display text-xs"
                     >
                       ✎ EDIT
                     </button>
@@ -91,7 +84,7 @@ export function FamilyHqPage() {
                       onClick={() => {
                         if (window.confirm(`Remove ${c.name}?`)) removeChild(c.id)
                       }}
-                      className="border-[3px] border-cb-ink bg-cb-paper-hi px-2 py-1 font-display text-xs text-cb-red disabled:opacity-40"
+                      className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-1 font-display text-xs text-mc-night disabled:opacity-40"
                     >
                       ✕ REMOVE
                     </button>
@@ -104,7 +97,7 @@ export function FamilyHqPage() {
             <button
               type="button"
               onClick={() => setHeroModal({ open: true, editing: undefined })}
-              className="mt-4 border-[3px] border-dashed border-cb-ink px-4 py-2 font-display"
+              className="mt-4 rounded-xl border-2 border-dashed border-mc-ink px-4 py-2 font-display"
             >
               + NEW HERO
             </button>
@@ -114,10 +107,10 @@ export function FamilyHqPage() {
 
       {tab === 'activities' && (
         <div>
-          <div className="overflow-x-auto" style={cbPanel({ background: CB.paperHi })}>
+          <div className="overflow-x-auto" style={mcPanel({ background: MC.paperHi })}>
             <table className="w-full min-w-[640px] border-collapse font-body text-sm">
               <thead>
-                <tr className="border-b-[3px] border-cb-ink text-left">
+                <tr className="border-b-2 border-mc-ink text-left">
                   <th className="p-2">Name</th>
                   <th className="p-2">Type</th>
                   <th className="p-2">Reward</th>
@@ -127,7 +120,7 @@ export function FamilyHqPage() {
               </thead>
               <tbody>
                 {activities.map((a) => (
-                  <tr key={a.id} className="border-b border-cb-ink/20">
+                  <tr key={a.id} className="border-b border-mc-ink/20">
                     <td className="p-2">
                       {a.icon} {a.title}
                     </td>
@@ -149,7 +142,7 @@ export function FamilyHqPage() {
                             type="button"
                             title="Edit"
                             onClick={() => setActivityModal({ open: true, editing: a })}
-                            className="border-2 border-cb-ink bg-cb-paper-hi px-2 py-0.5"
+                            className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-0.5"
                           >
                             ✎
                           </button>
@@ -159,7 +152,7 @@ export function FamilyHqPage() {
                             onClick={() => {
                               if (window.confirm(`Delete "${a.title}"? This can't be undone.`)) deleteActivity(a.id)
                             }}
-                            className="border-2 border-cb-ink bg-cb-paper-hi px-2 py-0.5 text-cb-red"
+                            className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-0.5 text-mc-night"
                           >
                             ✕
                           </button>
@@ -175,7 +168,7 @@ export function FamilyHqPage() {
             <button
               type="button"
               onClick={() => setActivityModal({ open: true, editing: undefined })}
-              className="mt-4 border-[3px] border-dashed border-cb-ink px-4 py-2 font-display"
+              className="mt-4 rounded-xl border-2 border-dashed border-mc-ink px-4 py-2 font-display"
             >
               + NEW ACTIVITY
             </button>
@@ -196,7 +189,7 @@ export function FamilyHqPage() {
                 title={isLastEnabled ? "Can't disable the last mini-app" : undefined}
                 aria-pressed={enabled}
                 onClick={() => toggleMiniApp(id)}
-                className={`flex items-center justify-between border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${enabled ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                className={`flex items-center justify-between rounded-xl border-2 border-mc-ink px-4 py-3 font-display disabled:opacity-40 ${enabled ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
               >
                 <span>{MINI_APP_LABELS[id]}</span>
                 <span>{enabled ? 'ON' : 'OFF'}</span>
@@ -213,7 +206,7 @@ export function FamilyHqPage() {
               disabled={!parentMode}
               aria-pressed={stickerSeason === 'auto'}
               onClick={() => setStickerSeason('auto')}
-              className={`border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === 'auto' ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+              className={`rounded-xl border-2 border-mc-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === 'auto' ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
             >
               AUTO · {autoSet.emoji} {autoSet.label}
             </button>
@@ -224,14 +217,12 @@ export function FamilyHqPage() {
                 disabled={!parentMode}
                 aria-pressed={stickerSeason === set.id}
                 onClick={() => setStickerSeason(set.id)}
-                className={`border-[3px] border-cb-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === set.id ? 'bg-cb-yellow' : 'bg-cb-paper-hi'}`}
+                className={`rounded-xl border-2 border-mc-ink px-4 py-3 font-display disabled:opacity-40 ${stickerSeason === set.id ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
               >
                 {set.emoji} {set.label}
               </button>
             ))}
           </div>
-
-          <ReadingLevels />
         </div>
       )}
 

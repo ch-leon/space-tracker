@@ -56,6 +56,7 @@ describe('Shell', () => {
     renderShell()
     const nav = screen.getByRole('navigation', { name: /main/i })
     expect(within(nav).queryByRole('link', { name: 'Read' })).not.toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: 'Cafe' })).toHaveAttribute('href', '/cafe')
     expect(within(nav).getByRole('link', { name: 'Creature' })).toBeInTheDocument() // the saved list applies
   })
 

@@ -39,12 +39,115 @@ interface AppSettingsValue {
 
 const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature', 'cafe', 'read']
 
+/** One-shot. Presence means this browser already defaulted Cafe on, so a later Off sticks. */
+const CAFE_DEFAULTED_KEY = 'st_cafe_defaulted'
+
 const AppSettingsContext = createContext<AppSettingsValue | null>(null)
 
-function LocalAppSettingsProvider({ children }: { children: ReactNode }) {
+function readCafeDefaulted(): boolean {
+  try {
+    return localStorage.getItem(CAFE_DEFAULTED_KEY) != null
+  } catch {
+    return false
+  }
+}
+
+function markCafeDefaulted(): void {
+  try {
+    localStorage.setItem(CAFE_DEFAULTED_KEY, '1')
+  } catch {
+    // storage unavailable — a later load can retry
+  }
+}
+
+/** Insert cafe in the canonical mini-app order. Does not touch any other id. */
+function withCafe(apps: MiniAppId[]): MiniAppId[] {
+  if (apps.includes('cafe')) return apps
+  return ALL_MINI_APPS.filter((id) => apps.includes(id) || id === 'cafe')
+}
+
+/** Does not set the flag. Callers mark it only once they commit the result. */
+function defaultCafeOnce(apps: MiniAppId[]): { apps: MiniAppId[]; added: boolean } {
+  if (readCafeDefaulted() || apps.includes('cafe')) return { apps, added: false }
+  return { apps: withCafe(apps), added: true }
+}
+
+/**
+ * Existing installs saved `st_mini_apps` before Cafe existed. Add it once.
+ * Fresh installs have no saved list; the default already includes cafe.
+ * Must run before `usePersistentState` reads the key.
+ */
+function migrateSavedMiniAppsForCafe(): void {
+  if (readCafeDefaulted()) return
+  let raw: string | null
+  try {
+    raw = localStorage.getItem('st_mini_apps')
+  } catch {
+    return
+  }
+  if (raw == null) {
+    markCafeDefaulted()
+    return
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      markCafeDefaulted()
+      return
+    }
+    const apps = parsed.filter((item): item is MiniAppId => typeof item === 'string' && isMiniAppId(item))
+    const { apps: next, added } = defaultCafeOnce(apps)
+    if (added) localStorage.setItem('st_mini_apps', JSON.stringify(next))
+    markCafeDefaulted()
+  } catch {
+    // corrupt or full — leave the flag unset so a later load can retry
+  }
+}
+
+function sameMiniApps(a: MiniAppId[], b: MiniAppId[]): boolean {
+  return a.length === b.length && a.every((id, i) => id === b[i])
+}
+
+function readStoredMiniApps(): MiniAppId[] | null {
+  try {
+    const raw = localStorage.getItem('st_mini_apps')
+    if (raw == null) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return null
+    return parsed.filter((item): item is MiniAppId => typeof item === 'string' && isMiniAppId(item))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * `commitCafeDefault` is true only for a build with no Supabase auth. Whenever
+ * Supabase is configured and there is no family yet (still loading, the login
+ * screen, or a failed family lookup), this provider must not set
+ * `st_cafe_defaulted`. That flag is committed by the signed-in settings write.
+ */
+function useLocalEnabledMiniApps(commitCafeDefault: boolean) {
+  const [enabled, setEnabled] = usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
+  useEffect(() => {
+    if (!commitCafeDefault) return
+    migrateSavedMiniAppsForCafe()
+    const stored = readStoredMiniApps()
+    if (!stored) return
+    setEnabled((prev) => (sameMiniApps(prev, stored) ? prev : stored))
+  }, [commitCafeDefault, setEnabled])
+  return [enabled, setEnabled] as const
+}
+
+function LocalAppSettingsProvider({
+  children,
+  commitCafeDefault,
+}: {
+  children: ReactNode
+  commitCafeDefault: boolean
+}) {
   const [soundEnabled, setSoundEnabled] = usePersistentState<boolean>('st_sound', true)
   const [stickerSeason, setStickerSeason] = usePersistentState<StickerSeason>('st_sticker_season', 'auto')
-  const [enabledMiniApps, setEnabledMiniApps] = usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
+  const [enabledMiniApps, setEnabledMiniApps] = useLocalEnabledMiniApps(commitCafeDefault)
   const [pinHash, setPinHash] = usePersistentState<number | null>('st_parent_pin', null)
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(() => dowOf())
   const [filterChild, setFilterChild] = useState<string | null>(null)
@@ -245,10 +348,15 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
           pinSalt: null,
         }
         pendingEditsRef.current = null
+        if (stale()) return
         applySnapshot(merged)
         loadedRef.current = true
         setSettingsLoading(false)
+        // The insert already saved this list. A follow-up upsert (an edit made
+        // while the insert was in flight) has to succeed before the flag sticks,
+        // so a failed write can be retried on the next load.
         if (during) await enqueuePersist()
+        markCafeDefaulted()
         return
       }
 
@@ -271,15 +379,24 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       const pending = pendingEditsRef.current
       pendingEditsRef.current = null
       if (stale()) return
-      applySnapshot({
+      // Initial load only. Insert cafe before in-flight toggles so a parent Off
+      // during load wins. markLocalEdit drops a reload that was already in flight.
+      const { apps: defaulted, added } = defaultCafeOnce(server.enabledMiniApps)
+      const merged: SettingsSnapshot = {
         soundEnabled: pending?.soundEnabled ?? server.soundEnabled,
-        enabledMiniApps: applyMiniAppToggles(server.enabledMiniApps, pending?.toggledMiniApps ?? []),
+        enabledMiniApps: applyMiniAppToggles(defaulted, pending?.toggledMiniApps ?? []),
         pinHash: server.pinHash,
         pinSalt: server.pinSalt,
-      })
+      }
+      if (added) markLocalEdit()
+      applySnapshot(merged)
       loadedRef.current = true
       setSettingsLoading(false)
-      if (pending) await enqueuePersist()
+      // Set the flag only after the write that commits this decision. A thrown
+      // upsert leaves it unset so the next page load retries. A parent Off is
+      // marked only once that Off list was persisted.
+      if (pending || added) await enqueuePersist()
+      markCafeDefaulted()
     },
     [applySnapshot, client, enqueuePersist, familyId],
   )
@@ -429,7 +546,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       <SupabaseAppSettingsProvider familyId={auth.family.id}>{children}</SupabaseAppSettingsProvider>
     )
   }
-  return <LocalAppSettingsProvider>{children}</LocalAppSettingsProvider>
+  // No family yet: loading, signed out, or family lookup failed. Do not consume
+  // the one-shot flag here. A later sign-in still has to update enabled_mini_apps.
+  const commitCafeDefault = !auth || auth.mode === 'local'
+  return <LocalAppSettingsProvider commitCafeDefault={commitCafeDefault}>{children}</LocalAppSettingsProvider>
 }
 
 export function useAppSettings(): AppSettingsValue {

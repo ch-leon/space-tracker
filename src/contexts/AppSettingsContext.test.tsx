@@ -41,6 +41,7 @@ const supabaseDouble = vi.hoisted(() => {
   let holdReads = false
   let upsertsToHold = 0
   let insertsToHold = 0
+  let upsertError: { message: string } | null = null
   const pendingReads: Array<() => void> = []
   const pendingUpserts: Array<() => void> = []
   const pendingInserts: Array<() => void> = []
@@ -101,7 +102,10 @@ const supabaseDouble = vi.hoisted(() => {
       then(onFulfilled?: (value: DbResult) => unknown, onRejected?: (reason: unknown) => unknown) {
         const payload = upsertPayload
         const finish = () => {
-          if (op === 'upsert') finishedUpserts.push(payload)
+          if (op === 'upsert') {
+            finishedUpserts.push(payload)
+            if (upsertError) return { data: null, error: upsertError }
+          }
           return result()
         }
         if (op === 'insert' && insertsToHold > 0) {
@@ -158,6 +162,12 @@ const supabaseDouble = vi.hoisted(() => {
     holdNextUpsert() {
       upsertsToHold += 1
     },
+    failUpserts(message: string) {
+      upsertError = { message }
+    },
+    clearUpsertError() {
+      upsertError = null
+    },
     finishedUpserts,
     releaseUpserts() {
       const queued = pendingUpserts.splice(0)
@@ -171,6 +181,7 @@ const supabaseDouble = vi.hoisted(() => {
       holdReads = false
       upsertsToHold = 0
       insertsToHold = 0
+      upsertError = null
       pendingReads.length = 0
       pendingUpserts.length = 0
       pendingInserts.length = 0
@@ -729,7 +740,6 @@ describe('cafe one-shot default', () => {
     const first = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
     await waitFor(() => expect(first.result.current.settingsLoading).toBe(false))
     expect(first.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
-    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
     await waitFor(() => {
       const upserts = supabaseDouble.calls.filter((call) => call.op === 'upsert')
       expect(upserts).toHaveLength(1)
@@ -738,6 +748,7 @@ describe('cafe one-shot default', () => {
         sound_enabled: true,
         enabled_mini_apps: [...PRE_CAFE_MINI_APPS, 'cafe'],
       })
+      expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
     })
 
     act(() => first.result.current.toggleMiniApp('cafe'))
@@ -815,7 +826,6 @@ describe('cafe one-shot default', () => {
 
     await waitFor(() => expect(result.current.settingsLoading).toBe(false))
     expect(result.current.enabledMiniApps).toEqual(PRE_CAFE_MINI_APPS)
-    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
     await waitFor(() => {
       const upserts = supabaseDouble.calls.filter((call) => call.op === 'upsert')
       expect(upserts.length).toBeGreaterThan(0)
@@ -823,6 +833,127 @@ describe('cafe one-shot default', () => {
         const apps = (call.args[0] as { enabled_mini_apps?: string[] }).enabled_mini_apps ?? []
         return !apps.includes('cafe')
       })).toBe(true)
+      expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
     })
+  })
+
+  it('adds cafe for a signed-in family after auth starts unresolved', async () => {
+    let auth: AuthValue = {
+      mode: 'supabase',
+      status: 'loading',
+      family: null,
+      session: null,
+      signInWithMagicLink: async () => ({ error: null }),
+      signOut: async () => {},
+    }
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AuthContext.Provider value={auth}>
+        <AppSettingsProvider>{children}</AppSettingsProvider>
+      </AuthContext.Provider>
+    )
+    const hook = renderHook(() => useAppSettings(), { wrapper })
+    expect(hook.result.current.settingsLoading).toBe(false)
+    expect(localStorage.getItem('st_cafe_defaulted')).toBeNull()
+
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: PRE_CAFE_MINI_APPS,
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+    auth = signedInAuth
+    hook.rerender()
+
+    await waitFor(() => expect(hook.result.current.settingsLoading).toBe(false))
+    expect(hook.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
+    await waitFor(() => {
+      const upserts = supabaseDouble.calls.filter((call) => call.op === 'upsert')
+      expect(upserts).toHaveLength(1)
+      expect(upserts[0]?.args[0]).toMatchObject({
+        enabled_mini_apps: [...PRE_CAFE_MINI_APPS, 'cafe'],
+      })
+      expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+    })
+  })
+
+  it('does not let a saved pre-cafe list set the flag while auth is still loading', async () => {
+    localStorage.setItem('st_mini_apps', JSON.stringify(PRE_CAFE_MINI_APPS))
+    let auth: AuthValue = {
+      mode: 'supabase',
+      status: 'loading',
+      family: null,
+      session: null,
+      signInWithMagicLink: async () => ({ error: null }),
+      signOut: async () => {},
+    }
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AuthContext.Provider value={auth}>
+        <AppSettingsProvider>{children}</AppSettingsProvider>
+      </AuthContext.Provider>
+    )
+    const hook = renderHook(() => useAppSettings(), { wrapper })
+    expect(localStorage.getItem('st_cafe_defaulted')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('st_mini_apps')!)).toEqual(PRE_CAFE_MINI_APPS)
+
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: PRE_CAFE_MINI_APPS,
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+    auth = signedInAuth
+    hook.rerender()
+
+    await waitFor(() => expect(hook.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe']))
+    await waitFor(() => expect(localStorage.getItem('st_cafe_defaulted')).toBe('1'))
+    const upserts = supabaseDouble.calls.filter((call) => call.op === 'upsert')
+    expect(upserts).toHaveLength(1)
+    expect(upserts[0]?.args[0]).toMatchObject({
+      enabled_mini_apps: [...PRE_CAFE_MINI_APPS, 'cafe'],
+    })
+  })
+
+  it('retries the signed-in cafe default when the upsert fails', async () => {
+    supabaseDouble.failUpserts('boom')
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: PRE_CAFE_MINI_APPS,
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+
+    const first = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(first.result.current.settingsLoading).toBe(false))
+    await waitFor(() => expect(supabaseDouble.calls.some((call) => call.op === 'upsert')).toBe(true))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(localStorage.getItem('st_cafe_defaulted')).toBeNull()
+    expect(first.result.current.enabledMiniApps).toContain('cafe')
+    first.unmount()
+
+    supabaseDouble.clearUpsertError()
+    const second = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(second.result.current.settingsLoading).toBe(false))
+    expect(second.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
+    await waitFor(() => expect(localStorage.getItem('st_cafe_defaulted')).toBe('1'))
+    const cafeUpserts = supabaseDouble.calls.filter((call) => {
+      if (call.op !== 'upsert') return false
+      const apps = (call.args[0] as { enabled_mini_apps?: string[] }).enabled_mini_apps ?? []
+      return apps.includes('cafe')
+    })
+    expect(cafeUpserts.length).toBeGreaterThanOrEqual(2)
   })
 })

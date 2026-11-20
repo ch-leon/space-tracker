@@ -27,13 +27,13 @@ export function ParentModeControl() {
     setPromptOpen(true)
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (pin.length === 0) {
       setError('Enter a PIN first.')
       return
     }
-    const ok = enterParentMode(pin)
+    const ok = await Promise.resolve(enterParentMode(pin))
     if (ok) {
       setPin('')
       setError(null)

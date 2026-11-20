@@ -218,6 +218,11 @@ function withAuth(auth: AuthValue) {
   )
 }
 
+/** This browser already ran the one-shot Cafe default, so a saved list is left as stored. */
+function markCafeAlreadyDefaulted() {
+  localStorage.setItem('st_cafe_defaulted', '1')
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.mocked(stopSpeaking).mockClear()
@@ -313,6 +318,7 @@ describe('AppSettingsContext', () => {
   })
 
   it('with a Supabase session, app settings load from Supabase and subscribe to Realtime', async () => {
+    markCafeAlreadyDefaulted()
     supabaseDouble.tables.set('app_settings', {
       data: {
         family_id: 'fam-session',
@@ -435,6 +441,7 @@ describe('AppSettingsContext', () => {
   })
 
   it('keeps sound and mini-apps when they change while a new PIN is still saving', async () => {
+    markCafeAlreadyDefaulted()
     supabaseDouble.tables.set('app_settings', {
       data: {
         family_id: 'fam-session',
@@ -481,6 +488,7 @@ describe('AppSettingsContext', () => {
   })
 
   it('does not upsert a null PIN when sound or mini-apps change before the initial load', async () => {
+    markCafeAlreadyDefaulted()
     supabaseDouble.holdReads()
     supabaseDouble.tables.set('app_settings', {
       data: {
@@ -519,6 +527,7 @@ describe('AppSettingsContext', () => {
   })
 
   it('does not let a slow sound write finish after the PIN upsert with a null hash', async () => {
+    markCafeAlreadyDefaulted()
     supabaseDouble.tables.set('app_settings', {
       data: {
         family_id: 'fam-session',
@@ -559,6 +568,7 @@ describe('AppSettingsContext', () => {
   })
 
   it('a late settings reload does not clobber a newer local edit', async () => {
+    markCafeAlreadyDefaulted()
     supabaseDouble.tables.set('app_settings', {
       data: {
         family_id: 'fam-session',
@@ -590,6 +600,7 @@ describe('AppSettingsContext', () => {
   })
 
   it('ignores a slower overlapping initial load after a faster one saved a PIN', async () => {
+    markCafeAlreadyDefaulted()
     supabaseDouble.holdReads()
     supabaseDouble.tables.set('app_settings', {
       data: {
@@ -659,6 +670,159 @@ describe('AppSettingsContext', () => {
         sound_enabled: false,
         enabled_mini_apps: expect.not.arrayContaining(['focus']),
       })
+    })
+  })
+})
+
+const FULL_MINI_APPS = ['quests', 'focus', 'days', 'creature', 'cafe', 'read']
+const PRE_CAFE_MINI_APPS = ['quests', 'focus', 'days', 'creature']
+
+describe('cafe one-shot default', () => {
+  it('adds cafe once to a saved mini-app list that predates cafe', () => {
+    localStorage.setItem('st_mini_apps', JSON.stringify(PRE_CAFE_MINI_APPS))
+
+    const first = setup()
+    expect(first.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
+    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+    expect(JSON.parse(localStorage.getItem('st_mini_apps')!)).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
+    first.unmount()
+
+    const second = setup()
+    expect(second.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
+    expect(JSON.parse(localStorage.getItem('st_mini_apps')!).filter((id: string) => id === 'cafe')).toHaveLength(1)
+  })
+
+  it('does not turn cafe back on after a parent disables it', () => {
+    localStorage.setItem('st_mini_apps', JSON.stringify(PRE_CAFE_MINI_APPS))
+    const first = setup()
+    expect(first.result.current.enabledMiniApps).toContain('cafe')
+
+    act(() => first.result.current.toggleMiniApp('cafe'))
+    expect(first.result.current.enabledMiniApps).toEqual(PRE_CAFE_MINI_APPS)
+    first.unmount()
+
+    const second = setup()
+    expect(second.result.current.enabledMiniApps).toEqual(PRE_CAFE_MINI_APPS)
+    expect(second.result.current.enabledMiniApps).not.toContain('cafe')
+    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+  })
+
+  it('keeps a fresh install on the full default list and sets the flag', () => {
+    const { result } = setup()
+    expect(result.current.enabledMiniApps).toEqual(FULL_MINI_APPS)
+    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+    expect(JSON.parse(localStorage.getItem('st_mini_apps')!)).toEqual(FULL_MINI_APPS)
+  })
+
+  it('adds cafe once to a signed-in mini-app list that predates cafe', async () => {
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: PRE_CAFE_MINI_APPS,
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+
+    const first = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(first.result.current.settingsLoading).toBe(false))
+    expect(first.result.current.enabledMiniApps).toEqual([...PRE_CAFE_MINI_APPS, 'cafe'])
+    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+    await waitFor(() => {
+      const upserts = supabaseDouble.calls.filter((call) => call.op === 'upsert')
+      expect(upserts).toHaveLength(1)
+      expect(upserts[0]?.args[0]).toMatchObject({
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: [...PRE_CAFE_MINI_APPS, 'cafe'],
+      })
+    })
+
+    act(() => first.result.current.toggleMiniApp('cafe'))
+    expect(first.result.current.enabledMiniApps).toEqual(PRE_CAFE_MINI_APPS)
+    first.unmount()
+
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: PRE_CAFE_MINI_APPS,
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+    const second = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(second.result.current.settingsLoading).toBe(false))
+    expect(second.result.current.enabledMiniApps).toEqual(PRE_CAFE_MINI_APPS)
+    const addedCafe = supabaseDouble.calls.filter((call) => {
+      if (call.op !== 'upsert') return false
+      const apps = (call.args[0] as { enabled_mini_apps?: string[] }).enabled_mini_apps ?? []
+      return apps.includes('cafe')
+    })
+    expect(addedCafe).toHaveLength(1)
+  })
+
+  it('leaves a signed-in list without cafe alone once the flag is set', async () => {
+    markCafeAlreadyDefaulted()
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: ['quests', 'days'],
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(result.current.settingsLoading).toBe(false))
+    expect(result.current.enabledMiniApps).toEqual(['quests', 'days'])
+    expect(supabaseDouble.calls.some((call) => call.op === 'upsert')).toBe(false)
+  })
+
+  it('sets the cafe flag on a fresh signed-in install without an extra write', async () => {
+    supabaseDouble.tables.set('app_settings', { data: null, error: null })
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(result.current.settingsLoading).toBe(false))
+    expect(result.current.enabledMiniApps).toEqual(FULL_MINI_APPS)
+    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+    const insert = supabaseDouble.calls.find((call) => call.op === 'insert')
+    expect(insert?.args[0]).toMatchObject({ enabled_mini_apps: FULL_MINI_APPS })
+    expect(supabaseDouble.calls.some((call) => call.op === 'upsert')).toBe(false)
+  })
+
+  it('lets a parent toggle during the initial load win over the cafe default', async () => {
+    supabaseDouble.holdReads()
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: PRE_CAFE_MINI_APPS,
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    expect(result.current.settingsLoading).toBe(true)
+    act(() => result.current.toggleMiniApp('cafe'))
+    supabaseDouble.releaseReads()
+
+    await waitFor(() => expect(result.current.settingsLoading).toBe(false))
+    expect(result.current.enabledMiniApps).toEqual(PRE_CAFE_MINI_APPS)
+    expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
+    await waitFor(() => {
+      const upserts = supabaseDouble.calls.filter((call) => call.op === 'upsert')
+      expect(upserts.length).toBeGreaterThan(0)
+      expect(upserts.every((call) => {
+        const apps = (call.args[0] as { enabled_mini_apps?: string[] }).enabled_mini_apps ?? []
+        return !apps.includes('cafe')
+      })).toBe(true)
     })
   })
 })

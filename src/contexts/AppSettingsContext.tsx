@@ -39,12 +39,83 @@ interface AppSettingsValue {
 
 const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature', 'cafe', 'read']
 
+/** One-shot. Presence means this browser already defaulted Cafe on, so a later Off sticks. */
+const CAFE_DEFAULTED_KEY = 'st_cafe_defaulted'
+
 const AppSettingsContext = createContext<AppSettingsValue | null>(null)
+
+function readCafeDefaulted(): boolean {
+  try {
+    return localStorage.getItem(CAFE_DEFAULTED_KEY) != null
+  } catch {
+    return false
+  }
+}
+
+function markCafeDefaulted(): void {
+  try {
+    localStorage.setItem(CAFE_DEFAULTED_KEY, '1')
+  } catch {
+    // storage unavailable — a later load can retry
+  }
+}
+
+/** Insert cafe in the canonical mini-app order. Does not touch any other id. */
+function withCafe(apps: MiniAppId[]): MiniAppId[] {
+  if (apps.includes('cafe')) return apps
+  return ALL_MINI_APPS.filter((id) => apps.includes(id) || id === 'cafe')
+}
+
+/** Does not set the flag. Callers mark it only once they commit the result. */
+function defaultCafeOnce(apps: MiniAppId[]): { apps: MiniAppId[]; added: boolean } {
+  if (readCafeDefaulted() || apps.includes('cafe')) return { apps, added: false }
+  return { apps: withCafe(apps), added: true }
+}
+
+/**
+ * Existing installs saved `st_mini_apps` before Cafe existed. Add it once.
+ * Fresh installs have no saved list; the default already includes cafe.
+ * Must run before `usePersistentState` reads the key.
+ */
+function migrateSavedMiniAppsForCafe(): void {
+  if (readCafeDefaulted()) return
+  let raw: string | null
+  try {
+    raw = localStorage.getItem('st_mini_apps')
+  } catch {
+    return
+  }
+  if (raw == null) {
+    markCafeDefaulted()
+    return
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) {
+      markCafeDefaulted()
+      return
+    }
+    const apps = parsed.filter((item): item is MiniAppId => typeof item === 'string' && isMiniAppId(item))
+    const { apps: next, added } = defaultCafeOnce(apps)
+    if (added) localStorage.setItem('st_mini_apps', JSON.stringify(next))
+    markCafeDefaulted()
+  } catch {
+    // corrupt or full — leave the flag unset so a later load can retry
+  }
+}
+
+function useLocalEnabledMiniApps() {
+  useState(() => {
+    migrateSavedMiniAppsForCafe()
+    return null
+  })
+  return usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
+}
 
 function LocalAppSettingsProvider({ children }: { children: ReactNode }) {
   const [soundEnabled, setSoundEnabled] = usePersistentState<boolean>('st_sound', true)
   const [stickerSeason, setStickerSeason] = usePersistentState<StickerSeason>('st_sticker_season', 'auto')
-  const [enabledMiniApps, setEnabledMiniApps] = usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
+  const [enabledMiniApps, setEnabledMiniApps] = useLocalEnabledMiniApps()
   const [pinHash, setPinHash] = usePersistentState<number | null>('st_parent_pin', null)
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(() => dowOf())
   const [filterChild, setFilterChild] = useState<string | null>(null)
@@ -245,6 +316,10 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
           pinSalt: null,
         }
         pendingEditsRef.current = null
+        if (stale()) return
+        // Fresh row already includes cafe via ALL_MINI_APPS. Mark the flag so a
+        // later Off is not treated as "never defaulted" on the next page load.
+        markCafeDefaulted()
         applySnapshot(merged)
         loadedRef.current = true
         setSettingsLoading(false)
@@ -271,15 +346,22 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       const pending = pendingEditsRef.current
       pendingEditsRef.current = null
       if (stale()) return
-      applySnapshot({
+      // Initial load only. Insert cafe before in-flight toggles so a parent Off
+      // during load wins, then set the flag before the persist await. markLocalEdit
+      // drops a reload that was already in flight. Later loads do not add cafe again.
+      const { apps: defaulted, added } = defaultCafeOnce(server.enabledMiniApps)
+      const merged: SettingsSnapshot = {
         soundEnabled: pending?.soundEnabled ?? server.soundEnabled,
-        enabledMiniApps: applyMiniAppToggles(server.enabledMiniApps, pending?.toggledMiniApps ?? []),
+        enabledMiniApps: applyMiniAppToggles(defaulted, pending?.toggledMiniApps ?? []),
         pinHash: server.pinHash,
         pinSalt: server.pinSalt,
-      })
+      }
+      markCafeDefaulted()
+      if (added) markLocalEdit()
+      applySnapshot(merged)
       loadedRef.current = true
       setSettingsLoading(false)
-      if (pending) await enqueuePersist()
+      if (pending || added) await enqueuePersist()
     },
     [applySnapshot, client, enqueuePersist, familyId],
   )

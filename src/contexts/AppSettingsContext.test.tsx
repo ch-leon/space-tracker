@@ -40,8 +40,10 @@ const supabaseDouble = vi.hoisted(() => {
   let channelName: string | null = null
   let holdReads = false
   let upsertsToHold = 0
+  let insertsToHold = 0
   const pendingReads: Array<() => void> = []
   const pendingUpserts: Array<() => void> = []
+  const pendingInserts: Array<() => void> = []
   const finishedUpserts: unknown[] = []
 
   const channelApi = {
@@ -69,6 +71,7 @@ const supabaseDouble = vi.hoisted(() => {
         return builder
       },
       insert(...args: unknown[]) {
+        op = 'insert'
         calls.push({ table, op: 'insert', args })
         return builder
       },
@@ -100,6 +103,12 @@ const supabaseDouble = vi.hoisted(() => {
         const finish = () => {
           if (op === 'upsert') finishedUpserts.push(payload)
           return result()
+        }
+        if (op === 'insert' && insertsToHold > 0) {
+          insertsToHold -= 1
+          return new Promise<DbResult>((resolve) => {
+            pendingInserts.push(() => resolve(result()))
+          }).then(onFulfilled, onRejected)
         }
         if (op === 'upsert' && upsertsToHold > 0) {
           upsertsToHold -= 1
@@ -135,6 +144,17 @@ const supabaseDouble = vi.hoisted(() => {
       const queued = pendingReads.splice(0)
       for (const resume of queued) resume()
     },
+    releaseReadAt(index: number) {
+      const [resume] = pendingReads.splice(index, 1)
+      resume?.()
+    },
+    holdNextInsert() {
+      insertsToHold += 1
+    },
+    releaseInserts() {
+      const queued = pendingInserts.splice(0)
+      for (const resume of queued) resume()
+    },
     holdNextUpsert() {
       upsertsToHold += 1
     },
@@ -150,8 +170,10 @@ const supabaseDouble = vi.hoisted(() => {
       channelName = null
       holdReads = false
       upsertsToHold = 0
+      insertsToHold = 0
       pendingReads.length = 0
       pendingUpserts.length = 0
+      pendingInserts.length = 0
       finishedUpserts.length = 0
       removeChannel.mockClear()
       subscribe.mockClear()
@@ -565,5 +587,78 @@ describe('AppSettingsContext', () => {
     })
     expect(result.current.soundEnabled).toBe(false)
     expect(result.current.hasPin).toBe(true)
+  })
+
+  it('ignores a slower overlapping initial load after a faster one saved a PIN', async () => {
+    supabaseDouble.holdReads()
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: ['quests', 'focus'],
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(supabaseDouble.calls.filter((call) => call.op === 'maybeSingle')).toHaveLength(1))
+    act(() => {
+      result.current.setSoundEnabled(false)
+    })
+    const refresh = supabaseDouble.realtime.find((sub) => sub.filter.table === 'app_settings')?.cb
+    expect(refresh).toBeTypeOf('function')
+    act(() => {
+      refresh?.()
+    })
+    await waitFor(() => expect(supabaseDouble.calls.filter((call) => call.op === 'maybeSingle')).toHaveLength(2))
+
+    supabaseDouble.releaseReadAt(1)
+    await waitFor(() => expect(result.current.settingsLoading).toBe(false))
+    expect(result.current.soundEnabled).toBe(false)
+
+    let entered = false
+    await act(async () => {
+      entered = await Promise.resolve(result.current.enterParentMode('1234'))
+    })
+    expect(entered).toBe(true)
+    expect(result.current.hasPin).toBe(true)
+
+    supabaseDouble.releaseReadAt(0)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(result.current.soundEnabled).toBe(false)
+    expect(result.current.hasPin).toBe(true)
+    const hashes = supabaseDouble.finishedUpserts.map(
+      (row) => (row as { parent_pin_hash?: string | null }).parent_pin_hash ?? null,
+    )
+    const pinAt = hashes.findIndex((hash) => Boolean(hash))
+    expect(pinAt).toBeGreaterThanOrEqual(0)
+    expect(hashes.slice(pinAt).every((hash) => Boolean(hash))).toBe(true)
+  })
+
+  it('keeps a sound change made while the first settings insert is in flight', async () => {
+    supabaseDouble.holdNextInsert()
+    supabaseDouble.tables.set('app_settings', { data: null, error: null })
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(supabaseDouble.calls.some((call) => call.op === 'insert')).toBe(true))
+
+    act(() => {
+      result.current.setSoundEnabled(false)
+      result.current.toggleMiniApp('focus')
+    })
+    expect(result.current.soundEnabled).toBe(false)
+    supabaseDouble.releaseInserts()
+    await waitFor(() => expect(result.current.settingsLoading).toBe(false))
+    expect(result.current.soundEnabled).toBe(false)
+    expect(result.current.enabledMiniApps).not.toContain('focus')
+    await waitFor(() => {
+      const upsert = supabaseDouble.calls.find((call) => call.op === 'upsert')
+      expect(upsert?.args[0]).toMatchObject({
+        sound_enabled: false,
+        enabled_mini_apps: expect.not.arrayContaining(['focus']),
+      })
+    })
   })
 })

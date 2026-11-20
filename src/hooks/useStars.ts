@@ -104,36 +104,47 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
   const dirtyRef = useRef(false)
   const localVersionRef = useRef(0)
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const waitingWritesRef = useRef(0)
   const remoteStatsRef = useRef(remoteStats)
   remoteStatsRef.current = remoteStats
 
   const client = familyId ? requireSupabase() : null
 
+  const enqueueStarWrite = useCallback(() => {
+    if (!familyId || !client) return
+    waitingWritesRef.current += 1
+    const run = persistQueueRef.current.then(async () => {
+      waitingWritesRef.current -= 1
+      if (!loadedRef.current) return
+      const writtenVersion = localVersionRef.current
+      const payload = remoteStatsRef.current
+      const { error } = await client.from('star_stats').upsert(starStatsToRow(familyId, payload))
+      if (error) {
+        console.error(error)
+        return
+      }
+      if (localVersionRef.current === writtenVersion && waitingWritesRef.current === 0 && !persistTimerRef.current) {
+        dirtyRef.current = false
+      }
+    })
+    persistQueueRef.current = run.then(
+      () => undefined,
+      () => undefined,
+    )
+  }, [client, familyId])
+
   const persistRemote = useCallback(
     (stats: StarStats) => {
-      if (!familyId || !client || !loadedRef.current) return
+      void stats
+      if (!familyId || !client || !loadedRef.current || !dirtyRef.current) return
       if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
-      dirtyRef.current = true
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null
-        const persistVersion = localVersionRef.current
-        void client
-          .from('star_stats')
-          .upsert(starStatsToRow(familyId, stats))
-          .then(({ error }) => {
-            if (error) {
-              console.error(error)
-              return
-            }
-            if (localVersionRef.current === persistVersion) dirtyRef.current = false
-            else {
-              dirtyRef.current = true
-              persistRemote(remoteStatsRef.current)
-            }
-          })
+        enqueueStarWrite()
       }, 300)
     },
-    [client, familyId],
+    [client, enqueueStarWrite, familyId],
   )
 
   const loadRemote = useCallback(async () => {
@@ -148,7 +159,10 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
     const merged = pending.reduce((stats, apply) => apply(stats), base)
     loadedRef.current = true
     setRemoteStats((prev) => (sameStarStats(prev, merged) ? prev : merged))
-    if (pending.length > 0) persistRemote(merged)
+    if (pending.length > 0) {
+      dirtyRef.current = true
+      persistRemote(merged)
+    }
   }, [client, familyId, persistRemote])
 
   useEffect(() => {
@@ -180,7 +194,7 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
   }, [client, familyId, loadRemote])
 
   useEffect(() => {
-    if (!familyId || !client || !loadedRef.current) return
+    if (!familyId || !client || !loadedRef.current || !dirtyRef.current) return
     persistRemote(remoteStats)
   }, [client, familyId, persistRemote, remoteStats])
 

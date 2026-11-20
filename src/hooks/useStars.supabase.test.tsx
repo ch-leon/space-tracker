@@ -18,6 +18,7 @@ const supabaseDouble = vi.hoisted(() => {
   let upsertsToHold = 0
   const pendingStarReads: Array<(value: DbResult) => void> = []
   const pendingUpserts: Array<() => void> = []
+  const finishedTotals: number[] = []
   const channel = vi.fn(() => channelApi)
   const channelApi = {
     on(_event: string, filter: RealtimeSub['filter'], cb: () => void) {
@@ -32,6 +33,7 @@ const supabaseDouble = vi.hoisted(() => {
   function from(table: string) {
     const result = () => tables.get(table) ?? { data: [], error: null }
     let op = ''
+    let upsertPayload: { total_stars_earned?: number } | undefined
     const builder = {
       select(...args: unknown[]) {
         calls.push({ table, op: 'select', args })
@@ -47,6 +49,7 @@ const supabaseDouble = vi.hoisted(() => {
       },
       upsert(...args: unknown[]) {
         op = 'upsert'
+        upsertPayload = args[0] as { total_stars_earned?: number }
         calls.push({ table, op: 'upsert', args })
         return builder
       },
@@ -64,13 +67,18 @@ const supabaseDouble = vi.hoisted(() => {
         return Promise.resolve(result())
       },
       then(onFulfilled?: (value: DbResult) => unknown, onRejected?: (reason: unknown) => unknown) {
+        const total = upsertPayload?.total_stars_earned
+        const finish = () => {
+          if (table === 'star_stats' && op === 'upsert' && typeof total === 'number') finishedTotals.push(total)
+          return result()
+        }
         if (table === 'star_stats' && op === 'upsert' && upsertsToHold > 0) {
           upsertsToHold -= 1
           return new Promise<DbResult>((resolve) => {
-            pendingUpserts.push(() => resolve(result()))
+            pendingUpserts.push(() => resolve(finish()))
           }).then(onFulfilled, onRejected)
         }
-        return Promise.resolve(result()).then(onFulfilled, onRejected)
+        return Promise.resolve(finish()).then(onFulfilled, onRejected)
       },
     }
     return builder
@@ -94,6 +102,7 @@ const supabaseDouble = vi.hoisted(() => {
     holdNextUpsert() {
       upsertsToHold += 1
     },
+    finishedTotals,
     releaseUpserts() {
       const queued = pendingUpserts.splice(0)
       for (const resume of queued) resume()
@@ -106,6 +115,7 @@ const supabaseDouble = vi.hoisted(() => {
       upsertsToHold = 0
       pendingStarReads.length = 0
       pendingUpserts.length = 0
+      finishedTotals.length = 0
       this.from.mockClear()
     },
   }
@@ -182,10 +192,7 @@ describe('useStars supabase persistence', () => {
     renderHook(() => useStars(), { wrapper })
 
     await waitFor(() => {
-      expect(supabaseDouble.calls.some((call) => call.table === 'star_stats' && call.op === 'upsert')).toBe(true)
-    })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(supabaseDouble.realtime.some((sub) => sub.filter.table === 'star_stats')).toBe(true)
     })
 
     supabaseDouble.tables.set('star_stats', { data: null, error: { message: 'boom' } })
@@ -214,10 +221,7 @@ describe('useStars supabase persistence', () => {
     const { result } = renderHook(() => useStars(), { wrapper })
     await waitFor(() => expect(result.current.totalStarsEarned).toBe(40))
     await waitFor(() => {
-      expect(supabaseDouble.calls.some((call) => call.table === 'star_stats' && call.op === 'upsert')).toBe(true)
-    })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(supabaseDouble.realtime.some((sub) => sub.filter.table === 'star_stats')).toBe(true)
     })
 
     supabaseDouble.holdStarStats()
@@ -247,10 +251,7 @@ describe('useStars supabase persistence', () => {
     const { result } = renderHook(() => useStars(), { wrapper })
     await waitFor(() => expect(result.current.totalStarsEarned).toBe(40))
     await waitFor(() => {
-      expect(supabaseDouble.calls.some((call) => call.table === 'star_stats' && call.op === 'upsert')).toBe(true)
-    })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(supabaseDouble.realtime.some((sub) => sub.filter.table === 'star_stats')).toBe(true)
     })
 
     supabaseDouble.holdNextUpsert()
@@ -280,6 +281,48 @@ describe('useStars supabase persistence', () => {
       const upserts = supabaseDouble.calls.filter((call) => call.table === 'star_stats' && call.op === 'upsert')
       expect(upserts.at(-1)?.args[0]).toMatchObject({ total_stars_earned: 50 })
     })
+    expect(result.current.totalStarsEarned).toBe(50)
+  })
+
+  it('writes star totals in order when a slow upsert overlaps a newer earn and a reload', async () => {
+    supabaseDouble.tables.set('star_stats', { data: SERVER_STATS, error: null })
+    const { result } = renderHook(() => useStars(), { wrapper })
+    await waitFor(() => expect(result.current.totalStarsEarned).toBe(40))
+
+    supabaseDouble.holdNextUpsert()
+    act(() => {
+      result.current.addBonusStars('kid', 5, 'Mon', '2026-07-06')
+    })
+    await waitFor(() => {
+      expect(supabaseDouble.calls.some((call) => {
+        if (call.table !== 'star_stats' || call.op !== 'upsert') return false
+        return (call.args[0] as { total_stars_earned?: number }).total_stars_earned === 45
+      })).toBe(true)
+    })
+    act(() => {
+      result.current.addBonusStars('kid', 5, 'Mon', '2026-07-06')
+    })
+    expect(result.current.totalStarsEarned).toBe(50)
+
+    supabaseDouble.tables.set('star_stats', { data: { ...SERVER_STATS, total_stars_earned: 40 }, error: null })
+    supabaseDouble.holdStarStats()
+    const refresh = supabaseDouble.realtime.find((sub) => sub.filter.table === 'star_stats')?.cb
+    act(() => {
+      refresh?.()
+    })
+    supabaseDouble.releaseStarStats()
+    supabaseDouble.releaseUpserts()
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(result.current.totalStarsEarned).toBe(50)
+    await waitFor(() => {
+      expect(supabaseDouble.finishedTotals.at(-1)).toBe(50)
+    })
+    const totals = supabaseDouble.finishedTotals
+    for (let i = 1; i < totals.length; i++) {
+      expect(totals[i]).toBeGreaterThanOrEqual(totals[i - 1]!)
+    }
     expect(result.current.totalStarsEarned).toBe(50)
   })
 })

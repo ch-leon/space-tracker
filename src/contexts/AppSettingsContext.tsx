@@ -125,6 +125,12 @@ function LocalAppSettingsProvider({ children }: { children: ReactNode }) {
   return <AppSettingsContext.Provider value={value}>{children}</AppSettingsContext.Provider>
 }
 
+type PendingSettingsEdits = { soundEnabled?: boolean; toggledMiniApps?: MiniAppId[] }
+
+function readPending(ref: { current: PendingSettingsEdits | null }): PendingSettingsEdits | null {
+  return ref.current
+}
+
 function applyMiniAppToggles(apps: MiniAppId[], toggles: MiniAppId[]): MiniAppId[] {
   let next = apps
   for (const id of toggles) {
@@ -157,8 +163,9 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
   const [settingsLoading, setSettingsLoading] = useState(true)
   const loadedRef = useRef(false)
   const localGenRef = useRef(0)
+  const reloadSeqRef = useRef(0)
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve())
-  const pendingEditsRef = useRef<{ soundEnabled?: boolean; toggledMiniApps?: MiniAppId[] } | null>(null)
+  const pendingEditsRef = useRef<PendingSettingsEdits | null>(null)
   const snapshotRef = useRef<SettingsSnapshot>({
     soundEnabled: true,
     enabledMiniApps: ALL_MINI_APPS,
@@ -201,66 +208,86 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
     return run
   }, [client, familyId])
 
-  const reload = useCallback(async () => {
-    const gen = localGenRef.current
-    const initialLoad = !loadedRef.current
-    const { data, error } = await client.from('app_settings').select('*').eq('family_id', familyId).maybeSingle()
-    if (error) throw error
-    if (!initialLoad && localGenRef.current !== gen) return
+  const reload = useCallback(
+    async (isCancelled: () => boolean) => {
+      const seq = ++reloadSeqRef.current
+      const gen = localGenRef.current
+      const initialLoad = !loadedRef.current
+      const stale = () => isCancelled() || seq !== reloadSeqRef.current || (initialLoad && loadedRef.current)
 
-    if (!data) {
-      const pending = pendingEditsRef.current
-      const created: SettingsSnapshot = {
-        soundEnabled: pending?.soundEnabled ?? true,
-        enabledMiniApps: applyMiniAppToggles(ALL_MINI_APPS, pending?.toggledMiniApps ?? []),
-        pinHash: null,
-        pinSalt: null,
-      }
-      const { error: insertError } = await client.from('app_settings').insert({
-        family_id: familyId,
-        sound_enabled: created.soundEnabled,
-        enabled_mini_apps: created.enabledMiniApps,
-      })
-      if (insertError) throw insertError
+      const { data, error } = await client.from('app_settings').select('*').eq('family_id', familyId).maybeSingle()
+      if (stale()) return
+      if (error) throw error
       if (!initialLoad && localGenRef.current !== gen) return
+
+      if (!data) {
+        const pending = pendingEditsRef.current
+        pendingEditsRef.current = null
+        const created: SettingsSnapshot = {
+          soundEnabled: pending?.soundEnabled ?? true,
+          enabledMiniApps: applyMiniAppToggles(ALL_MINI_APPS, pending?.toggledMiniApps ?? []),
+          pinHash: null,
+          pinSalt: null,
+        }
+        const { error: insertError } = await client.from('app_settings').insert({
+          family_id: familyId,
+          sound_enabled: created.soundEnabled,
+          enabled_mini_apps: created.enabledMiniApps,
+        })
+        if (stale()) return
+        if (insertError) throw insertError
+        const during = readPending(pendingEditsRef)
+        if (stale()) return
+        const merged: SettingsSnapshot = {
+          soundEnabled: during?.soundEnabled ?? created.soundEnabled,
+          enabledMiniApps: applyMiniAppToggles(created.enabledMiniApps, during?.toggledMiniApps ?? []),
+          pinHash: null,
+          pinSalt: null,
+        }
+        pendingEditsRef.current = null
+        applySnapshot(merged)
+        loadedRef.current = true
+        setSettingsLoading(false)
+        if (during) await enqueuePersist()
+        return
+      }
+
+      const apps = Array.isArray(data.enabled_mini_apps)
+        ? (data.enabled_mini_apps as string[]).filter(isMiniAppId)
+        : ALL_MINI_APPS
+      const server: SettingsSnapshot = {
+        soundEnabled: Boolean(data.sound_enabled),
+        enabledMiniApps: apps.length ? apps : ALL_MINI_APPS,
+        pinHash: (data.parent_pin_hash as string | null) ?? null,
+        pinSalt: (data.parent_pin_salt as string | null) ?? null,
+      }
+      if (stale()) return
+      if (!initialLoad) {
+        if (localGenRef.current !== gen) return
+        applySnapshot(server)
+        return
+      }
+
+      const pending = pendingEditsRef.current
       pendingEditsRef.current = null
-      applySnapshot(created)
+      if (stale()) return
+      applySnapshot({
+        soundEnabled: pending?.soundEnabled ?? server.soundEnabled,
+        enabledMiniApps: applyMiniAppToggles(server.enabledMiniApps, pending?.toggledMiniApps ?? []),
+        pinHash: server.pinHash,
+        pinSalt: server.pinSalt,
+      })
       loadedRef.current = true
       setSettingsLoading(false)
-      return
-    }
-
-    const apps = Array.isArray(data.enabled_mini_apps)
-      ? (data.enabled_mini_apps as string[]).filter(isMiniAppId)
-      : ALL_MINI_APPS
-    const server: SettingsSnapshot = {
-      soundEnabled: Boolean(data.sound_enabled),
-      enabledMiniApps: apps.length ? apps : ALL_MINI_APPS,
-      pinHash: (data.parent_pin_hash as string | null) ?? null,
-      pinSalt: (data.parent_pin_salt as string | null) ?? null,
-    }
-    if (!initialLoad) {
-      if (localGenRef.current !== gen) return
-      applySnapshot(server)
-      return
-    }
-
-    const pending = pendingEditsRef.current
-    pendingEditsRef.current = null
-    applySnapshot({
-      soundEnabled: pending?.soundEnabled ?? server.soundEnabled,
-      enabledMiniApps: applyMiniAppToggles(server.enabledMiniApps, pending?.toggledMiniApps ?? []),
-      pinHash: server.pinHash,
-      pinSalt: server.pinSalt,
-    })
-    loadedRef.current = true
-    setSettingsLoading(false)
-    if (pending) await enqueuePersist()
-  }, [applySnapshot, client, enqueuePersist, familyId])
+      if (pending) await enqueuePersist()
+    },
+    [applySnapshot, client, enqueuePersist, familyId],
+  )
 
   useEffect(() => {
+    let cancelled = false
     const safeReload = () => {
-      void reload().catch((err) => console.error('app_settings reload failed', err))
+      void reload(() => cancelled).catch((err) => console.error('app_settings reload failed', err))
     }
     safeReload()
     const channel = client
@@ -274,6 +301,7 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       )
       .subscribe()
     return () => {
+      cancelled = true
       void client.removeChannel(channel)
     }
   }, [client, familyId, reload])

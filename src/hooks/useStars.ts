@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useFamily } from '../contexts/FamilyContext'
 import { useStarLedger } from '../contexts/StarLedgerContext'
+import { AuthContext } from '../contexts/AuthContext'
 import { usePersistentState } from '../lib/storage'
 import { toggleCompletionIn } from '../lib/completions'
 import { todayIso } from '../lib/date'
 import { starsSpentBy } from '../lib/ledger'
+import { requireSupabase } from '../lib/supabase'
+import { mapStarStats, starStatsToRow, type StarStatsRow } from '../lib/db/mappers'
 import {
   availableStars,
   earnedForChildOnDay,
@@ -89,15 +92,141 @@ function applyDayOutcome(
   return { completionHistory, currentStreak, longestStreak, streakAwardedDates, streakBonusStars }
 }
 
+function sameStarStats(a: StarStats, b: StarStats): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<SetStateAction<StarStats>>] {
+  const [localStats, setLocalStats] = usePersistentState<StarStats>('st_star_stats', INITIAL_STATS)
+  const [remoteStats, setRemoteStats] = useState<StarStats>(INITIAL_STATS)
+  const loadedRef = useRef(false)
+  const pendingRef = useRef<Array<(prev: StarStats) => StarStats>>([])
+  const dirtyRef = useRef(false)
+  const localVersionRef = useRef(0)
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const waitingWritesRef = useRef(0)
+  const remoteStatsRef = useRef(remoteStats)
+  remoteStatsRef.current = remoteStats
+
+  const client = familyId ? requireSupabase() : null
+
+  const enqueueStarWrite = useCallback(() => {
+    if (!familyId || !client) return
+    waitingWritesRef.current += 1
+    const run = persistQueueRef.current.then(async () => {
+      waitingWritesRef.current -= 1
+      if (!loadedRef.current) return
+      const writtenVersion = localVersionRef.current
+      const payload = remoteStatsRef.current
+      const { error } = await client.from('star_stats').upsert(starStatsToRow(familyId, payload))
+      if (error) {
+        console.error(error)
+        return
+      }
+      if (localVersionRef.current === writtenVersion && waitingWritesRef.current === 0 && !persistTimerRef.current) {
+        dirtyRef.current = false
+      }
+    })
+    persistQueueRef.current = run.then(
+      () => undefined,
+      () => undefined,
+    )
+  }, [client, familyId])
+
+  const persistRemote = useCallback(
+    (stats: StarStats) => {
+      void stats
+      if (!familyId || !client || !loadedRef.current || !dirtyRef.current) return
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+      persistTimerRef.current = setTimeout(() => {
+        persistTimerRef.current = null
+        enqueueStarWrite()
+      }, 300)
+    },
+    [client, enqueueStarWrite, familyId],
+  )
+
+  const loadRemote = useCallback(async () => {
+    if (!familyId || !client) return
+    const versionAtStart = localVersionRef.current
+    const { data, error } = await client.from('star_stats').select('*').eq('family_id', familyId).maybeSingle()
+    if (error) throw error
+    if (loadedRef.current && (dirtyRef.current || localVersionRef.current !== versionAtStart)) return
+    const base = data ? mapStarStats(data as StarStatsRow) : INITIAL_STATS
+    const pending = pendingRef.current
+    pendingRef.current = []
+    const merged = pending.reduce((stats, apply) => apply(stats), base)
+    loadedRef.current = true
+    setRemoteStats((prev) => (sameStarStats(prev, merged) ? prev : merged))
+    if (pending.length > 0) {
+      dirtyRef.current = true
+      persistRemote(merged)
+    }
+  }, [client, familyId, persistRemote])
+
+  useEffect(() => {
+    if (!familyId || !client) {
+      loadedRef.current = false
+      pendingRef.current = []
+      return
+    }
+    loadedRef.current = false
+    const safeLoad = () => {
+      void loadRemote().catch((err) => console.error('star_stats reload failed', err))
+    }
+    safeLoad()
+    const channel = client
+      .channel(`star-stats-${familyId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'star_stats', filter: `family_id=eq.${familyId}` },
+        () => {
+          if (dirtyRef.current || pendingRef.current.length > 0) return
+          safeLoad()
+        },
+      )
+      .subscribe()
+    return () => {
+      void client.removeChannel(channel)
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+    }
+  }, [client, familyId, loadRemote])
+
+  useEffect(() => {
+    if (!familyId || !client || !loadedRef.current || !dirtyRef.current) return
+    persistRemote(remoteStats)
+  }, [client, familyId, persistRemote, remoteStats])
+
+  const setRemoteStatsQueued = useCallback<Dispatch<SetStateAction<StarStats>>>((action) => {
+    const apply = typeof action === 'function' ? action : () => action
+    localVersionRef.current += 1
+    if (!loadedRef.current) {
+      pendingRef.current.push(apply)
+      setRemoteStats((prev) => apply(prev))
+      return
+    }
+    dirtyRef.current = true
+    setRemoteStats(apply)
+  }, [])
+
+  if (familyId) {
+    return [remoteStats, setRemoteStatsQueued]
+  }
+  return [localStats, setLocalStats]
+}
+
 /**
  * The star economy, layered over `FamilyContext`. Star balances are always derived —
  * `completionHistory`/streak counters are the only thing persisted here; earned/spent
  * are a running ledger, not a cache of a recomputable value.
  */
 export function useStars() {
+  const auth = useContext(AuthContext)
+  const familyId = auth?.mode === 'supabase' && auth.family ? auth.family.id : null
   const { activities, completions, toggleCompletion: familyToggle } = useFamily()
   const { totalSpent, spends } = useStarLedger()
-  const [stats, setStats] = usePersistentState<StarStats>('st_star_stats', INITIAL_STATS)
+  const [stats, setStats] = useStarStatsPersistence(familyId)
 
   // Mirrors FamilyContext's completions, but advanced SYNCHRONOUSLY inside
   // toggleTaskCompletion (not just on re-render) — so two taps in the same tick, before

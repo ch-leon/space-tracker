@@ -4,10 +4,12 @@ import { MC, CBCaption, mcPanel } from '../../design-system'
 
 /** Header lock toggle. Entering parent mode requires the PIN (first use sets it); exiting is immediate. */
 export function ParentModeControl() {
-  const { parentMode, hasPin, enterParentMode, exitParentMode } = useAppSettings()
+  const { parentMode, hasPin, settingsLoading, enterParentMode, exitParentMode } = useAppSettings()
   const [promptOpen, setPromptOpen] = useState(false)
   const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const submittingRef = useRef(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -27,19 +29,29 @@ export function ParentModeControl() {
     setPromptOpen(true)
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (submittingRef.current || settingsLoading) return
     if (pin.length === 0) {
       setError('Enter a PIN first.')
       return
     }
-    const ok = enterParentMode(pin)
-    if (ok) {
-      setPin('')
-      setError(null)
-      closePrompt()
-    } else {
-      setError('Wrong PIN — try again.')
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      const ok = await Promise.resolve(enterParentMode(pin))
+      if (ok) {
+        setPin('')
+        setError(null)
+        closePrompt()
+      } else {
+        setError('Wrong PIN — try again.')
+      }
+    } catch {
+      setError('Could not check the PIN. Try again.')
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
     }
   }
 
@@ -101,15 +113,16 @@ export function ParentModeControl() {
           className="cb-overlay-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
           <form className="cb-pop-in" onSubmit={handleSubmit} style={mcPanel({ padding: 24, width: 280, background: MC.paperHi })}>
-            <CBCaption rot={-1.5}>{hasPin ? 'PARENT PIN' : 'SET A PIN'}</CBCaption>
+            <CBCaption rot={-1.5}>{settingsLoading ? 'LOADING' : hasPin ? 'PARENT PIN' : 'SET A PIN'}</CBCaption>
             <label htmlFor="parent-pin" className="block mt-4 mb-1 font-body font-bold text-sm">
-              {hasPin ? 'Enter your PIN' : 'Choose a PIN for parent mode'}
+              {settingsLoading ? 'Checking the parent PIN…' : hasPin ? 'Enter your PIN' : 'Choose a PIN for parent mode'}
             </label>
             <input
               id="parent-pin"
               type="password"
               inputMode="numeric"
               autoFocus
+              disabled={settingsLoading || submitting}
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               className="w-full rounded-xl border-2 border-mc-ink px-3 py-2 font-body text-lg tracking-widest"
@@ -127,8 +140,12 @@ export function ParentModeControl() {
               >
                 CANCEL
               </button>
-              <button type="submit" className="flex-1 rounded-xl border-2 border-mc-ink bg-mc-gold py-2 font-display">
-                {hasPin ? 'UNLOCK' : 'SET PIN'}
+              <button
+                type="submit"
+                disabled={settingsLoading || submitting}
+                className="flex-1 rounded-xl border-2 border-mc-ink bg-mc-gold py-2 font-display disabled:opacity-60"
+              >
+                {settingsLoading || submitting ? 'PLEASE WAIT' : hasPin ? 'UNLOCK' : 'SET PIN'}
               </button>
             </div>
           </form>

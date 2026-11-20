@@ -92,57 +92,100 @@ function applyDayOutcome(
   return { completionHistory, currentStreak, longestStreak, streakAwardedDates, streakBonusStars }
 }
 
+function sameStarStats(a: StarStats, b: StarStats): boolean {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
 function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<SetStateAction<StarStats>>] {
   const [localStats, setLocalStats] = usePersistentState<StarStats>('st_star_stats', INITIAL_STATS)
   const [remoteStats, setRemoteStats] = useState<StarStats>(INITIAL_STATS)
   const loadedRef = useRef(false)
+  const pendingRef = useRef<Array<(prev: StarStats) => StarStats>>([])
+  const dirtyRef = useRef(false)
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const remoteStatsRef = useRef(remoteStats)
+  remoteStatsRef.current = remoteStats
 
   const client = familyId ? requireSupabase() : null
+
+  const persistRemote = useCallback(
+    (stats: StarStats) => {
+      if (!familyId || !client || !loadedRef.current) return
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+      dirtyRef.current = true
+      persistTimerRef.current = setTimeout(() => {
+        persistTimerRef.current = null
+        void client
+          .from('star_stats')
+          .upsert(starStatsToRow(familyId, stats))
+          .then(({ error }) => {
+            if (error) console.error(error)
+            else if (sameStarStats(remoteStatsRef.current, stats)) dirtyRef.current = false
+          })
+      }, 300)
+    },
+    [client, familyId],
+  )
+
+  const loadRemote = useCallback(async () => {
+    if (!familyId || !client) return
+    const { data, error } = await client.from('star_stats').select('*').eq('family_id', familyId).maybeSingle()
+    if (error) throw error
+    const base = data ? mapStarStats(data as StarStatsRow) : INITIAL_STATS
+    const pending = pendingRef.current
+    pendingRef.current = []
+    const merged = pending.reduce((stats, apply) => apply(stats), base)
+    loadedRef.current = true
+    setRemoteStats((prev) => (sameStarStats(prev, merged) ? prev : merged))
+    if (pending.length > 0) persistRemote(merged)
+  }, [client, familyId, persistRemote])
 
   useEffect(() => {
     if (!familyId || !client) {
       loadedRef.current = false
+      pendingRef.current = []
       return
     }
     loadedRef.current = false
-    void client
-      .from('star_stats')
-      .select('*')
-      .eq('family_id', familyId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error) {
-          console.error(error)
-          return
-        }
-        if (data) {
-          setRemoteStats(mapStarStats(data as StarStatsRow))
-        } else {
-          setRemoteStats(INITIAL_STATS)
-        }
-        loadedRef.current = true
-      })
-  }, [client, familyId, setRemoteStats])
+    const safeLoad = () => {
+      void loadRemote().catch((err) => console.error('star_stats reload failed', err))
+    }
+    safeLoad()
+    const channel = client
+      .channel(`star-stats-${familyId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'star_stats', filter: `family_id=eq.${familyId}` },
+        () => {
+          if (dirtyRef.current || pendingRef.current.length > 0) return
+          safeLoad()
+        },
+      )
+      .subscribe()
+    return () => {
+      void client.removeChannel(channel)
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+    }
+  }, [client, familyId, loadRemote])
 
   useEffect(() => {
     if (!familyId || !client || !loadedRef.current) return
-    if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
-    persistTimerRef.current = setTimeout(() => {
-      void client
-        .from('star_stats')
-        .upsert(starStatsToRow(familyId, remoteStats))
-        .then(({ error }) => {
-          if (error) console.error(error)
-        })
-    }, 300)
-    return () => {
-      if (persistTimerRef.current) clearTimeout(persistTimerRef.current)
+    persistRemote(remoteStats)
+  }, [client, familyId, persistRemote, remoteStats])
+
+  const setRemoteStatsQueued = useCallback<Dispatch<SetStateAction<StarStats>>>((action) => {
+    const apply = typeof action === 'function' ? action : () => action
+    if (!loadedRef.current) {
+      pendingRef.current.push(apply)
+      setRemoteStats((prev) => apply(prev))
+      return
     }
-  }, [client, familyId, remoteStats])
+    dirtyRef.current = true
+    setRemoteStats(apply)
+  }, [])
 
   if (familyId) {
-    return [remoteStats, setRemoteStats]
+    return [remoteStats, setRemoteStatsQueued]
   }
   return [localStats, setLocalStats]
 }

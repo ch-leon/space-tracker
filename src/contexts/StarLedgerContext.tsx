@@ -238,29 +238,33 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
     setGoals(((goalRes.data ?? []) as FamilyGoalRow[]).map(mapFamilyGoal))
   }, [client, familyId])
 
-  useEffect(() => {
+  const safeReload = useCallback(() => {
     void reload().catch((err) => console.error('star ledger reload failed', err))
+  }, [reload])
+
+  useEffect(() => {
+    safeReload()
     const channel = client
       .channel(`star-ledger-${familyId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'star_spend', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'family_goal', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .subscribe()
     return () => {
       void client.removeChannel(channel)
     }
-  }, [client, familyId, reload])
+  }, [client, familyId, safeReload])
 
   const redeemedGoalIds = useMemo(
     () => new Set(goals.filter((g) => g.redeemedAt).map((g) => g.id)),
@@ -277,11 +281,11 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const addPurchase = useCallback(
@@ -316,13 +320,13 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
           .then(({ error }) => {
             if (error) {
               console.error(error)
-              void reload()
+              safeReload()
             }
           })
         return prev.filter((s) => s.id !== id)
       })
     },
-    [client, familyId, redeemedGoalIds, reload],
+    [client, familyId, redeemedGoalIds, safeReload],
   )
 
   const saveGoal = useCallback(
@@ -336,11 +340,11 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const deleteGoal = useCallback(
@@ -352,7 +356,7 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
         const { error: goalErr } = await client.from('family_goal').delete().eq('id', id).eq('family_id', familyId)
         if (goalErr) {
           console.error(goalErr)
-          void reload()
+          safeReload()
           return
         }
         const { error: spendErr } = await client
@@ -363,11 +367,11 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
           .eq('ref_id', id)
         if (spendErr) {
           console.error(spendErr)
-          void reload()
+          safeReload()
         }
       })()
     },
-    [client, familyId, goals, reload],
+    [client, familyId, goals, safeReload],
   )
 
   const redeemGoal = useCallback(
@@ -382,11 +386,11 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const value = useMemo<StarLedgerValue>(

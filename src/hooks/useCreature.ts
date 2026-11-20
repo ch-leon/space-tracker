@@ -53,44 +53,48 @@ function useCreaturePersistence(familyId: string | null) {
     setRemoteSeenPostcards(((seenRes.data ?? []) as CreaturePostcardSeenRow[]).map((r) => r.adventure_id))
   }, [client, familyId])
 
+  const safeReload = useCallback(() => {
+    void reload().catch((err) => console.error('creature reload failed', err))
+  }, [reload])
+
   useEffect(() => {
     if (!familyId || !client) return
-    void reload().catch((err) => console.error('creature reload failed', err))
+    safeReload()
     const channel = client
       .channel(`creature-${familyId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'creature', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'creature_care_event', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'creature_adventure', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'creature_postcard_seen', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .subscribe()
     return () => {
       void client.removeChannel(channel)
     }
-  }, [client, familyId, reload])
+  }, [client, familyId, safeReload])
 
   if (familyId) {
     return {
@@ -103,7 +107,7 @@ function useCreaturePersistence(familyId: string | null) {
       seenPostcards: remoteSeenPostcards,
       setSeenPostcards: setRemoteSeenPostcards,
       familyId,
-      reload,
+      reload: safeReload,
     }
   }
 
@@ -174,7 +178,7 @@ export function useCreature() {
             .then(({ error }) => {
               if (error) {
                 console.error(error)
-                void reload()
+                reload()
               }
             })
         }
@@ -198,7 +202,7 @@ export function useCreature() {
           .then(({ error }) => {
             if (error) {
               console.error(error)
-              void reload()
+              reload()
             }
           })
       }
@@ -229,10 +233,10 @@ export function useCreature() {
             .insert(creatureAdventureToRow(familyId, adventure))
             .then(({ error }) => {
               if (error) {
-                console.error(error)
-                void reload()
-              }
-            })
+              console.error(error)
+              reload()
+            }
+          })
         }
         return [...prev, adventure]
       })
@@ -266,10 +270,10 @@ export function useCreature() {
           .insert({ family_id: familyId, adventure_id: adventureId })
           .then(({ error }) => {
             if (error) {
-              console.error(error)
-              void reload()
-            }
-          })
+            console.error(error)
+            reload()
+          }
+        })
       }
     },
     [client, familyId, reload, setSeenPostcards],

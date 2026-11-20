@@ -15,6 +15,21 @@ type RealtimeSub = {
   cb: () => void
 }
 
+const pinDelay = vi.hoisted(() => ({
+  gate: null as Promise<void> | null,
+}))
+
+vi.mock('../lib/pin', async () => {
+  const actual = await vi.importActual<typeof import('../lib/pin')>('../lib/pin')
+  return {
+    hashPin: (pin: string, salt?: string) => {
+      const run = () => actual.hashPin(pin, salt)
+      return pinDelay.gate ? pinDelay.gate.then(run) : run()
+    },
+    verifyPin: actual.verifyPin,
+  }
+})
+
 const supabaseDouble = vi.hoisted(() => {
   const calls: DbCall[] = []
   const tables = new Map<string, DbResult>()
@@ -23,6 +38,8 @@ const supabaseDouble = vi.hoisted(() => {
   const subscribe = vi.fn()
   const channel = vi.fn()
   let channelName: string | null = null
+  let holdReads = false
+  const pendingReads: Array<() => void> = []
 
   const channelApi = {
     on(_event: string, filter: RealtimeSub['filter'], cb: () => void) {
@@ -64,6 +81,11 @@ const supabaseDouble = vi.hoisted(() => {
       },
       maybeSingle() {
         calls.push({ table, op: 'maybeSingle', args: [] })
+        if (holdReads) {
+          return new Promise<DbResult>((resolve) => {
+            pendingReads.push(() => resolve(result()))
+          })
+        }
         return Promise.resolve(result())
       },
       then(onFulfilled?: (value: DbResult) => unknown, onRejected?: (reason: unknown) => unknown) {
@@ -87,11 +109,21 @@ const supabaseDouble = vi.hoisted(() => {
     channel,
     from: vi.fn(from),
     channelName: () => channelName,
+    holdReads() {
+      holdReads = true
+    },
+    releaseReads() {
+      holdReads = false
+      const queued = pendingReads.splice(0)
+      for (const resume of queued) resume()
+    },
     reset() {
       calls.length = 0
       tables.clear()
       realtime.length = 0
       channelName = null
+      holdReads = false
+      pendingReads.length = 0
       removeChannel.mockClear()
       subscribe.mockClear()
       channel.mockClear()
@@ -138,6 +170,7 @@ function withAuth(auth: AuthValue) {
 beforeEach(() => {
   localStorage.clear()
   vi.mocked(stopSpeaking).mockClear()
+  pinDelay.gate = null
   supabaseDouble.reset()
 })
 
@@ -303,5 +336,96 @@ describe('AppSettingsContext', () => {
       'read',
     ])
     expect(localStorage.getItem('st_mini_apps')).toBeNull()
+  })
+
+  it('submitting before the initial Supabase load does not overwrite the stored PIN or mini-apps', async () => {
+    supabaseDouble.holdReads()
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: false,
+        enabled_mini_apps: ['quests', 'cafe', 'read'],
+        parent_pin_hash: 'stored-hash',
+        parent_pin_salt: 'stored-salt',
+      },
+      error: null,
+    })
+
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    expect(result.current.settingsLoading).toBe(true)
+
+    let adopted = true
+    await act(async () => {
+      adopted = await Promise.resolve(result.current.enterParentMode('9999'))
+    })
+    expect(adopted).toBe(false)
+    expect(supabaseDouble.calls.some((call) => call.op === 'upsert')).toBe(false)
+
+    supabaseDouble.releaseReads()
+    await waitFor(() => expect(result.current.settingsLoading).toBe(false))
+    expect(result.current.hasPin).toBe(true)
+    expect(result.current.enabledMiniApps).toEqual(['quests', 'cafe', 'read'])
+    expect(supabaseDouble.calls.some((call) => call.op === 'upsert')).toBe(false)
+  })
+
+  it('keeps PIN writes blocked when the initial settings load fails', async () => {
+    supabaseDouble.tables.set('app_settings', { data: null, error: { message: 'boom' } })
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(supabaseDouble.calls.some((call) => call.op === 'maybeSingle')).toBe(true))
+
+    let adopted = true
+    await act(async () => {
+      adopted = await Promise.resolve(result.current.enterParentMode('1234'))
+    })
+    expect(adopted).toBe(false)
+    expect(result.current.settingsLoading).toBe(true)
+    expect(result.current.hasPin).toBe(false)
+    expect(supabaseDouble.calls.some((call) => call.op === 'upsert')).toBe(false)
+  })
+
+  it('keeps sound and mini-apps when they change while a new PIN is still saving', async () => {
+    supabaseDouble.tables.set('app_settings', {
+      data: {
+        family_id: 'fam-session',
+        sound_enabled: true,
+        enabled_mini_apps: ['quests', 'focus'],
+        parent_pin_hash: null,
+        parent_pin_salt: null,
+      },
+      error: null,
+    })
+    const { result } = renderHook(() => useAppSettings(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(result.current.enabledMiniApps).toEqual(['quests', 'focus']))
+
+    let releaseHash!: () => void
+    pinDelay.gate = new Promise<void>((resolve) => {
+      releaseHash = resolve
+    })
+    let entered!: Promise<boolean>
+    act(() => {
+      entered = Promise.resolve(result.current.enterParentMode('1234'))
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    act(() => {
+      result.current.setSoundEnabled(false)
+      result.current.toggleMiniApp('focus')
+    })
+    releaseHash()
+    await act(async () => {
+      expect(await entered).toBe(true)
+    })
+
+    const pinWrite = supabaseDouble.calls.find((call) => {
+      if (call.op !== 'upsert') return false
+      const row = call.args[0] as { parent_pin_hash?: string | null }
+      return Boolean(row.parent_pin_hash)
+    })
+    expect(pinWrite?.args[0]).toMatchObject({
+      sound_enabled: false,
+      enabled_mini_apps: ['quests'],
+    })
   })
 })

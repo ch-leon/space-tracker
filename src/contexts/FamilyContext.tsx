@@ -173,35 +173,39 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
     setCompletions(((compRes.data ?? []) as CompletionRow[]).map(mapCompletion))
   }, [client, familyId])
 
-  useEffect(() => {
+  const safeReload = useCallback(() => {
     void reload().catch((err) => console.error('family reload failed', err))
+  }, [reload])
+
+  useEffect(() => {
+    safeReload()
     const channel = client
       .channel(`family-${familyId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'child', filter: `family_id=eq.${familyId}` }, () => {
-        void reload()
+        safeReload()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'activity', filter: `family_id=eq.${familyId}` }, () => {
-        void reload()
+        safeReload()
       })
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'activity_assignee', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'completion', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .subscribe()
     return () => {
       void client.removeChannel(channel)
     }
-  }, [client, familyId, reload])
+  }, [client, familyId, safeReload])
 
   const addChild = useCallback(
     (input: Omit<Child, 'id'>): Child => {
@@ -219,12 +223,12 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
       return child
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const updateChild = useCallback(
@@ -238,11 +242,11 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const removeChild = useCallback(
@@ -259,11 +263,11 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
     },
-    [children.length, client, familyId, reload],
+    [children.length, client, familyId, safeReload],
   )
 
   const saveActivity = useCallback(
@@ -280,7 +284,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
         const { error: upErr } = await client.from('activity').upsert(row)
         if (upErr) {
           console.error(upErr)
-          void reload()
+          safeReload()
           return
         }
         await client.from('activity_assignee').delete().eq('activity_id', activity.id)
@@ -294,7 +298,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
           )
           if (asgErr) {
             console.error(asgErr)
-            void reload()
+            safeReload()
           }
         }
         // prune remote completions for removed assignees
@@ -310,7 +314,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
         }
       })()
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const deleteActivity = useCallback(
@@ -325,11 +329,11 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
         .then(({ error }) => {
           if (error) {
             console.error(error)
-            void reload()
+            safeReload()
           }
         })
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const toggleCompletion = useCallback(
@@ -347,7 +351,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
             })
             if (error) {
               console.error(error)
-              void reload()
+              safeReload()
             }
           } else {
             const { error } = await client
@@ -358,14 +362,14 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
               .eq('date', date)
             if (error) {
               console.error(error)
-              void reload()
+              safeReload()
             }
           }
         })()
         return next
       })
     },
-    [client, familyId, reload],
+    [client, familyId, safeReload],
   )
 
   const isComplete = useCallback(

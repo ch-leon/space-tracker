@@ -1,0 +1,193 @@
+import type { ReactNode } from 'react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthContext, type AuthValue } from '../contexts/AuthContext'
+import { FamilyProvider } from '../contexts/FamilyContext'
+import { StarLedgerProvider } from '../contexts/StarLedgerContext'
+import { useStars } from './useStars'
+
+type DbResult = { data: unknown; error: { message: string } | null }
+type DbCall = { table: string; op: string; args: unknown[] }
+type RealtimeSub = { filter: { table?: string; filter?: string }; cb: () => void }
+
+const supabaseDouble = vi.hoisted(() => {
+  const calls: DbCall[] = []
+  const tables = new Map<string, DbResult>()
+  const realtime: RealtimeSub[] = []
+  let holdStarStats = false
+  let releaseStarStats: ((value: DbResult) => void) | null = null
+  const channel = vi.fn(() => channelApi)
+  const channelApi = {
+    on(_event: string, filter: RealtimeSub['filter'], cb: () => void) {
+      realtime.push({ filter, cb })
+      return channelApi
+    },
+    subscribe() {
+      return channelApi
+    },
+  }
+
+  function from(table: string) {
+    const result = () => tables.get(table) ?? { data: [], error: null }
+    const builder = {
+      select(...args: unknown[]) {
+        calls.push({ table, op: 'select', args })
+        return builder
+      },
+      eq(...args: unknown[]) {
+        calls.push({ table, op: 'eq', args })
+        return builder
+      },
+      insert(...args: unknown[]) {
+        calls.push({ table, op: 'insert', args })
+        return builder
+      },
+      upsert(...args: unknown[]) {
+        calls.push({ table, op: 'upsert', args })
+        return builder
+      },
+      delete(...args: unknown[]) {
+        calls.push({ table, op: 'delete', args })
+        return builder
+      },
+      maybeSingle() {
+        calls.push({ table, op: 'maybeSingle', args: [] })
+        if (table === 'star_stats' && holdStarStats) {
+          return new Promise<DbResult>((resolve) => {
+            releaseStarStats = resolve
+          })
+        }
+        return Promise.resolve(result())
+      },
+      then(onFulfilled?: (value: DbResult) => unknown, onRejected?: (reason: unknown) => unknown) {
+        return Promise.resolve(result()).then(onFulfilled, onRejected)
+      },
+    }
+    return builder
+  }
+
+  return {
+    calls,
+    tables,
+    realtime,
+    channel,
+    removeChannel: vi.fn(),
+    from: vi.fn(from),
+    holdStarStats() {
+      holdStarStats = true
+    },
+    releaseStarStats() {
+      holdStarStats = false
+      const resolve = releaseStarStats
+      releaseStarStats = null
+      resolve?.(tables.get('star_stats') ?? { data: null, error: null })
+    },
+    reset() {
+      calls.length = 0
+      tables.clear()
+      realtime.length = 0
+      holdStarStats = false
+      releaseStarStats = null
+      this.from.mockClear()
+    },
+  }
+})
+
+vi.mock('../lib/supabase', () => ({
+  isSupabaseConfigured: () => false,
+  supabase: null,
+  requireSupabase: () => supabaseDouble,
+}))
+
+const signedInAuth: AuthValue = {
+  mode: 'supabase',
+  status: 'ready',
+  family: { id: 'fam-session', name: 'Signed-in Crew' },
+  session: { user: { id: 'user-session' } } as AuthValue['session'],
+  signInWithMagicLink: async () => ({ error: null }),
+  signOut: async () => {},
+}
+
+const SERVER_STATS = {
+  family_id: 'fam-session',
+  total_stars_earned: 40,
+  completion_history: {},
+  streak_awarded_dates: {},
+  current_streak: 2,
+  longest_streak: 4,
+  bonus_by_date: {},
+  updated_at: '2026-07-01T00:00:00.000Z',
+}
+
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <AuthContext.Provider value={signedInAuth}>
+      <FamilyProvider>
+        <StarLedgerProvider>{children}</StarLedgerProvider>
+      </FamilyProvider>
+    </AuthContext.Provider>
+  )
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  supabaseDouble.reset()
+})
+
+describe('useStars supabase persistence', () => {
+  it('keeps stars earned while star_stats is still loading and persists the merged total', async () => {
+    supabaseDouble.holdStarStats()
+    supabaseDouble.tables.set('star_stats', { data: SERVER_STATS, error: null })
+    const { result } = renderHook(() => useStars(), { wrapper })
+
+    act(() => {
+      result.current.addBonusStars('kid', 5, 'Mon', '2026-07-06')
+    })
+    expect(supabaseDouble.calls.some((call) => call.table === 'star_stats' && call.op === 'upsert')).toBe(false)
+
+    supabaseDouble.releaseStarStats()
+    await waitFor(() => expect(result.current.totalStarsEarned).toBe(45))
+    await waitFor(() => {
+      const upsert = supabaseDouble.calls.find((call) => call.table === 'star_stats' && call.op === 'upsert')
+      expect(upsert?.args[0]).toMatchObject({ family_id: 'fam-session', total_stars_earned: 45 })
+    })
+  })
+
+  it('a failing Realtime star_stats reload does not reject unhandled', async () => {
+    const reasons: unknown[] = []
+    const onUnhandled = (event: PromiseRejectionEvent) => {
+      reasons.push(event.reason)
+      event.preventDefault()
+    }
+    window.addEventListener('unhandledrejection', onUnhandled)
+    supabaseDouble.tables.set('star_stats', { data: SERVER_STATS, error: null })
+    renderHook(() => useStars(), { wrapper })
+
+    await waitFor(() => {
+      expect(supabaseDouble.calls.some((call) => call.table === 'star_stats' && call.op === 'upsert')).toBe(true)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    supabaseDouble.tables.set('star_stats', { data: null, error: { message: 'boom' } })
+    const before = supabaseDouble.calls.filter((call) => call.table === 'star_stats' && call.op === 'maybeSingle').length
+    const refresh = supabaseDouble.realtime.find((sub) => sub.filter.table === 'star_stats')?.cb
+    expect(refresh).toBeTypeOf('function')
+    act(() => {
+      refresh?.()
+    })
+    await waitFor(() => {
+      const reads = supabaseDouble.calls.filter((call) => call.table === 'star_stats' && call.op === 'maybeSingle').length
+      expect(reads).toBeGreaterThan(before)
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(reasons).toEqual([])
+    expect(supabaseDouble.realtime.find((sub) => sub.filter.table === 'star_stats')?.filter.filter).toBe(
+      'family_id=eq.fam-session',
+    )
+    window.removeEventListener('unhandledrejection', onUnhandled)
+  })
+})

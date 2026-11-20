@@ -307,4 +307,27 @@ describe('FamilyContext', () => {
     unmount()
     expect(supabaseDouble.removeChannel).toHaveBeenCalledTimes(1)
   })
+
+  it('a failing Realtime reload does not reject unhandled', async () => {
+    const reasons: unknown[] = []
+    const onUnhandled = (event: PromiseRejectionEvent) => {
+      reasons.push(event.reason)
+      event.preventDefault()
+    }
+    window.addEventListener('unhandledrejection', onUnhandled)
+    renderHook(() => useFamily(), { wrapper: withAuth(signedInAuth) })
+    await waitFor(() => expect(supabaseDouble.subscribe).toHaveBeenCalled())
+
+    supabaseDouble.tables.set('child', { data: null, error: { message: 'boom' } })
+    const refresh = supabaseDouble.realtime.find((sub) => sub.filter.table === 'child')?.cb
+    expect(refresh).toBeTypeOf('function')
+    act(() => {
+      refresh?.()
+    })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(reasons).toEqual([])
+    window.removeEventListener('unhandledrejection', onUnhandled)
+  })
 })

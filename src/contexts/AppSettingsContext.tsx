@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- context module exports a provider + hook by design */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { DayOfWeek, MiniAppId, StickerSeason } from '../types'
 import { usePersistentState } from '../lib/storage'
 import { dowOf } from '../lib/date'
@@ -26,6 +26,8 @@ interface AppSettingsValue {
   toggleMiniApp: (id: MiniAppId) => void
   parentMode: boolean
   hasPin: boolean
+  /** True until the signed-in settings row has loaded. Local mode is never loading. */
+  settingsLoading: boolean
   /**
    * Enter parent mode. First call with no PIN set adopts `pin`.
    * Returns success synchronously for local mode; for Supabase the Promise resolves
@@ -100,6 +102,7 @@ function LocalAppSettingsProvider({ children }: { children: ReactNode }) {
       toggleMiniApp,
       parentMode,
       hasPin: pinHash != null,
+      settingsLoading: false,
       enterParentMode,
       exitParentMode,
     }),
@@ -122,16 +125,37 @@ function LocalAppSettingsProvider({ children }: { children: ReactNode }) {
   return <AppSettingsContext.Provider value={value}>{children}</AppSettingsContext.Provider>
 }
 
+interface SettingsSnapshot {
+  soundEnabled: boolean
+  enabledMiniApps: MiniAppId[]
+  pinHash: string | null
+  pinSalt: string | null
+}
+
 function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string; children: ReactNode }) {
   const client = requireSupabase()
   const [soundEnabled, setSoundEnabledState] = useState(true)
   const [stickerSeason, setStickerSeason] = usePersistentState<StickerSeason>('st_sticker_season', 'auto')
   const [enabledMiniApps, setEnabledMiniApps] = useState<MiniAppId[]>(ALL_MINI_APPS)
   const [pinHash, setPinHash] = useState<string | null>(null)
-  const [pinSalt, setPinSalt] = useState<string | null>(null)
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(() => dowOf())
   const [filterChild, setFilterChild] = useState<string | null>(null)
   const [parentMode, setParentMode] = useState(false)
+  const [settingsLoading, setSettingsLoading] = useState(true)
+  const loadedRef = useRef(false)
+  const snapshotRef = useRef<SettingsSnapshot>({
+    soundEnabled: true,
+    enabledMiniApps: ALL_MINI_APPS,
+    pinHash: null,
+    pinSalt: null,
+  })
+
+  const applySnapshot = useCallback((next: SettingsSnapshot) => {
+    snapshotRef.current = next
+    setSoundEnabledState(next.soundEnabled)
+    setEnabledMiniApps(next.enabledMiniApps)
+    setPinHash(next.pinHash)
+  }, [])
 
   const persist = useCallback(
     async (patch: {
@@ -140,51 +164,76 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       parent_pin_hash?: string | null
       parent_pin_salt?: string | null
     }) => {
+      const current = snapshotRef.current
+      const next: SettingsSnapshot = {
+        soundEnabled: patch.sound_enabled ?? current.soundEnabled,
+        enabledMiniApps: (patch.enabled_mini_apps as MiniAppId[] | undefined) ?? current.enabledMiniApps,
+        pinHash: patch.parent_pin_hash === undefined ? current.pinHash : patch.parent_pin_hash,
+        pinSalt: patch.parent_pin_salt === undefined ? current.pinSalt : patch.parent_pin_salt,
+      }
+      snapshotRef.current = next
       const { error } = await client.from('app_settings').upsert({
         family_id: familyId,
-        sound_enabled: patch.sound_enabled ?? soundEnabled,
-        enabled_mini_apps: patch.enabled_mini_apps ?? enabledMiniApps,
-        parent_pin_hash: patch.parent_pin_hash === undefined ? pinHash : patch.parent_pin_hash,
-        parent_pin_salt: patch.parent_pin_salt === undefined ? pinSalt : patch.parent_pin_salt,
+        sound_enabled: next.soundEnabled,
+        enabled_mini_apps: next.enabledMiniApps,
+        parent_pin_hash: next.pinHash,
+        parent_pin_salt: next.pinSalt,
         updated_at: new Date().toISOString(),
       })
-      if (error) console.error('app_settings upsert', error)
+      if (error) {
+        console.error('app_settings upsert', error)
+        throw error
+      }
     },
-    [client, familyId, soundEnabled, enabledMiniApps, pinHash, pinSalt],
+    [client, familyId],
   )
 
   const reload = useCallback(async () => {
     const { data, error } = await client.from('app_settings').select('*').eq('family_id', familyId).maybeSingle()
-    if (error) {
-      console.error(error)
-      return
-    }
+    if (error) throw error
     if (!data) {
-      await client.from('app_settings').insert({
+      const created: SettingsSnapshot = {
+        soundEnabled: true,
+        enabledMiniApps: ALL_MINI_APPS,
+        pinHash: null,
+        pinSalt: null,
+      }
+      const { error: insertError } = await client.from('app_settings').insert({
         family_id: familyId,
-        sound_enabled: true,
-        enabled_mini_apps: ALL_MINI_APPS,
+        sound_enabled: created.soundEnabled,
+        enabled_mini_apps: created.enabledMiniApps,
       })
+      if (insertError) throw insertError
+      applySnapshot(created)
+      loadedRef.current = true
+      setSettingsLoading(false)
       return
     }
-    setSoundEnabledState(Boolean(data.sound_enabled))
     const apps = Array.isArray(data.enabled_mini_apps)
       ? (data.enabled_mini_apps as string[]).filter(isMiniAppId)
       : ALL_MINI_APPS
-    setEnabledMiniApps(apps.length ? apps : ALL_MINI_APPS)
-    setPinHash((data.parent_pin_hash as string | null) ?? null)
-    setPinSalt((data.parent_pin_salt as string | null) ?? null)
-  }, [client, familyId])
+    applySnapshot({
+      soundEnabled: Boolean(data.sound_enabled),
+      enabledMiniApps: apps.length ? apps : ALL_MINI_APPS,
+      pinHash: (data.parent_pin_hash as string | null) ?? null,
+      pinSalt: (data.parent_pin_salt as string | null) ?? null,
+    })
+    loadedRef.current = true
+    setSettingsLoading(false)
+  }, [applySnapshot, client, familyId])
 
   useEffect(() => {
-    void reload()
+    const safeReload = () => {
+      void reload().catch((err) => console.error('app_settings reload failed', err))
+    }
+    safeReload()
     const channel = client
       .channel(`settings-${familyId}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'app_settings', filter: `family_id=eq.${familyId}` },
         () => {
-          void reload()
+          safeReload()
         },
       )
       .subscribe()
@@ -200,44 +249,54 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
 
   const setSoundEnabled = useCallback(
     (on: boolean) => {
+      snapshotRef.current = { ...snapshotRef.current, soundEnabled: on }
       setSoundEnabledState(on)
-      void persist({ sound_enabled: on })
+      void persist({ sound_enabled: on }).catch((err) => console.error('app_settings upsert', err))
     },
     [persist],
   )
 
   const toggleMiniApp = useCallback(
     (id: MiniAppId) => {
-      setEnabledMiniApps((prev) => {
-        let next: MiniAppId[]
-        if (prev.includes(id)) {
-          if (prev.length <= 1) return prev
-          next = prev.filter((m) => m !== id)
-        } else {
-          next = ALL_MINI_APPS.filter((m) => prev.includes(m) || m === id)
-        }
-        void persist({ enabled_mini_apps: next })
-        return next
-      })
+      const prev = snapshotRef.current.enabledMiniApps
+      let next: MiniAppId[]
+      if (prev.includes(id)) {
+        if (prev.length <= 1) return
+        next = prev.filter((m) => m !== id)
+      } else {
+        next = ALL_MINI_APPS.filter((m) => prev.includes(m) || m === id)
+      }
+      snapshotRef.current = { ...snapshotRef.current, enabledMiniApps: next }
+      setEnabledMiniApps(next)
+      void persist({ enabled_mini_apps: next }).catch((err) => console.error('app_settings upsert', err))
     },
     [persist],
   )
 
   const enterParentMode = useCallback(
     async (pin: string): Promise<boolean> => {
-      if (pinHash == null || pinSalt == null) {
+      if (!loadedRef.current) return false
+      const { pinHash: storedHash, pinSalt: storedSalt } = snapshotRef.current
+      if (storedHash == null || storedSalt == null) {
+        const previous = snapshotRef.current
         const { hash, salt } = await hashPin(pin)
+        snapshotRef.current = { ...snapshotRef.current, pinHash: hash, pinSalt: salt }
         setPinHash(hash)
-        setPinSalt(salt)
+        try {
+          await persist({ parent_pin_hash: hash, parent_pin_salt: salt })
+        } catch (err) {
+          snapshotRef.current = previous
+          setPinHash(previous.pinHash)
+          throw err
+        }
         setParentMode(true)
-        await persist({ parent_pin_hash: hash, parent_pin_salt: salt })
         return true
       }
-      const ok = await verifyPin(pin, pinHash, pinSalt)
+      const ok = await verifyPin(pin, storedHash, storedSalt)
       if (ok) setParentMode(true)
       return ok
     },
-    [pinHash, pinSalt, persist],
+    [persist],
   )
 
   const exitParentMode = useCallback(() => setParentMode(false), [])
@@ -255,7 +314,8 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       enabledMiniApps,
       toggleMiniApp,
       parentMode,
-      hasPin: pinHash != null,
+      hasPin: !settingsLoading && pinHash != null,
+      settingsLoading,
       enterParentMode,
       exitParentMode,
     }),
@@ -270,6 +330,7 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       toggleMiniApp,
       parentMode,
       pinHash,
+      settingsLoading,
       enterParentMode,
       exitParentMode,
     ],

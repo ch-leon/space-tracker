@@ -121,9 +121,10 @@ function readStoredMiniApps(): MiniAppId[] | null {
 }
 
 /**
- * `commitCafeDefault` is false while Supabase auth is still resolving. That first
- * paint uses this provider (family is still null) and must not set `st_cafe_defaulted`,
- * or the signed-in one-shot will see the flag and skip updating `enabled_mini_apps`.
+ * `commitCafeDefault` is true only for a build with no Supabase auth. Whenever
+ * Supabase is configured and there is no family yet (still loading, the login
+ * screen, or a failed family lookup), this provider must not set
+ * `st_cafe_defaulted`. That flag is committed by the signed-in settings write.
  */
 function useLocalEnabledMiniApps(commitCafeDefault: boolean) {
   const [enabled, setEnabled] = usePersistentState<MiniAppId[]>('st_mini_apps', ALL_MINI_APPS)
@@ -545,10 +546,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       <SupabaseAppSettingsProvider familyId={auth.family.id}>{children}</SupabaseAppSettingsProvider>
     )
   }
-  // family is null while getSession() is in flight, so this provider paints first.
-  // Hold the cafe flag until auth settles; a signed-in row still needs its own one-shot.
-  const authResolving = auth?.mode === 'supabase' && auth.status === 'loading'
-  return <LocalAppSettingsProvider commitCafeDefault={!authResolving}>{children}</LocalAppSettingsProvider>
+  // No family yet: loading, signed out, or family lookup failed. Do not consume
+  // the one-shot flag here. A later sign-in still has to update enabled_mini_apps.
+  const commitCafeDefault = !auth || auth.mode === 'local'
+  return <LocalAppSettingsProvider commitCafeDefault={commitCafeDefault}>{children}</LocalAppSettingsProvider>
 }
 
 export function useAppSettings(): AppSettingsValue {

@@ -16,8 +16,7 @@ and spend stars in a Star Shop. iPad-first PWA.
 - Architecture decisions: [`docs/adr/`](docs/adr/)
 
 ## Status
-Bootstrapping. Built with the dev-loop workflow (aggressive autonomy; policy in
-`.agent-loop/`). See the PRD for the v1 scope and issue graph.
+See the PRD for the v1 scope and issue graph. Development process: [`AGENTS.md`](AGENTS.md).
 
 ## Development
 > Scaffolding lands in the first issue (skeleton + design system). Until then this repo

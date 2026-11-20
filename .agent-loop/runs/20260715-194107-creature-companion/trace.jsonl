@@ -1,7 +1,0 @@
-{"ts":"2026-07-15T19:41:07+10:00","event":"run_start","run":"20260715-194107-creature-companion","source":"spec 2026-07-15-creature-companion-design.md + plan 2026-07-15-creature-companion.md","issue":null,"note":"no Linear issue; Linear MCP unauthenticated"}
-{"ts":"2026-07-15T19:41:30+10:00","event":"risk_initial","class":"medium","labels":["feature"],"paths":["src/","docs/"]}
-{"ts":"2026-07-15T19:45:00+10:00","event":"wave","name":"A: plan tasks 1-2","agent":"sonnet","commits":["4e7f1ec","9722fa5"],"tests":"204 pass"}
-{"ts":"2026-07-15T19:50:00+10:00","event":"wave","name":"B: plan tasks 3-4","agent":"sonnet","commits":["4fb8e95","51b9acd"],"tests":"213 pass"}
-{"ts":"2026-07-15T19:58:00+10:00","event":"wave","name":"C: plan tasks 5-6","agent":"sonnet","commits":["7683894","b1f4bdd"],"tests":"217 pass","deviations":3}
-{"ts":"2026-07-15T20:03:00+10:00","event":"wave","name":"D: plan task 7 + gate","agent":"sonnet","commits":["57b7c5f"],"gate":"typecheck+lint+test+build green"}
-{"ts":"2026-07-15T20:15:00+10:00","event":"browser_verification","by":"orchestrator","result":"pass","details":"see verification.md"}

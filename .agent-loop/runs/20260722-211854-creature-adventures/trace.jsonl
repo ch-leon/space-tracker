@@ -1,8 +1,0 @@
-{"ts":"2026-07-22T21:18:54+10:00","event":"run_start","run":"20260722-211854-creature-adventures"}
-{"ts":"2026-07-22T21:24:00+10:00","event":"wave","name":"A: tasks 1-2","agent":"sonnet","commits":["353f211","48334bc"],"tests":"233"}
-{"ts":"2026-07-22T21:35:00+10:00","event":"wave","name":"B: tasks 3-4","agent":"sonnet","commits":["8d01c1a","7a16dd5"],"tests":"247"}
-{"ts":"2026-07-22T21:50:00+10:00","event":"wave","name":"C: tasks 5-6","agent":"sonnet","commits":["cf47a8b","08e4a78"],"tests":"251"}
-{"ts":"2026-07-22T22:10:00+10:00","event":"review","verdict":"BLOCK","blocking":1,"nonblocking":6}
-{"ts":"2026-07-22T22:25:00+10:00","event":"fixes","commit":"fac1e9a"}
-{"ts":"2026-07-22T22:35:00+10:00","event":"re_review","verdict":"PASS","risk":"medium"}
-{"ts":"2026-07-22T22:36:00+10:00","event":"browser_verification","result":"pass"}

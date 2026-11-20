@@ -1,4 +1,0 @@
-src/features/focus/FocusPage.test.tsx
-src/features/focus/FocusPage.tsx
-src/features/focus/modes.test.ts
-src/features/focus/modes.ts

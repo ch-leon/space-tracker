@@ -1,5 +1,19 @@
 {
   "enabledPlugins": {
     "dev-loop@dev-loop": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PROJECT_DIR}/scripts/cloud-setup.sh", "--hook"],
+            "timeout": 600
+          }
+        ]
+      }
+    ]
   }
 }

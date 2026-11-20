@@ -1,5 +1,0 @@
-{"ts":"2026-07-03T13:32:19","event":"run_start","issue":"BAK-126","branch":"leon/bak-126-focus-mini-app"}
-{"ts":"2026-07-03T13:50:00","event":"checks","result":"passed","detail":"typecheck,lint,test(169),build; manual browser verification of full mission lifecycle incl real wall-clock pause/resume"}
-{"ts":"2026-07-03T14:05:00","event":"fresh_context_review","result":"passed","detail":"empirically verified no double-fire race + no interval leaks via temporary tests (reverted); confirmed statsFor childId param non-breaking; corrected bug framing"}
-{"ts":"2026-07-03T14:10:00","event":"ci","result":"passed","detail":"self-hosted runner"}
-{"ts":"2026-07-03T14:11:00","event":"merge_policy","token":"MERGE_ALLOWED","detail":"medium_risk_checks_passed_review_passed"}

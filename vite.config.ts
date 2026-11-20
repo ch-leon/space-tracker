@@ -60,15 +60,14 @@ export default defineConfig({
     // Only this checkout's own tests. Git worktrees for in-flight branches live in BOTH
     // `.worktrees/` and `.claude/worktrees/` (git-ignored). Each has its own node_modules,
     // so collecting them either loads a second React — every hook call then throws — or
-    // silently inflates the pass count with a stale copy of the suite. Both are fatal to
-    // `npm test` as the gate .agent-loop/checks.yml treats it as.
+    // silently inflates the pass count with a stale copy of the suite. Either one
+    // makes `npm test` fail or report a pass count that is not this checkout.
     // RLS suite needs a live project + service_role — run via `npm run test:rls`.
     exclude: [
       ...configDefaults.exclude,
       '**/.worktrees/**',
       '**/worktrees/**',
       '**/supabase/tests/**',
-      'scripts/delivery/tests/**/*.test.mjs',
     ],
   },
 })

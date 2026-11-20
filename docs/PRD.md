@@ -51,9 +51,10 @@ publicly distributed yet. Architecture keeps the door open to internal beta / pu
 - CI on every PR: typecheck · ESLint · Vitest · build.
 
 ## Execution model
-dev-loop, **aggressive** autonomy: low/medium/high-risk auto-merge once CI is green and a
-fresh-context review passes; irreversible outward actions always pause for the owner.
-Policy lives in `.agent-loop/` and can be dialled to Balanced anytime.
+GitHub issues and pull requests are the source of truth. The process (issue, build,
+independent check, green CI, play-test, squash-merge) lives in `AGENTS.md`. An
+independent checker approves the exact head SHA before merge. Product, schema,
+CI-guardrail, spend, and account changes escalate to Leon.
 
 ## Out of scope (v1)
 Individual per-person logins; custom avatar uploads; the pixel-avatar shop + mini-games

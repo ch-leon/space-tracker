@@ -102,6 +102,7 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
   const loadedRef = useRef(false)
   const pendingRef = useRef<Array<(prev: StarStats) => StarStats>>([])
   const dirtyRef = useRef(false)
+  const localVersionRef = useRef(0)
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const remoteStatsRef = useRef(remoteStats)
   remoteStatsRef.current = remoteStats
@@ -115,12 +116,20 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
       dirtyRef.current = true
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null
+        const persistVersion = localVersionRef.current
         void client
           .from('star_stats')
           .upsert(starStatsToRow(familyId, stats))
           .then(({ error }) => {
-            if (error) console.error(error)
-            else if (sameStarStats(remoteStatsRef.current, stats)) dirtyRef.current = false
+            if (error) {
+              console.error(error)
+              return
+            }
+            if (localVersionRef.current === persistVersion) dirtyRef.current = false
+            else {
+              dirtyRef.current = true
+              persistRemote(remoteStatsRef.current)
+            }
           })
       }, 300)
     },
@@ -129,8 +138,10 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
 
   const loadRemote = useCallback(async () => {
     if (!familyId || !client) return
+    const versionAtStart = localVersionRef.current
     const { data, error } = await client.from('star_stats').select('*').eq('family_id', familyId).maybeSingle()
     if (error) throw error
+    if (loadedRef.current && (dirtyRef.current || localVersionRef.current !== versionAtStart)) return
     const base = data ? mapStarStats(data as StarStatsRow) : INITIAL_STATS
     const pending = pendingRef.current
     pendingRef.current = []
@@ -175,6 +186,7 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
 
   const setRemoteStatsQueued = useCallback<Dispatch<SetStateAction<StarStats>>>((action) => {
     const apply = typeof action === 'function' ? action : () => action
+    localVersionRef.current += 1
     if (!loadedRef.current) {
       pendingRef.current.push(apply)
       setRemoteStats((prev) => apply(prev))

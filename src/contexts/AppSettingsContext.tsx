@@ -125,6 +125,19 @@ function LocalAppSettingsProvider({ children }: { children: ReactNode }) {
   return <AppSettingsContext.Provider value={value}>{children}</AppSettingsContext.Provider>
 }
 
+function applyMiniAppToggles(apps: MiniAppId[], toggles: MiniAppId[]): MiniAppId[] {
+  let next = apps
+  for (const id of toggles) {
+    if (next.includes(id)) {
+      if (next.length <= 1) continue
+      next = next.filter((app) => app !== id)
+    } else {
+      next = ALL_MINI_APPS.filter((app) => next.includes(app) || app === id)
+    }
+  }
+  return next
+}
+
 interface SettingsSnapshot {
   soundEnabled: boolean
   enabledMiniApps: MiniAppId[]
@@ -143,6 +156,9 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
   const [parentMode, setParentMode] = useState(false)
   const [settingsLoading, setSettingsLoading] = useState(true)
   const loadedRef = useRef(false)
+  const localGenRef = useRef(0)
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const pendingEditsRef = useRef<{ soundEnabled?: boolean; toggledMiniApps?: MiniAppId[] } | null>(null)
   const snapshotRef = useRef<SettingsSnapshot>({
     soundEnabled: true,
     enabledMiniApps: ALL_MINI_APPS,
@@ -157,44 +173,46 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
     setPinHash(next.pinHash)
   }, [])
 
-  const persist = useCallback(
-    async (patch: {
-      sound_enabled?: boolean
-      enabled_mini_apps?: string[]
-      parent_pin_hash?: string | null
-      parent_pin_salt?: string | null
-    }) => {
+  const markLocalEdit = () => {
+    localGenRef.current += 1
+  }
+
+  const enqueuePersist = useCallback(() => {
+    const run = writeQueueRef.current.then(async () => {
+      if (!loadedRef.current) return
       const current = snapshotRef.current
-      const next: SettingsSnapshot = {
-        soundEnabled: patch.sound_enabled ?? current.soundEnabled,
-        enabledMiniApps: (patch.enabled_mini_apps as MiniAppId[] | undefined) ?? current.enabledMiniApps,
-        pinHash: patch.parent_pin_hash === undefined ? current.pinHash : patch.parent_pin_hash,
-        pinSalt: patch.parent_pin_salt === undefined ? current.pinSalt : patch.parent_pin_salt,
-      }
-      snapshotRef.current = next
       const { error } = await client.from('app_settings').upsert({
         family_id: familyId,
-        sound_enabled: next.soundEnabled,
-        enabled_mini_apps: next.enabledMiniApps,
-        parent_pin_hash: next.pinHash,
-        parent_pin_salt: next.pinSalt,
+        sound_enabled: current.soundEnabled,
+        enabled_mini_apps: current.enabledMiniApps,
+        parent_pin_hash: current.pinHash,
+        parent_pin_salt: current.pinSalt,
         updated_at: new Date().toISOString(),
       })
       if (error) {
         console.error('app_settings upsert', error)
         throw error
       }
-    },
-    [client, familyId],
-  )
+    })
+    writeQueueRef.current = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }, [client, familyId])
 
   const reload = useCallback(async () => {
+    const gen = localGenRef.current
+    const initialLoad = !loadedRef.current
     const { data, error } = await client.from('app_settings').select('*').eq('family_id', familyId).maybeSingle()
     if (error) throw error
+    if (!initialLoad && localGenRef.current !== gen) return
+
     if (!data) {
+      const pending = pendingEditsRef.current
       const created: SettingsSnapshot = {
-        soundEnabled: true,
-        enabledMiniApps: ALL_MINI_APPS,
+        soundEnabled: pending?.soundEnabled ?? true,
+        enabledMiniApps: applyMiniAppToggles(ALL_MINI_APPS, pending?.toggledMiniApps ?? []),
         pinHash: null,
         pinSalt: null,
       }
@@ -204,23 +222,41 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
         enabled_mini_apps: created.enabledMiniApps,
       })
       if (insertError) throw insertError
+      if (!initialLoad && localGenRef.current !== gen) return
+      pendingEditsRef.current = null
       applySnapshot(created)
       loadedRef.current = true
       setSettingsLoading(false)
       return
     }
+
     const apps = Array.isArray(data.enabled_mini_apps)
       ? (data.enabled_mini_apps as string[]).filter(isMiniAppId)
       : ALL_MINI_APPS
-    applySnapshot({
+    const server: SettingsSnapshot = {
       soundEnabled: Boolean(data.sound_enabled),
       enabledMiniApps: apps.length ? apps : ALL_MINI_APPS,
       pinHash: (data.parent_pin_hash as string | null) ?? null,
       pinSalt: (data.parent_pin_salt as string | null) ?? null,
+    }
+    if (!initialLoad) {
+      if (localGenRef.current !== gen) return
+      applySnapshot(server)
+      return
+    }
+
+    const pending = pendingEditsRef.current
+    pendingEditsRef.current = null
+    applySnapshot({
+      soundEnabled: pending?.soundEnabled ?? server.soundEnabled,
+      enabledMiniApps: applyMiniAppToggles(server.enabledMiniApps, pending?.toggledMiniApps ?? []),
+      pinHash: server.pinHash,
+      pinSalt: server.pinSalt,
     })
     loadedRef.current = true
     setSettingsLoading(false)
-  }, [applySnapshot, client, familyId])
+    if (pending) await enqueuePersist()
+  }, [applySnapshot, client, enqueuePersist, familyId])
 
   useEffect(() => {
     const safeReload = () => {
@@ -249,11 +285,16 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
 
   const setSoundEnabled = useCallback(
     (on: boolean) => {
+      markLocalEdit()
       snapshotRef.current = { ...snapshotRef.current, soundEnabled: on }
       setSoundEnabledState(on)
-      void persist({ sound_enabled: on }).catch((err) => console.error('app_settings upsert', err))
+      if (!loadedRef.current) {
+        pendingEditsRef.current = { ...pendingEditsRef.current, soundEnabled: on }
+        return
+      }
+      void enqueuePersist().catch((err) => console.error('app_settings upsert', err))
     },
-    [persist],
+    [enqueuePersist],
   )
 
   const toggleMiniApp = useCallback(
@@ -266,11 +307,20 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       } else {
         next = ALL_MINI_APPS.filter((m) => prev.includes(m) || m === id)
       }
+      markLocalEdit()
       snapshotRef.current = { ...snapshotRef.current, enabledMiniApps: next }
       setEnabledMiniApps(next)
-      void persist({ enabled_mini_apps: next }).catch((err) => console.error('app_settings upsert', err))
+      if (!loadedRef.current) {
+        const pending = pendingEditsRef.current
+        pendingEditsRef.current = {
+          soundEnabled: pending?.soundEnabled,
+          toggledMiniApps: [...(pending?.toggledMiniApps ?? []), id],
+        }
+        return
+      }
+      void enqueuePersist().catch((err) => console.error('app_settings upsert', err))
     },
-    [persist],
+    [enqueuePersist],
   )
 
   const enterParentMode = useCallback(
@@ -279,13 +329,16 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       const { pinHash: storedHash, pinSalt: storedSalt } = snapshotRef.current
       if (storedHash == null || storedSalt == null) {
         const previous = snapshotRef.current
+        const previousGen = localGenRef.current
         const { hash, salt } = await hashPin(pin)
+        markLocalEdit()
         snapshotRef.current = { ...snapshotRef.current, pinHash: hash, pinSalt: salt }
         setPinHash(hash)
         try {
-          await persist({ parent_pin_hash: hash, parent_pin_salt: salt })
+          await enqueuePersist()
         } catch (err) {
           snapshotRef.current = previous
+          localGenRef.current = previousGen
           setPinHash(previous.pinHash)
           throw err
         }
@@ -296,7 +349,7 @@ function SupabaseAppSettingsProvider({ familyId, children }: { familyId: string;
       if (ok) setParentMode(true)
       return ok
     },
-    [persist],
+    [enqueuePersist],
   )
 
   const exitParentMode = useCallback(() => setParentMode(false), [])

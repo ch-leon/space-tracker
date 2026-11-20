@@ -63,9 +63,9 @@ npm run build
 ## Cloud environment
 
 Cursor cloud agents and Claude Code on the web both start from
-`scripts/cloud-setup.sh`. It is idempotent. It makes sure Node is 20 (the major
-`.github/workflows/ci.yml` uses) and runs `npm ci` when `node_modules` is
-missing or `package-lock.json` has changed.
+`scripts/cloud-setup.sh`. It is idempotent. It ensures Node 20+ is available
+and runs `npm ci` when `node_modules` is missing or `package-lock.json` has
+changed.
 
 - Cursor reads `.cursor/environment.json` and runs the script as `install`.
 - Claude Code on the web runs it from a SessionStart hook in

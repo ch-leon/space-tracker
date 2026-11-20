@@ -50,7 +50,7 @@ npm run build
 ## Cloud environment
 
 `scripts/cloud-setup.sh` makes a cloud session ready to work. It is idempotent:
-it ensures Node 20 (the major CI uses) and runs `npm ci` when `node_modules` is
+it ensures Node 20+ is available and runs `npm ci` when `node_modules` is
 missing or `package-lock.json` has changed.
 
 - Cursor cloud agents run it from `.cursor/environment.json` (`install`) when

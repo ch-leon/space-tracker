@@ -2,6 +2,8 @@
 
 Kid-facing **family routine tracker** with the Cozy Pixel Workshop / MC visual identity. iPad-first PWA.
 
+Follow `AGENTS.md` for the development process (issues, build, check, prove, play-test, merge).
+
 ## Overview & docs
 - Product requirements: `docs/PRD.md`
 - Foundation design (data model, build order): `docs/superpowers/specs/2026-07-01-foundation-design.md`
@@ -41,56 +43,31 @@ supabase/migrations/ schema + RLS as SQL (every table family-scoped; child table
 - Every DB change ships an **RLS test** proving a different family cannot read/write the rows.
 - Test observable behaviour through public interfaces, not internals.
 
-## Git / PR conventions
-- Branch per issue: `leon/bak-<n>-<slug>` (Linear's suggested name — auto-links the PR).
-- Conventional, scoped commits; PRs link the Linear issue and have green CI.
-- End commit messages with: `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`
+## Conventions
+- Conventional, scoped commits. One focused change per PR (`Closes #N`).
 - Never commit secrets — `.env*` is git-ignored; use `.env.example`.
 
-## Workflow gates
-| Gate | Who | When |
-|---|---|---|
-| Spec approval | Leon | before planning — DONE (PRD + foundation spec) |
-| Kickoff direction + risk policy | Leon | before implementation — DONE |
-| Irreversible outward actions | Leon | per occurrence (the only per-change human gate) |
-| Engineering review | robot (fresh-context + deep-review panel) | every PR; high-risk gets the panel |
+## Checks
 
----
+What CI runs on every PR:
 
-## Agent Loop Workflows
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-This repo uses Leon's `dev-loop` plugin for autonomous development.
+`npm run test:rls` is live-DB only. It is not part of CI.
 
-### Human Role
+## Cloud environment
 
-Leon sets product direction at kickoff and accepts the risk of irreversible outward
-actions. Leon is NOT the engineering reviewer and is NOT a per-PR gate.
+Cursor cloud agents and Claude Code on the web both start from
+`scripts/cloud-setup.sh`. It is idempotent. It ensures Node 20+ is available
+and runs `npm ci` when `node_modules` is missing or `package-lock.json` has
+changed.
 
-### Workflow Files
-
-Read before running dev-loop workflows:
-
-- `.agent-loop/project.yml` — repo identity, PR target, autonomy kill-switch
-- `.agent-loop/checks.yml` — required verification commands
-- `.agent-loop/risk.yml` — task-label / path risk + irreversible outward actions
-- `.agent-loop/review-rubric.md` — fresh-context review requirements
-- `.agent-loop/done-criteria.md` — what must exist before merge
-
-### How Work Lands
-
-- Builders create branches, commits, PRs, and merges autonomously.
-- Required checks from `.agent-loop/checks.yml` must pass.
-- A fresh-context review (separate session) must pass before merge.
-- Low/medium-risk changes auto-merge.
-- High-risk changes auto-merge only after the `deep-review` adversarial panel passes;
-  if the panel finds a blocker, the merge is held and logged to the digest.
-- Irreversible outward actions (deploy, send email/Slack, delete remote data, create cloud
-  resources) stop for Leon's explicit yes/no — the only human gate.
-- Every merge or hold is appended to `.agent-loop/digest.md` with a ready `git revert`
-  line, so Leon can scan and undo anything after the fact.
-
-### Runtime Artifacts
-
-Each run writes under `.agent-loop/runs/<run-id>/`: at minimum `trace.jsonl`,
-`verification.md`, review reports, `risk-report.md`, `deep-review-report.md` (high
-risk), and `pr-body.md`.
+- Cursor reads `.cursor/environment.json` and runs the script as `install`.
+- Claude Code on the web runs it from a SessionStart hook in
+  `.claude/settings.json`, and only when `CLAUDE_CODE_REMOTE=true`. If setup
+  fails, the hook logs that and the session still starts.

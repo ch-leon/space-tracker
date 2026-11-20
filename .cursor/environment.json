@@ -1,0 +1,4 @@
+{
+  "name": "space-tracker",
+  "install": "bash scripts/cloud-setup.sh"
+}

@@ -1,6 +1,0 @@
-{"ts":"2026-07-03T11:57:28","event":"run_start","issues":["BAK-125 part 2/2","BAK-124"],"branch":"leon/bak-125-quests-comic-page"}
-{"ts":"2026-07-03T12:20:00","event":"checks","result":"passed","detail":"typecheck,lint,test(115),build; manual browser verification desktop+mobile"}
-{"ts":"2026-07-03T12:30:00","event":"fresh_context_review","result":"passed","detail":"independently re-verified the tally bug-fix with own throwaway tests; 4 non-blocking findings"}
-{"ts":"2026-07-03T12:40:00","event":"fix","detail":"IN PROGRESS badge + CrewFilter aria-label, verified live; celebration-scope edge case filed as BAK-142"}
-{"ts":"2026-07-03T12:55:00","event":"ci","result":"passed","detail":"self-hosted runner"}
-{"ts":"2026-07-03T12:56:00","event":"merge_policy","token":"MERGE_ALLOWED","detail":"medium_risk_checks_passed_review_passed"}

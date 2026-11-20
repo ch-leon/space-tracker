@@ -1,5 +1,0 @@
-{"ts":"2026-07-22T21:05:44+10:00","event":"run_start","run":"20260722-210544-sprite-gallery","source":"spec+plan 2026-07-22-sprite-gallery"}
-{"ts":"2026-07-22T21:12:00+10:00","event":"wave","agent":"sonnet","commits":["51f093d","929568b","44dbf27"],"status":"DONE","tests":"223 pass"}
-{"ts":"2026-07-22T21:20:00+10:00","event":"review","verdict":"PASS","blockers":0,"nonblocking":4}
-{"ts":"2026-07-22T21:25:00+10:00","event":"polish","commit":"1a534f1","tests":"224 pass, lint clean"}
-{"ts":"2026-07-22T21:30:00+10:00","event":"browser_verification","result":"pass"}

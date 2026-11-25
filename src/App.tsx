@@ -13,6 +13,7 @@ import { FamilyHqPage } from './features/family-hq/FamilyHqPage'
 import { CreaturePage } from './features/creature/CreaturePage'
 import { CafePage } from './features/cafe/CafePage'
 import { ReadPage } from './features/read/ReadPage'
+import { SpellPage } from './features/spell/SpellPage'
 import { SoundsPage } from './features/read/SoundsPage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
 import { SpriteGalleryPage } from './features/preview/SpriteGalleryPage'
@@ -33,6 +34,7 @@ const router = createBrowserRouter(
             { path: 'creature', element: <CreaturePage /> },
             { path: 'cafe', element: <CafePage /> },
             { path: 'read', element: <ReadPage /> },
+            { path: 'spell', element: <SpellPage /> },
             { path: 'goals', element: <GoalsPage /> },
             { path: 'shop', element: <ShopPage /> },
             { path: 'family', element: <FamilyHqPage /> },

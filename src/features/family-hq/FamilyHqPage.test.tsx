@@ -133,6 +133,7 @@ describe('FamilyHqPage', () => {
     await user.click(screen.getByRole('button', { name: /creature/i }))
     await user.click(screen.getByRole('button', { name: /cafe/i }))
     await user.click(screen.getByRole('button', { name: /📖 read/i }))
+    await user.click(screen.getByRole('button', { name: /spell/i }))
     // Now only Quests remains enabled — its toggle must refuse to disable.
     expect(screen.getByRole('button', { name: /quests/i })).toBeDisabled()
   })
@@ -165,5 +166,19 @@ describe('FamilyHqPage', () => {
     expect(spaceButton).toHaveAttribute('aria-pressed', 'true')
     expect(within(group).getByRole('button', { name: /auto/i })).toHaveAttribute('aria-pressed', 'false')
     expect(JSON.parse(localStorage.getItem('st_sticker_season')!)).toBe('space')
+  })
+
+  it('mini-apps tab: a parent can turn Spell off', async () => {
+    seed()
+    const user = userEvent.setup()
+    renderPage()
+    enterParentMode()
+
+    await user.click(screen.getByRole('tab', { name: 'MINI-APPS' }))
+    const spell = screen.getByRole('button', { name: /spell/i })
+    expect(spell).toHaveAttribute('aria-pressed', 'true')
+    await user.click(spell)
+    expect(spell).toHaveAttribute('aria-pressed', 'false')
+    expect(JSON.parse(localStorage.getItem('st_mini_apps')!)).not.toContain('spell')
   })
 })

@@ -255,6 +255,7 @@ describe('AppSettingsContext', () => {
     act(() => result.current.toggleMiniApp('creature'))
     act(() => result.current.toggleMiniApp('cafe'))
     act(() => result.current.toggleMiniApp('read'))
+    act(() => result.current.toggleMiniApp('spell'))
     expect(result.current.enabledMiniApps).toEqual(['quests'])
     act(() => result.current.toggleMiniApp('quests')) // last one — refused
     expect(result.current.enabledMiniApps).toEqual(['quests'])
@@ -685,7 +686,7 @@ describe('AppSettingsContext', () => {
   })
 })
 
-const FULL_MINI_APPS = ['quests', 'focus', 'days', 'creature', 'cafe', 'read']
+const FULL_MINI_APPS = ['quests', 'focus', 'days', 'creature', 'cafe', 'read', 'spell']
 const PRE_CAFE_MINI_APPS = ['quests', 'focus', 'days', 'creature']
 
 describe('cafe one-shot default', () => {
@@ -1051,5 +1052,44 @@ describe('cafe one-shot default', () => {
       })
       expect(localStorage.getItem('st_cafe_defaulted')).toBe('1')
     })
+  })
+})
+
+describe('spell default', () => {
+  it('is on for a fresh install and is not one-shot onto a saved list', () => {
+    const fresh = setup()
+    expect(fresh.result.current.enabledMiniApps).toContain('spell')
+    fresh.unmount()
+
+    localStorage.clear()
+    localStorage.setItem('st_cafe_defaulted', '1')
+    localStorage.setItem('st_mini_apps', JSON.stringify(['quests', 'focus', 'days', 'creature', 'cafe', 'read']))
+    const saved = setup()
+    expect(saved.result.current.enabledMiniApps).toEqual(['quests', 'focus', 'days', 'creature', 'cafe', 'read'])
+    expect(localStorage.getItem('st_spell_defaulted')).toBeNull()
+  })
+
+  it('does not ride along when cafe is one-shot onto an older list', () => {
+    localStorage.setItem('st_mini_apps', JSON.stringify(['quests', 'focus', 'days', 'creature']))
+    const { result } = setup()
+    expect(result.current.enabledMiniApps).toContain('cafe')
+    expect(result.current.enabledMiniApps).not.toContain('spell')
+    expect(result.current.enabledMiniApps).not.toContain('read')
+  })
+
+  it('lets a parent toggle spell off and back on', () => {
+    const { result } = setup()
+    act(() => result.current.toggleMiniApp('spell'))
+    expect(result.current.enabledMiniApps).not.toContain('spell')
+    act(() => result.current.toggleMiniApp('spell'))
+    expect(result.current.enabledMiniApps).toEqual([
+      'quests',
+      'focus',
+      'days',
+      'creature',
+      'cafe',
+      'read',
+      'spell',
+    ])
   })
 })

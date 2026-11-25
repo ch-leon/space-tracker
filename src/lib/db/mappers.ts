@@ -89,7 +89,8 @@ export function isMiniAppId(v: string): v is MiniAppId {
     v === 'days' ||
     v === 'creature' ||
     v === 'cafe' ||
-    v === 'read'
+    v === 'read' ||
+    v === 'spell'
   )
 }
 

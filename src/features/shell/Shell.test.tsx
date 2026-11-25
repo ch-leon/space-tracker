@@ -40,9 +40,23 @@ describe('Shell', () => {
   it('renders every nav item when all mini-apps are enabled, plus Shop and Family', () => {
     renderShell()
     const nav = screen.getByRole('navigation', { name: /main/i })
-    for (const label of ['Quests', 'Focus', 'Days', 'Creature', 'Cafe', 'Read', 'Goals', 'Shop', 'Family']) {
+    for (const label of ['Quests', 'Focus', 'Days', 'Creature', 'Cafe', 'Read', 'Spell', 'Goals', 'Shop', 'Family']) {
       expect(within(nav).getByText(label)).toBeInTheDocument()
     }
+  })
+
+  it('shows Spell in the nav on a fresh install and hides it when a saved list omits it', () => {
+    const first = renderShell()
+    const nav = screen.getByRole('navigation', { name: /main/i })
+    expect(within(nav).getByRole('link', { name: 'Spell' })).toHaveAttribute('href', '/spell')
+    first.unmount()
+
+    localStorage.setItem('st_cafe_defaulted', '1')
+    localStorage.setItem('st_mini_apps', JSON.stringify(['quests', 'focus', 'days', 'creature', 'cafe', 'read']))
+    renderShell()
+    const saved = screen.getByRole('navigation', { name: /main/i })
+    expect(within(saved).queryByRole('link', { name: 'Spell' })).not.toBeInTheDocument()
+    expect(within(saved).getByRole('link', { name: 'Read' })).toHaveAttribute('href', '/read')
   })
 
   it('shows Read in the nav on a fresh install', () => {

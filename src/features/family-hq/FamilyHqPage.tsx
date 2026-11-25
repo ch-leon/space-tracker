@@ -17,7 +17,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'miniapps', label: 'MINI-APPS' },
 ]
 
-const MINI_APP_LABELS: Record<MiniAppId, string> = { quests: '🚀 Quests', focus: '⏱️ Focus', days: '🗓️ Days', creature: '🐾 Creature', cafe: '🍔 Cafe', read: '📖 Read' }
+const MINI_APP_LABELS: Record<MiniAppId, string> = {
+  quests: '🚀 Quests',
+  focus: '⏱️ Focus',
+  days: '🗓️ Days',
+  creature: '🐾 Creature',
+  cafe: '🍔 Cafe',
+  read: '📖 Read',
+  spell: '🪄 Spell',
+}
 
 export function FamilyHqPage() {
   const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =

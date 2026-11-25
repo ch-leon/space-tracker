@@ -15,6 +15,7 @@ export const MINI_APP_NAV: Record<MiniAppId, NavItem> = {
   creature: { id: 'creature', label: 'Creature', icon: '🐾', path: '/creature' },
   cafe: { id: 'cafe', label: 'Cafe', icon: '🍔', path: '/cafe' },
   read: { id: 'read', label: 'Read', icon: '📖', path: '/read' },
+  spell: { id: 'spell', label: 'Spell', icon: '🪄', path: '/spell' },
 }
 
 /** Always-on nav entries — not gated by the mini-app toggle. */

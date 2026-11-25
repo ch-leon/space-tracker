@@ -37,7 +37,8 @@ interface AppSettingsValue {
   exitParentMode: () => void
 }
 
-const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature', 'cafe', 'read']
+// `spell` joins the default for new installs only. Unlike cafe, do not one-shot it onto saved lists.
+const ALL_MINI_APPS: MiniAppId[] = ['quests', 'focus', 'days', 'creature', 'cafe', 'read', 'spell']
 
 /** One-shot. Presence means this browser already defaulted Cafe on, so a later Off sticks. */
 const CAFE_DEFAULTED_KEY = 'st_cafe_defaulted'

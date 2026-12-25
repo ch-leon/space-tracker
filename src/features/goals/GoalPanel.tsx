@@ -55,7 +55,7 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
           {goal.icon}
         </div>
 
-        <h3 className="font-display text-2xl uppercase leading-[0.95] text-mc-ink">{goal.title}</h3>
+        <h3 className="font-display text-2xl uppercase leading-snug text-mc-ink">{goal.title}</h3>
         {goal.description && <p className="font-body text-xs font-bold leading-tight text-mc-mute">{goal.description}</p>}
 
         <div>

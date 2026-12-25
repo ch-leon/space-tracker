@@ -18,7 +18,7 @@ export function DayPicker({ selected, onSelect }: DayPickerProps) {
             role="tab"
             aria-selected={active}
             onClick={() => onSelect(d)}
-            className="shrink-0 rounded-xl px-3 py-1.5 font-display text-xs transition-colors"
+            className="min-h-11 shrink-0 rounded-xl px-3 font-display text-xs transition-colors"
             style={{
               border: `2px solid ${MC.ink}`,
               background: active ? MC.gold : MC.paperHi,

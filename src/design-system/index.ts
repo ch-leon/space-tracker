@@ -1,6 +1,6 @@
 // Design system — isolated primitives + tokens. Consume these everywhere;
 // never re-inline these styles in feature code.
-export { CB, CB_CARDS, CB_BLOCKS, CB_BORDER, CB_SHADOW, MC, MC_BLOCKS, MC_BORDER, MC_SHADOW } from './tokens'
+export { CB, CB_CARDS, CB_BLOCKS, CB_BORDER, CB_SHADOW, MC, MC_BLOCKS, MC_BORDER, MC_SHADOW, textOn } from './tokens'
 export type { CBColor, MCColor } from './tokens'
 export { CBDots } from './CBDots'
 export type { CBDotsProps } from './CBDots'

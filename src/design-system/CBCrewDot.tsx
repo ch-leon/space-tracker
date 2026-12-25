@@ -24,6 +24,10 @@ export interface CBCrewDotProps {
    * Prefer this on Quests — assignees are their chosen creature.
    */
   companion?: { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
+  /** Child's signature colour behind the sprite, so two kids with the same species stay tellable apart. */
+  tint?: string
+  /** Picked in a "who is playing" row. The gap keeps the ring visible on any avatar colour. */
+  selected?: boolean
 }
 
 const SHARDS: { dx: number; dy: number; rot: string; color: string }[] = [
@@ -44,6 +48,8 @@ export function CBCrewDot({
   ring = MC.ink,
   celebrateSignal,
   companion,
+  tint,
+  selected = false,
 }: CBCrewDotProps) {
   const [burstKey, setBurstKey] = useState(0)
   const lastSignal = useRef(celebrateSignal ?? 0)
@@ -78,7 +84,8 @@ export function CBCrewDot({
           borderRadius: '50%',
           overflow: 'hidden',
           border: `2px solid ${done ? MC.core : ring}`,
-          background: MC.paperHi,
+          background: tint ?? MC.paperHi,
+          boxShadow: selected ? `0 0 0 3px ${MC.paper}, 0 0 0 7px ${MC.night}` : undefined,
           filter: locked ? 'grayscale(1) opacity(0.5)' : 'none',
           animation: burstKey > 0 ? 'cb-face-slam 280ms cubic-bezier(.2,1.4,.4,1)' : undefined,
         }}

@@ -40,6 +40,11 @@ export const MC = {
 
 export type MCColor = keyof typeof MC
 
+/** Readable text colour for a label sitting on `fill`: light on the two dark tokens, ink on the rest. */
+export function textOn(fill: string): string {
+  return fill === MC.night || fill === MC.ink ? MC.paperHi : MC.ink
+}
+
 export const MC_BLOCKS = { morning: '#e8d49a', afternoon: '#a8d4b8', bedtime: '#b8a8d8' } as const
 
 /** Soft UI chrome — replaces hard comic ink on Quests. */

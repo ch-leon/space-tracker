@@ -13,6 +13,10 @@ export interface ChapterStripProps {
   onEditActivity?: (activity: Activity) => void
   onCompleteJuice?: (origin: DOMRect) => void
   companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
+  /** This is the part of the day it is right now. */
+  now?: boolean
+  /** The day has not come yet, so nothing can be ticked. */
+  locked?: boolean
 }
 
 const BLOCK_COLOR: Record<TimeBlock, string> = {
@@ -20,6 +24,8 @@ const BLOCK_COLOR: Record<TimeBlock, string> = {
   AFTERNOON: MC_BLOCKS.afternoon,
   BEDTIME: MC_BLOCKS.bedtime,
 }
+
+const BLOCK_ICON: Record<TimeBlock, string> = { MORNING: '☀️', AFTERNOON: '🌤️', BEDTIME: '🌙' }
 
 export function ChapterStrip({
   label,
@@ -32,16 +38,33 @@ export function ChapterStrip({
   onEditActivity,
   onCompleteJuice,
   companionFor,
+  now = false,
+  locked = false,
 }: ChapterStripProps) {
   return (
-    <section className="mt-6">
-      <div className="mb-3 flex items-center gap-3">
+    <section
+      className="mt-6 rounded-xl"
+      data-now={now || undefined}
+      style={now ? { background: MC.warm, boxShadow: `0 0 0 10px ${MC.warm}, 0 0 0 13px ${MC.gold}` } : undefined}
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <span
-          className="rounded-xl px-3 py-1.5 font-display text-xs"
+          className="whitespace-nowrap rounded-xl px-3 py-1.5 font-display text-xs"
           style={{ border: `2px solid ${MC.ink}`, background: BLOCK_COLOR[timeBlock], color: MC.ink }}
         >
-          {label}
+          <span aria-hidden className="mr-2 text-base">
+            {BLOCK_ICON[timeBlock]}
+          </span>
+          <span>{label}</span>
         </span>
+        {now && (
+          <span
+            className="rounded-xl px-3 py-1.5 font-display text-xs"
+            style={{ border: `2px solid ${MC.ink}`, background: MC.gold, color: MC.ink }}
+          >
+            NOW
+          </span>
+        )}
         {counts.total > 0 && (
           <span className="font-display text-sm" style={{ color: MC.mute }}>
             {counts.done}/{counts.total} CLEARED
@@ -53,7 +76,7 @@ export function ChapterStrip({
           Nothing here yet.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {activities.map((a) => (
             <StoryPanel
               key={a.id}
@@ -64,6 +87,7 @@ export function ChapterStrip({
               onEdit={onEditActivity ? () => onEditActivity(a) : undefined}
               onCompleteJuice={onCompleteJuice}
               companionFor={companionFor}
+              locked={locked}
             />
           ))}
         </div>

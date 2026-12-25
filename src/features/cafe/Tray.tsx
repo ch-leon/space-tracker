@@ -1,6 +1,6 @@
 import type { IngredientId } from '../../lib/cafe/types'
 import { INGREDIENTS } from '../../lib/cafe/ingredients'
-import { MC } from '../../design-system'
+import { MC, textOn } from '../../design-system'
 import { mcFill } from './cafeColors'
 
 interface Props {
@@ -24,8 +24,8 @@ export function Tray({ onPick, nudge, onNudgeEnd }: Props) {
             onClick={() => onPick(ing.id)}
             onAnimationEnd={nudged ? onNudgeEnd : undefined}
             aria-label={`Add ${ing.name}`}
-            className={`cb-raise relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-mc-ink font-body text-[10px] font-bold text-mc-ink ${nudged ? 'animate-[cb-shake_0.5s]' : ''}`}
-            style={{ background: mcFill(ing.color) }}
+            className={`cb-raise relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-mc-ink font-body text-[10px] font-bold ${nudged ? 'animate-[cb-shake_0.5s]' : ''}`}
+            style={{ background: mcFill(ing.color), color: textOn(mcFill(ing.color)) }}
           >
             <span className="text-2xl" aria-hidden="true">{ing.emoji}</span>
             {ing.name.toUpperCase()}

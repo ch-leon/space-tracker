@@ -133,7 +133,7 @@ export function FocusPage() {
     <div className="mx-auto max-w-xl">
       <fieldset className="mb-4 disabled:opacity-50" disabled={phase !== 'idle'}>
         <legend className="mb-1 font-body text-sm font-bold">Pilot</legend>
-        <div className="flex gap-2" role="group" aria-label="Pilot">
+        <div className="flex gap-4 p-2" role="group" aria-label="Pilot">
           {crew.map((c) => (
             <button
               key={c.id}
@@ -141,14 +141,10 @@ export function FocusPage() {
               onClick={() => setPilotId(c.id)}
               aria-pressed={pilotId === c.id}
               title={c.name}
-              className="cb-bump"
+              className="cb-bump flex flex-col items-center gap-1"
             >
-              <CBCrewDot
-                child={c}
-                size={44}
-                ring={pilotId === c.id ? MC.gold : undefined}
-                celebrateSignal={wins[c.id] ?? 0}
-              />
+              <CBCrewDot child={c} size={56} selected={pilotId === c.id} celebrateSignal={wins[c.id] ?? 0} />
+              <span className="mt-1 font-body text-xs font-bold">{c.name}</span>
             </button>
           ))}
         </div>

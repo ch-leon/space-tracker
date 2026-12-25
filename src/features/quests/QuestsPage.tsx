@@ -4,7 +4,7 @@ import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { useCreature } from '../../hooks/useCreature'
 import { CBSound } from '../../lib/audio'
-import { dateForDayInWeek, todayIso } from '../../lib/date'
+import { currentTimeBlock, dateForDayInWeek, todayIso } from '../../lib/date'
 import { LANDING_BEAT_MS } from '../../lib/journey'
 import { blockTaskCounts } from '../../lib/stars'
 import { usePersistentState } from '../../lib/storage'
@@ -117,6 +117,11 @@ export function QuestsPage() {
     return () => window.clearTimeout(id)
   }, [dayStats.pct, dismissKey, celebrationDismissedFor])
 
+  const isToday = date === todayIso()
+  // Ticking ahead would bank tomorrow's stars today. A parent can still do it.
+  const locked = date > todayIso() && !parentMode
+  const nowBlock = isToday ? currentTimeBlock() : null
+
   const stripRef = useRef<HTMLElement>(null)
 
   return (
@@ -128,6 +133,7 @@ export function QuestsPage() {
           filterChild={filterChild}
           onSelect={setFilterChild}
           companionFor={companionFor}
+          starsFor={stars.walletBalance}
         />
       </div>
 
@@ -158,7 +164,10 @@ export function QuestsPage() {
               label={label}
               timeBlock={block}
               activities={boardActivities.filter((a) => a.timeBlock === block)}
-              crew={crew}
+              // One child picked: show only their own tick, so their finished quest reads as finished.
+              crew={filteredChild ? [filteredChild] : crew}
+              now={block === nowBlock}
+              locked={locked}
               counts={blockTaskCounts(activities, completions, selectedDay, date, block, filterChild ?? undefined)}
               isComplete={(activityId, childId) => isComplete(activityId, childId, date)}
               onToggle={(activityId, childId) => stars.toggleTaskCompletion(activityId, childId, selectedDay, date)}

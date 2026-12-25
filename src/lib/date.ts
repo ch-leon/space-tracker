@@ -1,4 +1,4 @@
-import { DAYS, type DayOfWeek } from '../types'
+import { DAYS, type DayOfWeek, type TimeBlock } from '../types'
 
 // getDay(): 0 = Sunday … 6 = Saturday
 const DOW: readonly DayOfWeek[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -62,4 +62,11 @@ export function dateForDayInWeek(day: DayOfWeek, reference: Date = new Date()): 
   const target = new Date(monday)
   target.setDate(monday.getDate() + DAYS.indexOf(day)) // DAYS = ['Mon', ..., 'Sun']
   return todayIso(target)
+}
+
+/** Which part of the day `d` falls in: Morning before noon, Afternoon until 5pm, then Bedtime. */
+export function currentTimeBlock(d: Date = new Date()): TimeBlock {
+  const hour = d.getHours()
+  if (hour < 12) return 'MORNING'
+  return hour < 17 ? 'AFTERNOON' : 'BEDTIME'
 }

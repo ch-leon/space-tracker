@@ -6,7 +6,7 @@ import { usePersistentState } from '../../lib/storage'
 import { dowOf, fullDayName, todayIso, yesterdayTodayTomorrow } from '../../lib/date'
 import { CBSound } from '../../lib/audio'
 import { speak, stopSpeaking } from '../../lib/speech'
-import { MC, MC_BLOCKS, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBDots, mcPanel } from '../../design-system'
+import { MC, MC_BLOCKS, CBBurst, CBCaption, CBConfetti, CBCrewDot, CBDots, mcPanel, textOn } from '../../design-system'
 import { resolveStickerSet } from './dayStickers'
 import type { DayOfWeek } from '../../types'
 
@@ -151,7 +151,7 @@ export function DaysPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-4 flex items-center gap-2" role="group" aria-label="Player">
+      <div className="mb-4 flex items-center gap-4 p-1" role="group" aria-label="Player">
         <span className="font-body text-sm font-bold">Playing as:</span>
         {crew.map((c) => (
           <button
@@ -160,9 +160,11 @@ export function DaysPage() {
             onClick={() => setPlayerId(c.id)}
             aria-pressed={playerId === c.id}
             title={c.name}
-            className="cb-bump"
+            aria-label={c.name}
+            className="cb-bump flex flex-col items-center gap-1"
           >
-            <CBCrewDot child={c} size={36} ring={playerId === c.id ? MC.gold : undefined} />
+            <CBCrewDot child={c} size={52} selected={playerId === c.id} />
+            <span className="mt-1 font-body text-xs font-bold">{c.name}</span>
           </button>
         ))}
       </div>
@@ -189,11 +191,17 @@ export function DaysPage() {
               className={`flex h-28 flex-col items-center justify-center gap-1 rounded-xl border-2 cb-lift ${id === 'today' ? 'border-mc-gold' : 'border-white/60'}`}
               style={{ background: sticker ? sticker.color : `${MC.paperHi}26` }}
             >
-              <span className="font-display text-xs text-white">{label}</span>
+              <span className="font-display text-xs" style={{ color: sticker ? textOn(sticker.color) : MC.ink }}>
+                {label}
+              </span>
               <span className="text-3xl">{sticker?.emoji ?? ''}</span>
               {/* Keep the day name on the placed sticker — checking the answer must be
                   recognition, not recall of an arbitrary emoji↔day pairing. */}
-              {sticker && <span className="font-body text-xs font-bold text-mc-ink">{sticker.day.toUpperCase()}</span>}
+              {sticker && (
+                <span className="font-body text-xs font-bold" style={{ color: textOn(sticker.color) }}>
+                  {sticker.day.toUpperCase()}
+                </span>
+              )}
             </button>
           )
         })}
@@ -269,6 +277,7 @@ export function DaysPage() {
             className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-mc-ink text-xs font-bold cb-lift"
             style={{
               background: s.color,
+              color: textOn(s.color),
               transform: held === s.day ? 'translateY(-8px) scale(1.08)' : undefined,
               transition: 'transform 150ms var(--ease-cb-out)',
             }}

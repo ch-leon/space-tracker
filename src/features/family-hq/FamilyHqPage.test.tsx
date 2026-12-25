@@ -181,4 +181,16 @@ describe('FamilyHqPage', () => {
     expect(spell).toHaveAttribute('aria-pressed', 'false')
     expect(JSON.parse(localStorage.getItem('st_mini_apps')!)).not.toContain('spell')
   })
+
+  it('says when each activity happens, so two with the same name can be told apart', async () => {
+    seed(undefined, [
+      { ...TASK, id: 'am', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+      { ...TASK, id: 'pm', timeBlock: 'BEDTIME', days: ['Fri', 'Mon'] },
+    ])
+    renderPage()
+    await userEvent.click(screen.getByRole('tab', { name: 'ACTIVITIES' }))
+    const rows = screen.getAllByRole('row')
+    expect(rows[1]).toHaveTextContent(/Morning.*Every day/)
+    expect(rows[2]).toHaveTextContent(/Bedtime.*Mon, Fri/)
+  })
 })

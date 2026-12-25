@@ -6,8 +6,8 @@ import { MC, MC_BLOCKS } from '../design-system/tokens'
 export const SEED_FAMILY: Family = { id: 'local-family', name: 'The Crew' }
 
 export const SEED_CHILDREN: Child[] = [
-  { id: 'leo', name: 'Leo', avatar: AVATAR_OPTIONS[4].src, color: MC.core },
-  { id: 'mia', name: 'Mia', avatar: AVATAR_OPTIONS[1].src, color: MC.gold },
+  { id: 'leo', name: 'Leo', avatar: AVATAR_OPTIONS[4].src, color: MC.gold },
+  { id: 'mia', name: 'Mia', avatar: AVATAR_OPTIONS[1].src, color: MC.core },
   { id: 'sam', name: 'Sam', avatar: AVATAR_OPTIONS[3].src, color: MC_BLOCKS.afternoon },
 ]
 

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
 import { usePersistentState } from '../../lib/storage'
-import { MC, CBCrewDot } from '../../design-system'
+import { CBCrewDot } from '../../design-system'
 import { useStars } from '../../hooks/useStars'
 import { dowOf, todayIso } from '../../lib/date'
 import type { GameMode, Ticket } from '../../lib/cafe/types'
@@ -69,7 +69,7 @@ export function CafePage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex items-center gap-2" role="group" aria-label="Player">
+      <div className="mb-4 flex items-center gap-4 p-1" role="group" aria-label="Player">
         <span className="font-body text-sm font-bold">Playing as:</span>
         {crew.map((c) => (
           <button
@@ -78,10 +78,13 @@ export function CafePage() {
             onClick={() => setSelectedId(c.id)}
             aria-pressed={playerId === c.id}
             title={c.name}
+            aria-label={c.name}
             disabled={screen !== 'home'}
-            className="cb-bump disabled:opacity-60"
+            className="cb-bump flex flex-col items-center gap-1 disabled:opacity-60"
           >
-            <CBCrewDot child={c} size={36} ring={playerId === c.id ? MC.gold : undefined} />
+            {/* Small during a shift, where the picker is locked and the food tray needs the height. */}
+            <CBCrewDot child={c} size={screen === 'home' ? 52 : 36} selected={playerId === c.id} />
+            {screen === 'home' && <span className="mt-1 font-body text-xs font-bold">{c.name}</span>}
           </button>
         ))}
       </div>

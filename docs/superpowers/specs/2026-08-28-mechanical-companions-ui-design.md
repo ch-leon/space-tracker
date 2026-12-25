@@ -7,7 +7,8 @@
 ### Leon decisions (2026-08-29 → 2026-08-30)
 
 - Assignees / crew filter show **chosen companion sprites**, not child faces.
-- **Hide star chips** on Quests for now (economy still earns behind the scenes).
+- ~~**Hide star chips** on Quests for now.~~ Reversed 2026-12-25: each child's spendable stars show
+  under their companion, and each task shows what it is worth.
 - Progress surface moves to the **bottom**: daily companion journey rail — each child's
   creature moves as that child marks tasks done.
 - Right-side companion panel: liked in the mock, **parked / TBD** (no emotes for now).

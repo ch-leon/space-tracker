@@ -58,7 +58,7 @@ export function Celebration({ onDismiss, crew }: CelebrationProps) {
           ⭐
         </div>
         <div className="mx-auto mt-1 w-fit">
-          <CBBurst size={110} fill={MC.night} text={'KA-POW!'} fontSize={18} rot={-4} slap />
+          <CBBurst size={110} fill={MC.night} text={'KA-POW!'} textColor={MC.paperHi} fontSize={18} rot={-4} slap />
         </div>
         <button
           ref={closeRef}

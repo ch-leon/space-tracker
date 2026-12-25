@@ -8,7 +8,7 @@ import { ActivityModal } from '../activity-modal/ActivityModal'
 import { HeroEditorModal } from './HeroEditorModal'
 import { ReadingLevels } from './ReadingLevels'
 import { resolveStickerSet, STICKER_SETS } from '../days/dayStickers'
-import type { Activity, Child, MiniAppId } from '../../types'
+import { DAYS, type Activity, type Child, type DayOfWeek, type MiniAppId, type TimeBlock } from '../../types'
 
 type Tab = 'heroes' | 'activities' | 'miniapps'
 const TABS: { id: Tab; label: string }[] = [
@@ -27,6 +27,18 @@ const MINI_APP_LABELS: Record<MiniAppId, string> = {
   spell: '🪄 Spell',
 }
 
+const BLOCK_LABELS: Record<TimeBlock, string> = { MORNING: 'Morning', AFTERNOON: 'Afternoon', BEDTIME: 'Bedtime' }
+
+/** "Every day", "Weekdays", "Weekends", or the days in week order. */
+function daysLabel(days: DayOfWeek[]): string {
+  const inOrder = DAYS.filter((d) => days.includes(d))
+  const key = inOrder.join(', ')
+  if (inOrder.length === 7) return 'Every day'
+  if (key === 'Mon, Tue, Wed, Thu, Fri') return 'Weekdays'
+  if (key === 'Sat, Sun') return 'Weekends'
+  return key
+}
+
 export function FamilyHqPage() {
   const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =
     useFamily()
@@ -42,7 +54,7 @@ export function FamilyHqPage() {
 
   return (
     <div>
-      <div className="mb-4 flex gap-2" role="tablist" aria-label="Family HQ">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Family HQ">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -50,7 +62,7 @@ export function FamilyHqPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-xl border-2 border-mc-ink px-3 py-1.5 font-display text-sm ${tab === t.id ? 'bg-mc-gold' : 'bg-mc-paper-hi cb-raise'}`}
+            className={`rounded-xl border-2 border-mc-ink min-h-11 px-3 font-display text-xs sm:text-sm ${tab === t.id ? 'bg-mc-gold' : 'bg-mc-paper-hi cb-raise'}`}
           >
             {t.label}
           </button>
@@ -82,7 +94,7 @@ export function FamilyHqPage() {
                     <button
                       type="button"
                       onClick={() => setHeroModal({ open: true, editing: c })}
-                      className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-1 font-display text-xs"
+                      className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi min-h-11 px-3 font-display text-xs"
                     >
                       ✎ EDIT
                     </button>
@@ -93,7 +105,7 @@ export function FamilyHqPage() {
                       onClick={() => {
                         if (window.confirm(`Remove ${c.name}?`)) removeChild(c.id)
                       }}
-                      className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-1 font-display text-xs text-mc-night disabled:opacity-40"
+                      className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi min-h-11 px-3 font-display text-xs text-mc-night disabled:opacity-40"
                     >
                       ✕ REMOVE
                     </button>
@@ -121,6 +133,7 @@ export function FamilyHqPage() {
               <thead>
                 <tr className="border-b-2 border-mc-ink text-left">
                   <th className="p-2">Name</th>
+                  <th className="p-2">When</th>
                   <th className="p-2">Type</th>
                   <th className="p-2">Reward</th>
                   <th className="p-2">Who</th>
@@ -132,6 +145,10 @@ export function FamilyHqPage() {
                   <tr key={a.id} className="border-b border-mc-ink/20">
                     <td className="p-2">
                       {a.icon} {a.title}
+                    </td>
+                    <td className="p-2">
+                      {BLOCK_LABELS[a.timeBlock]}
+                      <span className="block text-xs text-mc-mute">{daysLabel(a.days)}</span>
                     </td>
                     <td className="p-2">{a.type === 'TASK' ? 'Quest' : 'Event'}</td>
                     <td className="p-2">{a.type === 'TASK' ? `★${a.stars}` : a.time}</td>
@@ -151,7 +168,7 @@ export function FamilyHqPage() {
                             type="button"
                             title="Edit"
                             onClick={() => setActivityModal({ open: true, editing: a })}
-                            className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-0.5"
+                            className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi h-11 w-11"
                           >
                             ✎
                           </button>
@@ -161,7 +178,7 @@ export function FamilyHqPage() {
                             onClick={() => {
                               if (window.confirm(`Delete "${a.title}"? This can't be undone.`)) deleteActivity(a.id)
                             }}
-                            className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-2 py-0.5 text-mc-night"
+                            className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi h-11 w-11 text-mc-night"
                           >
                             ✕
                           </button>

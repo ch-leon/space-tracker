@@ -13,18 +13,21 @@ interface StarterPickerProps {
 export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
   const [speciesKey, setSpeciesKey] = useState<string | null>(null)
   const [name, setName] = useState('')
-  const canAdopt = speciesKey != null && name.trim().length > 0
+  const species = STARTER_SPECIES.find((s) => s.key === speciesKey)
+  // A child who can't type yet still gets to adopt: the species name is the fallback.
+  const finalName = name.trim() || species?.name || ''
+  const canAdopt = species != null
 
   return (
     <div className="mx-auto max-w-3xl">
       <CBCaption color={MC.gold} rot={-2}>
         ★ A NEW FRIEND
       </CBCaption>
-      <h1 className="mb-6 font-display text-5xl uppercase leading-[0.9] text-mc-ink">
+      <h1 className="mb-6 mt-3 font-display text-2xl uppercase leading-snug text-mc-ink sm:text-4xl">
         {child.name}, PICK YOUR <span className="text-mc-night">CREATURE!</span>
       </h1>
 
-      <div className="mb-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
         {STARTER_SPECIES.map((species) => {
           const selected = speciesKey === species.key
           return (
@@ -41,16 +44,22 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
                 ...mcPanel(),
                 transform: selected ? 'scale(1.04)' : undefined,
                 transition: 'transform 150ms var(--ease-cb-out)',
-                background: selected ? species.color : MC.paperHi,
+                background: selected ? MC.warm : MC.paperHi,
+                boxShadow: selected ? `0 0 0 4px ${MC.gold}` : undefined,
               }}
             >
               <div className="absolute inset-0 overflow-hidden">
                 <CBDots color={species.color} size={12} opacity={selected ? 0.25 : 0.14} />
               </div>
-              <div className="relative">
-                <CBSprite clip={clipFor(species, 'idle')} fallback={species.emoji} alt={species.name} scale={2} />
+              <div className="relative flex h-28 items-center text-6xl">
+                <CBSprite
+                  clip={clipFor(species, 'idle')}
+                  fallback={species.emoji}
+                  alt={species.name}
+                  scale={112 / clipFor(species, 'idle').frameWidth}
+                />
               </div>
-              <div className="relative font-display text-xl uppercase text-mc-ink">{species.name}</div>
+              <div className="relative font-display text-sm uppercase text-mc-ink">{species.name}</div>
               <p className="relative font-body text-xs font-bold leading-tight text-mc-mute">{species.description}</p>
             </button>
           )
@@ -65,7 +74,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
             value={name}
             maxLength={16}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Blaze"
+            placeholder={species?.name ?? 'e.g. Blaze'}
             className="rounded-xl border-2 border-mc-ink bg-mc-paper-hi px-3 py-2 font-body text-lg font-bold"
           />
         </label>
@@ -74,7 +83,7 @@ export function StarterPicker({ child, onAdopt }: StarterPickerProps) {
           disabled={!canAdopt}
           onClick={() => {
             CBSound.play('tada')
-            onAdopt(speciesKey!, name.trim())
+            onAdopt(species!.key, finalName)
           }}
           className="rounded-xl border-2 border-mc-ink px-6 py-3 font-display text-xl tracking-wide disabled:opacity-40 cb-raise"
           style={{ background: canAdopt ? MC.night : MC.paper, color: canAdopt ? MC.paperHi : MC.mute, boxShadow: canAdopt ? `0 4px 12px rgba(26, 35, 50, 0.12)` : 'none' }}

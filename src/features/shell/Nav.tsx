@@ -12,7 +12,7 @@ export function Nav({ items, orientation }: NavProps) {
   return (
     <nav
       aria-label="Main"
-      className={orientation === 'vertical' ? 'flex flex-col gap-2 p-3' : 'flex flex-1 items-stretch justify-around'}
+      className={orientation === 'vertical' ? 'flex flex-col gap-2 p-3' : 'grid flex-1 grid-cols-5'}
     >
       {items.map((item) => (
         <NavLink
@@ -20,8 +20,8 @@ export function Nav({ items, orientation }: NavProps) {
           to={item.path}
           className={() =>
             [
-              'flex items-center gap-2 rounded-xl font-display tracking-wide transition-colors',
-              orientation === 'vertical' ? 'px-3 py-2 text-base' : 'flex-1 flex-col justify-center py-1.5 text-xs',
+              'flex items-center rounded-xl transition-colors',
+              orientation === 'vertical' ? 'min-h-11 gap-2 px-3 py-2 font-display text-base tracking-wide' : 'min-h-12 flex-col justify-center py-1 font-body text-xs font-bold',
             ].join(' ')
           }
           style={({ isActive }) =>
@@ -37,7 +37,7 @@ export function Nav({ items, orientation }: NavProps) {
                 }
           }
         >
-          <span aria-hidden className={orientation === 'vertical' ? 'text-xl' : 'text-lg'}>
+          <span aria-hidden className={orientation === 'vertical' ? 'text-2xl' : 'text-lg'}>
             {item.icon}
           </span>
           <span>{item.label}</span>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MC_BLOCKS, CBBurst, CBCaption, CBCrewDot, MC, mcPanel, type CBSpriteClip } from '../../design-system'
 import { rotationFor } from '../../lib/hash'
 import { CBSound } from '../../lib/audio'
+import { speak } from '../../lib/speech'
 import type { Activity, Child } from '../../types'
 
 export interface StoryPanelProps {
@@ -15,6 +16,8 @@ export interface StoryPanelProps {
   onCompleteJuice?: (origin: DOMRect) => void
   /** Companion sprite per child — assignees show creatures, not faces. */
   companionFor?: (childId: string) => { idle: CBSpriteClip; celebrate?: CBSpriteClip; emoji: string }
+  /** A day that has not come yet: the quest shows but cannot be ticked. */
+  locked?: boolean
 }
 
 export function StoryPanel({
@@ -25,6 +28,7 @@ export function StoryPanel({
   onEdit,
   onCompleteJuice,
   companionFor,
+  locked = false,
 }: StoryPanelProps) {
   const assignedCrew = crew.filter((c) => activity.assignees.includes(c.id))
   const isEvent = activity.type === 'EVENT'
@@ -34,6 +38,8 @@ export function StoryPanel({
   const rot = rotationFor(activity.id, 1.5)
 
   const [cheers, setCheers] = useState<Record<string, number>>({})
+  // Same switch as every other sound: the header mute button.
+  const sayTitle = () => speak([activity.title, activity.description].filter(Boolean).join('. '), { enabled: CBSound.enabled })
   const toggle = (childId: string, origin?: DOMRect) => {
     if (!isComplete(childId)) {
       setCheers((c) => ({ ...c, [childId]: (c[childId] ?? 0) + 1 }))
@@ -56,20 +62,38 @@ export function StoryPanel({
       })}
     >
       <div className="flex items-start justify-between gap-2">
-        <span
-          aria-hidden
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg"
+        {/* The picture is the label for a child who can't read yet; tapping it says the name. */}
+        <button
+          type="button"
+          onClick={sayTitle}
+          aria-label={`Hear ${activity.title}`}
+          className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-4xl"
           style={{ background: MC.warm, border: `2px solid ${MC.ink}` }}
         >
-          {activity.icon}
-        </span>
+          <span aria-hidden>{activity.icon}</span>
+          <span
+            aria-hidden
+            className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full text-xs"
+            style={{ background: MC.paperHi, border: `2px solid ${MC.ink}` }}
+          >
+            🔊
+          </span>
+        </button>
         <div className="flex shrink-0 items-center gap-1">
+          {!isEvent && !allDone && (
+            <span
+              className="rounded-full px-2.5 py-0.5 font-body text-base font-bold"
+              style={{ background: MC.gold, border: `2px solid ${MC.ink}`, color: MC.ink }}
+            >
+              ★{activity.stars}
+            </span>
+          )}
           {onEdit && (
             <button
               type="button"
               onClick={onEdit}
               title={`Edit ${activity.title}`}
-              className="rounded-lg px-1.5 py-0.5 text-xs"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-base"
               style={{ border: `1px solid ${MC.ink}`, background: MC.paperHi }}
             >
               ✎
@@ -78,7 +102,7 @@ export function StoryPanel({
         </div>
       </div>
 
-      <h3 className="mt-2 font-display text-base leading-tight" style={{ color: MC.ink }}>
+      <h3 className="mt-2 font-display text-sm leading-normal" style={{ color: MC.ink }}>
         {activity.title}
       </h3>
       {activity.description && (
@@ -101,20 +125,23 @@ export function StoryPanel({
             {activity.time ?? 'TODAY'}
           </CBCaption>
         ) : (
-          <div className="flex gap-1" role="group" aria-label={`Who did ${activity.title}`}>
+          <div className="flex gap-2" role="group" aria-label={`Who did ${activity.title}`}>
             {assignedCrew.map((c) => (
               <button
                 key={c.id}
                 type="button"
                 onClick={(e) => toggle(c.id, e.currentTarget.getBoundingClientRect())}
+                disabled={locked}
                 aria-pressed={isComplete(c.id)}
                 aria-label={`${c.name} did ${activity.title}`}
-                className="cb-bump"
+                className="cb-bump rounded-full"
               >
                 <CBCrewDot
                   child={c}
                   done={isComplete(c.id)}
-                  size={44}
+                  locked={locked}
+                  size={52}
+                  tint={c.color}
                   celebrateSignal={cheers[c.id] ?? 0}
                   companion={companionFor?.(c.id)}
                   ring={MC.ink}
@@ -128,7 +155,7 @@ export function StoryPanel({
       {allDone && (
         <>
           <span className="sr-only">All done!</span>
-          <div aria-hidden data-testid="quest-done-stamp" className="absolute -right-3 -top-3">
+          <div aria-hidden data-testid="quest-done-stamp" className="pointer-events-none absolute -right-3 -top-3">
             <CBBurst size={72} fill={MC.gold} text="★" textColor={MC.ink} fontSize={36} rot={8} slap />
           </div>
         </>

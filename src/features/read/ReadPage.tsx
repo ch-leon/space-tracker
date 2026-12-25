@@ -250,7 +250,7 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
 
   return (
     <div data-testid="read-page" className="mx-auto flex max-w-2xl select-none flex-col gap-4 [-webkit-touch-callout:none]">
-      <div className="flex items-center gap-2" role="group" aria-label="Player">
+      <div className="flex items-center gap-3 p-1" role="group" aria-label="Player">
         {crew.map((c) => {
           const sp = speciesFor(creatureFor(c.id)?.speciesKey ?? 'gearwolf')
           return (
@@ -266,7 +266,8 @@ export function ReadPage({ makeRound = randomRound }: ReadPageProps) {
               <CBCrewDot
                 child={c}
                 size={52}
-                ring={playerId === c.id ? MC.gold : MC.ink}
+                selected={playerId === c.id}
+                tint={c.color}
                 companion={{ idle: clipFor(sp, 'idle'), celebrate: clipFor(sp, 'celebrate'), emoji: sp.emoji }}
               />
             </button>

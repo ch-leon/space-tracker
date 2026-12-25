@@ -239,6 +239,17 @@ body {
   100% { transform: translateY(-6px) scale(1.05); }
 }
 
+/* Word Machine: the new letter drops into its slot while the cog turns once. */
+@keyframes machine-drop {
+  0% { transform: translateY(-36px) scale(1.2); }
+  70% { transform: translateY(4px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes machine-turn {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(180deg); }
+}
+
 /* Honour reduced-motion globally. */
 @media (prefers-reduced-motion: reduce) {
   *,

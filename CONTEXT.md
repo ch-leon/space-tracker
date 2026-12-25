@@ -38,6 +38,13 @@ Shared domain language for the project. Keep terms here as they firm up.
   Words → Sentences) unlock by mastery; the first round per child per day pays 5 stars.
 - **Space Spell** — a spelling mini-app: hear a short word, see its picture, tap letter tiles
   to build it. Five words fuel a rocket. It awards no stars.
+- **Word Machine** — the second game under the Spell mini-app: swap one letter to turn a word into
+  the pictured one (cat → hat). Three open levels: first letter only, any marked letter, find
+  the letter yourself. Five swaps a round. It awards no stars.
+- **Tricky Words** — the third game under the Spell mini-app, for words that can't be sounded out
+  (said, was, the). Look at the word with its tricky letters marked, hide it, then spell it from
+  memory; peeking is free. Three open levels, five words a round. It awards no stars.
+- **Tricky letters** — the letters in a tricky word that don't make their usual sound (*ai* in said).
 - **Star Shop** — spend stars on a fixed catalog of treats / unlocks / big rewards.
 - **Cozy Pixel Workshop / MC** — the visual identity: parchment panels, 2px ink borders,
   soft shadows, rounded corners, Press Start 2P display type, Nunito body. Tokens live

@@ -1,415 +1,252 @@
-// src/features/cafe/CafePage.test.tsx
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { CafePage } from './CafePage'
 import { AppProviders } from '../../contexts/AppProviders'
-import { useFamily } from '../../contexts/FamilyContext'
+import { LAYERS, FOODS } from '../../lib/cafe/menu'
+import { seededRng } from '../../lib/read/seededRng'
 import type { Child } from '../../types'
-import type { Ticket } from '../../lib/cafe/types'
-import { CBSound } from '../../lib/audio'
-import { MATCH_TICKETS, RECIPE_TICKETS } from '../../lib/cafe/tickets'
-import { getIngredient } from '../../lib/cafe/ingredients'
+import { CafePage } from './CafePage'
+import type { CafeView } from './view'
 
 vi.mock('../../lib/audio', () => ({ CBSound: { enabled: true, play: vi.fn() } }))
-vi.mock('../../lib/cafe/rules', async () => {
-  const actual = await vi.importActual<typeof import('../../lib/cafe/rules')>('../../lib/cafe/rules')
-  return { ...actual, pickShift: (pool: readonly Ticket[], n: number) => pool.slice(0, n) }
-})
 
-const CHILD_A: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
-const CHILD_B: Child = { id: 'kidB', name: 'Bo', avatar: 'data:,', color: '#d6532b' }
+const AVA: Child = { id: 'kidA', name: 'Ava', avatar: 'data:,', color: '#2b6fd6' }
+const BO: Child = { id: 'kidB', name: 'Bo', avatar: 'data:,', color: '#d6532b' }
 
-function seed(children: Child[] = [CHILD_A, CHILD_B]) {
-  localStorage.setItem('st_children', JSON.stringify(children))
-  localStorage.setItem('st_activities', JSON.stringify([]))
-  localStorage.setItem('st_completions', JSON.stringify([]))
+/** Stands in for the 3D room, which needs a graphics card. Everyone walks, eats and flies instantly. */
+function fakeView() {
+  let chefBlocked = false
+  const view = {
+    thumbs: {},
+    // The room shows a pinned button once it knows where to put it.
+    pin: vi.fn((_key: string, el: HTMLElement | null) => {
+      if (el) el.style.visibility = 'visible'
+    }),
+    tapFloor: vi.fn(),
+    tickle: vi.fn(),
+    setChef: vi.fn(),
+    setDecor: vi.fn(),
+    showGift: vi.fn(),
+    openGift: vi.fn(async () => {}),
+    dispose: vi.fn(),
+    arrive: vi.fn(async () => {}),
+    leave: vi.fn(async () => {}),
+    chefToStation: vi.fn(async () => !chefBlocked),
+    chefToSeat: vi.fn(async () => !chefBlocked),
+    chefHold: vi.fn(),
+    putOnTable: vi.fn(),
+    eat: vi.fn(async () => {}),
+    react: vi.fn(),
+    cook: vi.fn(),
+    openBench: vi.fn(),
+    stack: vi.fn(),
+    closeBench: vi.fn(),
+    party: vi.fn(),
+    reset: vi.fn(),
+    wait: vi.fn(async () => {}),
+  } satisfies CafeView
+  return { view, block: (on: boolean) => (chefBlocked = on) }
 }
 
-function renderPage() {
-  return render(
+const label = (el: Element) => el.getAttribute('aria-label') ?? ''
+
+async function tap(name: string | RegExp) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }))
+    // Let the whole chain of walks, cooking and eating settle.
+    await new Promise((r) => setTimeout(r, 0))
+  })
+}
+
+async function openCafe(view: CafeView, seed = 5) {
+  const makeView = async () => view
+  const random = seededRng(seed)
+  const page = render(
     <AppProviders>
-      <CafePage />
+      <MemoryRouter initialEntries={['/cafe']}>
+        <Routes>
+          <Route path="/cafe" element={<CafePage makeView={makeView} random={random} />} />
+          <Route path="/quests" element={<p>quests page</p>} />
+        </Routes>
+      </MemoryRouter>
     </AppProviders>,
   )
+  await screen.findByRole('group', { name: 'Player' })
+  return page
 }
 
-function startMatch() {
-  fireEvent.click(screen.getByRole('button', { name: /match mode/i }))
+function waiting(): HTMLElement | undefined {
+  return screen.queryAllByRole('button', { name: /wants .*please!/ })[0]
 }
 
-const COOK_MS: Record<string, number> = { patty: 3000, 'bottom bun': 2000, 'top bun': 2000, chips: 4000 }
-
-/** Adds an ingredient to the plate, cooking it at its station first when it needs it. */
-function addToPlate(name: string) {
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^add ${name}$`, 'i') }))
-  const cook = COOK_MS[name]
-  if (cook === undefined) return
-  act(() => {
-    vi.advanceTimersByTime(cook + 100)
-  })
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(`${name} ready`, 'i') }))
-}
-
-/** The plate order for a ticket, as the tray/station button names. */
-function orderFor(ticket: Ticket): string[] {
-  return ticket.items.map((id) => getIngredient(id).name.toLowerCase())
-}
-
-/** Serve the first five tickets of a pool (the mocked deal). Cooks what needs cooking, then serves. */
-function serveShift(pool: readonly Ticket[], afterServe?: (ticket: Ticket) => void) {
-  for (const ticket of pool.slice(0, 5)) {
-    for (const name of orderFor(ticket)) addToPlate(name)
-    fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
-    act(() => {
-      vi.advanceTimersByTime(1700)
-    })
-    afterServe?.(ticket)
+/** Serve customers the way a child would, reading only what the screen offers. */
+async function serveOne() {
+  const customer = waiting()
+  if (!customer) throw new Error('Nobody is waiting')
+  const [, animal, wants] = /^(\w+) wants (.*), please!$/.exec(label(customer)) ?? []
+  const food = FOODS.find((f) => wants.startsWith(f.spoken))
+  if (!food) throw new Error(`Cannot read "${label(customer)}"`)
+  await tap(food.kind === 'cook' ? new RegExp(`^${food.word}`) : food.word)
+  if (food.kind === 'bench') {
+    const card = label(screen.getByRole('img', { name: /^Burger picture/ }))
+    for (const word of card.split(': ')[1].split(', ')) await tap(word)
   }
+  await tap(new RegExp(`^${animal} wants`))
+  const pay = screen.queryByRole('button', { name: /wants to pay/ })
+  if (!pay) return
+  await tap(/wants to pay/)
+  const till = screen.getByRole('group', { name: /^Count out/ })
+  for (let left = Number(label(till).split(' ').at(-1)); left > 0; left--) await tap('Coin worth 1')
 }
 
-function serveWholeMatchShift() {
-  serveShift(MATCH_TICKETS)
+async function playShift() {
+  for (let i = 0; i < 20 && !screen.queryByRole('button', { name: /present|Play again/ }); i++) await serveOne()
 }
 
 beforeEach(() => {
   localStorage.clear()
-  vi.useFakeTimers()
-  vi.setSystemTime(new Date(2026, 9, 7, 10, 0, 0))
+  localStorage.setItem('st_children', JSON.stringify([AVA, BO]))
+  localStorage.setItem('st_activities', '[]')
+  localStorage.setItem('st_completions', '[]')
 })
-afterEach(() => {
-  vi.useRealTimers()
-})
+afterEach(() => vi.restoreAllMocks())
 
-describe('CafePage', { timeout: 60_000 }, () => {
-  it('shows the crew picker with the first child selected', () => {
-    seed()
-    renderPage()
-    expect(screen.getByRole('group', { name: /player/i })).toBeInTheDocument()
+describe('CafePage', () => {
+  it('opens with the first child, only the first level open, and a way out', async () => {
+    await openCafe(fakeView().view)
     expect(screen.getByRole('button', { name: 'Ava' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Bo' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Serve the food' })).toHaveAttribute('aria-disabled', 'false')
+    expect(screen.getByRole('button', { name: /Build the burgers, locked/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Count the coins, locked/ })).toBeInTheDocument()
+    await tap(/Build the burgers/)
+    expect(screen.queryByRole('button', { name: 'Stop playing' })).not.toBeInTheDocument()
+    await tap('Leave the cafe')
+    expect(screen.getByText('quests page')).toBeInTheDocument()
   })
 
-  it('home shows three mode cards; only Match is open for a fresh child', () => {
-    seed()
-    renderPage()
-    expect(screen.getByRole('button', { name: /match mode/i })).not.toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: /recipe mode, locked/i })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: /checkout mode, locked/i })).toHaveAttribute('aria-disabled', 'true')
+  it('plays a whole shift: five customers fed, a party, a present that stays, and the next level', async () => {
+    const { view } = fakeView()
+    const page = await openCafe(view)
+    await tap('Serve the food')
+    await playShift()
+    expect(view.party).toHaveBeenCalledTimes(1)
+    expect(view.eat).toHaveBeenCalledTimes(5)
+    await tap('Open the present')
+    expect(view.openGift).toHaveBeenCalledWith(0)
+    await tap('Back to the start')
+    expect(screen.getByRole('button', { name: 'Build the burgers' })).toBeInTheDocument()
+    expect(localStorage.getItem('st_bonus')).toBeNull()
+
+    // A new visit remembers Ava's cafe. Bo's is still his own.
+    page.unmount()
+    const next = fakeView().view
+    await openCafe(next)
+    expect(next.setDecor).toHaveBeenLastCalledWith(1)
+    await tap('Bo')
+    expect(next.setDecor).toHaveBeenLastCalledWith(0)
+    expect(screen.getByRole('button', { name: /Build the burgers, locked/ })).toBeInTheDocument()
   })
 
-  it('unlocks are per child', () => {
-    localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidB: ['recipe'] }))
-    seed()
-    renderPage()
-    expect(screen.getByRole('button', { name: /recipe mode, locked/i })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Bo' }))
-    expect(screen.getByRole('button', { name: /recipe mode\./i })).not.toHaveAttribute('aria-disabled', 'true')
-  })
-
-  it('tapping a locked card does nothing', () => {
-    seed()
-    renderPage()
-    fireEvent.click(screen.getByRole('button', { name: /recipe mode, locked/i }))
-    expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument() // still on home
-  })
-
-  it('falls back to the first child when the selected one is removed', () => {
-    function RemoveBo() {
-      const { removeChild } = useFamily()
-      return (
-        <button type="button" onClick={() => removeChild('kidB')}>
-          remove Bo
-        </button>
-      )
+  it.each([
+    ['Build the burgers', ['recipe']],
+    ['Count the coins', ['recipe', 'checkout']],
+  ])('%s can be played through', async (level, open) => {
+    localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: open }))
+    for (const seed of [1, 2, 3]) {
+      const { view } = fakeView()
+      const page = await openCafe(view, seed)
+      await tap(level)
+      await playShift()
+      expect(view.party).toHaveBeenCalledTimes(1)
+      page.unmount()
     }
-    seed()
+  })
+
+  it('a wrong plate is a gentle no: nothing is lost and the right one still works', async () => {
+    const { view } = fakeView()
+    await openCafe(view)
+    await tap('Serve the food')
+    const wants = label(waiting() as HTMLElement)
+    const wrong = FOODS.find((f) => f.kind === 'shelf' && !wants.includes(f.spoken))
+    await tap(wrong?.word ?? '')
+    await tap(wants)
+    expect(view.react).toHaveBeenLastCalledWith(expect.any(Number), 'no')
+    expect(view.eat).not.toHaveBeenCalled()
+    await serveOne()
+    expect(view.eat).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing at the old stop when the chef is sent somewhere else first', async () => {
+    const { view, block } = fakeView()
+    await openCafe(view)
+    await tap('Serve the food')
+    block(true)
+    view.chefHold.mockClear()
+    await tap('juice')
+    expect(view.chefHold).not.toHaveBeenCalled()
+  })
+
+  it('Recipe burgers take layers only in the order shown', async () => {
+    localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
+    const { view } = fakeView()
+    await openCafe(view)
+    await tap('Build the burgers')
+    await tap('burger')
+    await tap('top')
+    expect(view.stack).not.toHaveBeenCalled()
+    await tap('bun')
+    expect(view.stack).toHaveBeenCalledWith(['bun-bottom'], 'bun-bottom')
+    expect(LAYERS.every((l) => screen.getByRole('button', { name: l.word }))).toBe(true)
+  })
+
+  it('too many coins sweeps the pile and offers a way, never a fail', async () => {
+    localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe', 'checkout'] }))
+    const { view } = fakeView()
+    await openCafe(view)
+    await tap('Count the coins')
+    const animal = label(waiting() as HTMLElement).split(' ')[0]
+    const food = FOODS.find((f) => label(waiting() as HTMLElement).includes(f.spoken))
+    await tap(new RegExp(`^${food?.word}`))
+    await tap(new RegExp(`^${animal} wants`))
+    await tap(/wants to pay/)
+    const till = screen.getByRole('group', { name: /^Count out/ })
+    const price = Number(label(till).split(' ').at(-1))
+    for (let i = 1; i < price; i++) await tap('Coin worth 1')
+    await tap('Coin worth 2')
+    expect(within(till).getByRole('img', { name: `0 of ${price}` })).toBeInTheDocument()
+    await tap('Show me a way')
+    expect(view.leave).not.toHaveBeenCalled()
+  })
+
+  it('points at what to tap when a child stops', async () => {
+    const { view } = fakeView()
+    await openCafe(view)
+    await tap('Serve the food')
+    expect(screen.queryByTestId('hint')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('hint')).toBeInTheDocument(), { timeout: 8000 })
+    const food = FOODS.find((f) => label(waiting() as HTMLElement).includes(f.spoken))
+    expect(label(screen.getByTestId('hint').closest('button') as HTMLElement)).toBe(food?.word)
+  })
+
+  it('remembers each child’s chef', async () => {
+    const { view } = fakeView()
+    await openCafe(view)
+    await tap('Chef 3')
+    expect(view.setChef).toHaveBeenLastCalledWith('chef-robot')
+    expect(JSON.parse(localStorage.getItem('st_cafe_chefs') ?? '{}')).toEqual({ kidA: 'chef-robot' })
+  })
+
+  it('says so, with a way out, when the room cannot be drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = () => Promise.reject(new Error('no WebGL'))
     render(
       <AppProviders>
-        <RemoveBo />
-        <CafePage />
+        <MemoryRouter>
+          <CafePage makeView={broken} />
+        </MemoryRouter>
       </AppProviders>,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Bo' }))
-    expect(screen.getByRole('button', { name: 'Bo' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(screen.getByRole('button', { name: 'remove Bo' }))
-    expect(screen.queryByRole('button', { name: 'Bo' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ava' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('match shift: serve is disabled until the plate matches, then serve advances', () => {
-    seed()
-    renderPage()
-    startMatch()
-    expect(screen.getByRole('button', { name: /keep building/i })).toBeDisabled()
-    // Pip (m1, 3 items) is first in the mocked deal.
-    addToPlate('bottom bun')
-    addToPlate('patty')
-    addToPlate('top bun')
-    expect(screen.getByRole('button', { name: /serve it/i })).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
-    act(() => {
-      vi.advanceTimersByTime(1700)
-    })
-    expect(screen.getByText(/customer 2 of 5/i)).toBeInTheDocument()
-  })
-
-  it('crew picker is locked during a shift', () => {
-    seed()
-    renderPage()
-    startMatch()
-    expect(screen.getByRole('button', { name: 'Bo' })).toBeDisabled()
-  })
-
-  it('a wrong tap wobbles the tile and adds nothing', () => {
-    seed()
-    renderPage()
-    startMatch()
-    fireEvent.click(screen.getByRole('button', { name: /add onion/i }))
-    expect(screen.queryByRole('button', { name: /take off the onion/i })).not.toBeInTheDocument()
-    expect(CBSound.play).toHaveBeenCalledWith('unpop')
-  })
-
-  it('undo and tapping a layer both remove it', () => {
-    seed()
-    renderPage()
-    startMatch()
-    addToPlate('patty')
-    fireEvent.click(screen.getByRole('button', { name: /take off the patty/i }))
-    expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
-    addToPlate('patty')
-    fireEvent.click(screen.getByRole('button', { name: /undo/i }))
-    expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
-  })
-
-  it('home button returns to the mode picker', () => {
-    seed()
-    renderPage()
-    startMatch()
-    fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
-    expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument()
-  })
-
-  describe('stations', () => {
-    it('tapping a cookable tile puts it on its station, not the plate', () => {
-      seed()
-      renderPage()
-      startMatch()
-      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
-      expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /grill slot 1, cooking patty/i })).toBeInTheDocument()
-    })
-
-    it('a cooking slot becomes ready after its cook time and tapping it plates the item', () => {
-      seed()
-      renderPage()
-      startMatch()
-      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
-      act(() => {
-        vi.advanceTimersByTime(3100)
-      })
-      expect(CBSound.play).toHaveBeenCalledWith('tick')
-      const ready = screen.getByRole('button', { name: /grill slot 1, patty ready/i })
-      fireEvent.click(ready)
-      expect(screen.getByRole('button', { name: /take off the patty/i })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /grill slot 1, empty/i })).toBeInTheDocument()
-    })
-
-    it('a full station nudges instead of accepting a third patty', () => {
-      seed()
-      renderPage()
-      startMatch()
-      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
-      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
-      vi.mocked(CBSound.play).mockClear()
-      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
-      expect(CBSound.play).toHaveBeenCalledWith('unpop')
-      expect(screen.getAllByRole('button', { name: /grill slot \d, cooking patty/i })).toHaveLength(2)
-    })
-
-    it('a ready item the plate does not want yet returns to the tray (recipe)', () => {
-      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /recipe mode\./i }))
-      // r1 = bun-bottom, patty, bun-top. Cook a patty first; the recipe wants the bun first.
-      fireEvent.click(screen.getByRole('button', { name: /add patty/i }))
-      act(() => {
-        vi.advanceTimersByTime(3100)
-      })
-      vi.mocked(CBSound.play).mockClear()
-      fireEvent.click(screen.getByRole('button', { name: /grill slot 1, patty ready/i }))
-      expect(CBSound.play).toHaveBeenCalledWith('unpop')
-      expect(screen.queryByRole('button', { name: /take off the patty/i })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /grill slot 1, empty/i })).toBeInTheDocument()
-    })
-
-    it('a refused ready top bun never soft-locks the one-slot toaster (recipe)', () => {
-      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /recipe mode\./i }))
-      // r1 = bottom bun, patty, top bun. Toast the top bun first: the plate refuses it.
-      fireEvent.click(screen.getByRole('button', { name: /^add top bun$/i }))
-      act(() => {
-        vi.advanceTimersByTime(2100)
-      })
-      vi.mocked(CBSound.play).mockClear()
-      fireEvent.click(screen.getByRole('button', { name: /toaster slot 1, top bun ready/i }))
-      expect(CBSound.play).toHaveBeenCalledWith('unpop')
-      expect(screen.getByRole('button', { name: /toaster slot 1, empty/i })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /take off the top bun/i })).not.toBeInTheDocument()
-      // The toaster is free again, so the bottom bun can go on.
-      fireEvent.click(screen.getByRole('button', { name: /^add bottom bun$/i }))
-      expect(screen.getByRole('button', { name: /toaster slot 1, cooking bottom bun/i })).toBeInTheDocument()
-    })
-
-    it('leaving the shift clears the stations', () => {
-      seed()
-      renderPage()
-      startMatch()
-      fireEvent.click(screen.getByRole('button', { name: /add chips/i }))
-      fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
-      startMatch()
-      expect(screen.getByRole('button', { name: /fryer slot 1, empty/i })).toBeInTheDocument()
-    })
-  })
-
-  describe('end of shift', () => {
-    it('finishing a match shift shows the summary, pays no stars, unlocks recipe', () => {
-      seed()
-      renderPage()
-      startMatch()
-      serveWholeMatchShift()
-      expect(screen.getByText(/you served 5/i)).toBeInTheDocument()
-      expect(screen.queryByText(/★|stars/i)).not.toBeInTheDocument()
-      expect(screen.getByText(/recipe mode is open/i)).toBeInTheDocument()
-      expect(localStorage.getItem('st_star_stats')).toBeNull()
-      expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe'] })
-    })
-
-    it('finishing a recipe shift unlocks checkout', () => {
-      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe'] }))
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /recipe mode\./i }))
-      serveShift(RECIPE_TICKETS)
-      expect(screen.getByText(/checkout mode is open/i)).toBeInTheDocument()
-      expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe', 'checkout'] })
-    })
-
-    it('summary buttons: another shift re-deals, back home returns to cards', () => {
-      seed()
-      renderPage()
-      startMatch()
-      serveWholeMatchShift()
-      fireEvent.click(screen.getByRole('button', { name: /another shift/i }))
-      expect(screen.getByRole('button', { name: /keep building/i })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: /back to the front door/i }))
-      expect(screen.getByRole('button', { name: /match mode/i })).toBeInTheDocument()
-    })
-  })
-
-  describe('checkout mode', () => {
-    beforeEach(() => {
-      localStorage.setItem('st_cafe_unlocks', JSON.stringify({ kidA: ['recipe', 'checkout'] }))
-    })
-
-    function buildAndServePip() {
-      for (const name of ['bottom bun', 'patty', 'top bun']) addToPlate(name)
-      fireEvent.click(screen.getByRole('button', { name: /serve it/i }))
-      act(() => {
-        vi.advanceTimersByTime(1700)
-      })
-    }
-
-    it('after a correct serve the money round appears with the price; pay enables on exact', () => {
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
-      buildAndServePip() // m1, $3
-      expect(screen.getByText(/is paying/i)).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /undo/i }).closest('[inert]')).not.toBeNull() // covered shift is unreachable
-      expect(screen.getByRole('button', { name: /keep counting/i })).toBeDisabled()
-      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
-      fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
-      expect(screen.getByRole('button', { name: /pay \$3/i })).toBeEnabled()
-    })
-
-    it('going over sweeps the pile and offers a hint', () => {
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
-      buildAndServePip()
-      fireEvent.click(screen.getByRole('button', { name: /add a \$5 note/i }))
-      expect(CBSound.play).toHaveBeenCalledWith('whoosh')
-      act(() => {
-        vi.advanceTimersByTime(800)
-      })
-      expect(screen.queryByRole('button', { name: /take back the \$5/i })).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: /show me a way/i }))
-      const pile = screen.getByTestId('cafe-hint-pile')
-      expect(within(pile).getAllByText(/^\$\d+$/).map((el) => el.textContent)).toEqual(['$1', '$2'])
-    })
-
-    it('taking a piece back removes it from the total', () => {
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
-      buildAndServePip()
-      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
-      expect(screen.getByText(/you have \$2/i)).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: /take back the \$2/i }))
-      expect(screen.getByText(/you have \$0/i)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: /take back the \$2/i })).not.toBeInTheDocument()
-    })
-
-    it('double-tapping Pay banks the price once', () => {
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
-      buildAndServePip()
-      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
-      fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
-      const pay = screen.getByRole('button', { name: /pay \$3/i })
-      fireEvent.click(pay)
-      fireEvent.click(pay)
-      act(() => {
-        vi.advanceTimersByTime(1700)
-      })
-      expect(screen.getByLabelText(/tip jar: \$3/i)).toBeInTheDocument()
-    })
-
-    it('a full checkout shift ends with the till total and no new unlock', () => {
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
-      serveShift(MATCH_TICKETS, (ticket) => {
-        for (let left = ticket.price; left > 0; left -= left >= 2 ? 2 : 1) {
-          fireEvent.click(screen.getByRole('button', { name: left >= 2 ? /add a \$2 coin/i : /add a \$1 coin/i }))
-        }
-        fireEvent.click(screen.getByRole('button', { name: new RegExp(`pay \\$${ticket.price}`, 'i') }))
-        act(() => {
-          vi.advanceTimersByTime(1700)
-        })
-      })
-      const total = MATCH_TICKETS.slice(0, 5).reduce((sum, t) => sum + t.price, 0)
-      expect(screen.getByText(new RegExp(`\\$${total} in the till`, 'i'))).toBeInTheDocument()
-      expect(screen.queryByText(/mode is open/i)).not.toBeInTheDocument()
-    })
-
-    it('paying banks the price and moves to the next customer', () => {
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: /checkout mode\./i }))
-      buildAndServePip()
-      fireEvent.click(screen.getByRole('button', { name: /add a \$2 coin/i }))
-      fireEvent.click(screen.getByRole('button', { name: /add a \$1 coin/i }))
-      fireEvent.click(screen.getByRole('button', { name: /pay \$3/i }))
-      act(() => {
-        vi.advanceTimersByTime(1700)
-      })
-      expect(screen.getByText(/customer 2 of 5/i)).toBeInTheDocument()
-      expect(screen.getByLabelText(/tip jar: \$3/i)).toBeInTheDocument()
-    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not open')
+    expect(screen.getByRole('button', { name: 'Leave the cafe' })).toBeInTheDocument()
   })
 })

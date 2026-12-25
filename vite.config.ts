@@ -13,6 +13,8 @@ export default defineConfig({
       includeAssets: ['apple-touch-icon.png', 'sounds/phonics/*.mp3'],
       // Nunito and Press Start 2P come from Google Fonts. Cache them so Read stays in Nunito offline.
       workbox: {
+        // glb: the Cafe's 3D models, so the Cafe opens offline too.
+        globPatterns: ['**/*.{js,css,html,glb}'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

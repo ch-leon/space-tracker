@@ -45,15 +45,26 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('WordMachinePage', () => {
+  it('reads a level out without starting it', () => {
+    render(
+      <AppProviders>
+        <WordMachinePage makeRound={makeRound} />
+      </AppProviders>,
+    )
+    tap(/hear about rhymes/i)
+    expect(speak).toHaveBeenLastCalledWith('Change the first letter', expect.objectContaining({ enabled: true }))
+    expect(makeRound).not.toHaveBeenCalled()
+  })
+
   it('starts the level that was tapped and says what to make', () => {
-    start(/rhymes/i)
+    start(/^rhymes/i)
     expect(makeRound).toHaveBeenCalledWith(1)
     expect(word()).toHaveTextContent('cat')
     expect(speak).toHaveBeenLastCalledWith('Turn cat into hat', expect.objectContaining({ enabled: true }))
   })
 
   it('swaps the letter, shows the new picture, then moves on', () => {
-    start(/rhymes/i)
+    start(/^rhymes/i)
     tap('h')
     expect(word()).toHaveTextContent('hat')
     expect(screen.getByTestId('machine-now')).toHaveTextContent('🎩')
@@ -64,7 +75,7 @@ describe('WordMachinePage', () => {
   })
 
   it('a wrong letter is put aside and the word stays as it was', () => {
-    start(/rhymes/i)
+    start(/^rhymes/i)
     tap('m')
     expect(screen.getByRole('button', { name: 'm' })).toBeDisabled()
     expect(word()).toHaveTextContent('cat')
@@ -75,7 +86,7 @@ describe('WordMachinePage', () => {
   })
 
   it('level 3 asks for the changing letter before offering letters', () => {
-    start(/find it/i)
+    start(/^find it/i)
     const letters = screen.getByRole('group', { name: 'Letters' })
     expect(within(letters).queryAllByRole('button')).toHaveLength(0)
     tap(/change t/i)
@@ -87,13 +98,13 @@ describe('WordMachinePage', () => {
 
   it('stays quiet when sound is off', () => {
     localStorage.setItem('st_sound', 'false')
-    start(/rhymes/i)
+    start(/^rhymes/i)
     expect(speak).toHaveBeenLastCalledWith('Turn cat into hat', expect.objectContaining({ enabled: false }))
   })
 
   it('ends by showing the words made, awards no stars, and can go again or change level', () => {
     const useStars = vi.spyOn(starsHook, 'useStars')
-    start(/mix up/i)
+    start(/^mix up/i)
     tap('h')
     settle()
     tap('o')
@@ -111,6 +122,6 @@ describe('WordMachinePage', () => {
     tap('o')
     settle()
     tap(/change level/i)
-    expect(screen.getByRole('button', { name: /find it/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^find it/i })).toBeInTheDocument()
   })
 })

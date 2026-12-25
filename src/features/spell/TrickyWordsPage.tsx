@@ -5,15 +5,16 @@ import { CBSound } from '../../lib/audio'
 import { primeSpeech, speak, stopSpeaking } from '../../lib/speech'
 import { ROUND_SIZE, tapTile, tilesFor, type LetterTile } from '../../lib/spell/round'
 import { TRICKY_WORDS, splitSentence, type TrickyLevel, type TrickyWord } from '../../lib/spell/trickyWords'
+import { HearCard } from './HearCard'
 import { RoundEnd, RoundLights } from './roundParts'
 
 /** How long the finished word stays up before the next one. */
 export const SPELT_MS = 1800
 
-const LEVELS: { level: TrickyLevel; name: string; sample: string }[] = [
-  { level: 1, name: 'LEVEL 1', sample: 'the · was' },
-  { level: 2, name: 'LEVEL 2', sample: 'said · they' },
-  { level: 3, name: 'LEVEL 3', sample: 'could · people' },
+const LEVELS: { level: TrickyLevel; name: string; sample: string; says: string }[] = [
+  { level: 1, name: 'LEVEL 1', sample: 'the · was', says: 'Level one. Short words, like the, and was.' },
+  { level: 2, name: 'LEVEL 2', sample: 'said · they', says: 'Level two. Longer words, like said, and they.' },
+  { level: 3, name: 'LEVEL 3', sample: 'could · people', says: 'Level three. The longest words, like could, and people.' },
 ]
 
 export interface TrickyWordsPageProps {
@@ -50,17 +51,18 @@ export function TrickyWordsPage({ makeRound = randomRound }: TrickyWordsPageProp
       <h1 className="font-display text-sm text-mc-ink">TRICKY WORDS</h1>
       {!game && (
         <div className="flex flex-wrap justify-center gap-4">
-          {LEVELS.map(({ level, name, sample }) => (
-            <button
-              key={level}
-              type="button"
-              onClick={() => start(level)}
-              className="flex min-h-32 w-52 touch-manipulation flex-col items-center justify-center gap-4 p-5"
-              style={mcPanel()}
-            >
-              <span className="font-display text-xs text-mc-ink">{name}</span>
-              <span className="font-reading text-2xl font-bold text-mc-ink">{sample}</span>
-            </button>
+          {LEVELS.map(({ level, name, sample, says }) => (
+            <HearCard key={level} name={name} says={says}>
+              <button
+                type="button"
+                onClick={() => start(level)}
+                className="flex min-h-32 w-52 touch-manipulation flex-col items-center justify-center gap-4 p-5"
+                style={mcPanel()}
+              >
+                <span className="font-display text-xs text-mc-ink">{name}</span>
+                <span className="font-reading text-2xl font-bold text-mc-ink">{sample}</span>
+              </button>
+            </HearCard>
           ))}
         </div>
       )}

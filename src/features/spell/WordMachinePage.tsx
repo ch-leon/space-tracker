@@ -5,6 +5,7 @@ import { CBSound } from '../../lib/audio'
 import { primeSpeech, speak, stopSpeaking } from '../../lib/speech'
 import { buildSwaps, type MachineLevel, type Swap } from '../../lib/spell/machine'
 import { MACHINE_WORDS } from '../../lib/spell/machineWords'
+import { HearCard } from './HearCard'
 import { RoundEnd, RoundLights } from './roundParts'
 
 /** How long the finished word stays up before the machine moves on. */
@@ -59,26 +60,27 @@ function LevelPicker({ onPick }: { onPick: (level: MachineLevel) => void }) {
   return (
     <div className="flex flex-wrap justify-center gap-4">
       {LEVELS.map(({ level, name, hint, marks }) => (
-        <button
-          key={level}
-          type="button"
-          onClick={() => onPick(level)}
-          className="flex w-52 touch-manipulation flex-col items-center gap-4 p-5"
-          style={mcPanel()}
-        >
-          <span aria-hidden className="flex gap-1.5">
-            {marks.map((mark, i) => (
-              <span
-                key={i}
-                className={`flex h-12 w-12 items-center justify-center rounded-xl border-2 border-mc-ink font-reading text-2xl font-bold text-mc-ink ${mark ? 'bg-mc-gold' : 'bg-mc-warm'}`}
-              >
-                {mark}
-              </span>
-            ))}
-          </span>
-          <span className="font-display text-xs text-mc-ink">{name}</span>
-          <span className="font-body font-bold text-mc-ink">{hint}</span>
-        </button>
+        <HearCard key={level} name={name} says={hint}>
+          <button
+            type="button"
+            onClick={() => onPick(level)}
+            className="flex w-52 touch-manipulation flex-col items-center gap-4 p-5"
+            style={mcPanel()}
+          >
+            <span aria-hidden className="flex gap-1.5">
+              {marks.map((mark, i) => (
+                <span
+                  key={i}
+                  className={`flex h-12 w-12 items-center justify-center rounded-xl border-2 border-mc-ink font-reading text-2xl font-bold text-mc-ink ${mark ? 'bg-mc-gold' : 'bg-mc-warm'}`}
+                >
+                  {mark}
+                </span>
+              ))}
+            </span>
+            <span className="font-display text-xs text-mc-ink">{name}</span>
+            <span className="font-body font-bold text-mc-ink">{hint}</span>
+          </button>
+        </HearCard>
       ))}
     </div>
   )

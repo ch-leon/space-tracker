@@ -30,7 +30,7 @@ function start() {
       <TrickyWordsPage makeRound={makeRound} />
     </AppProviders>,
   )
-  tap(/level 2/i)
+  tap(/^level 2/i)
 }
 
 beforeEach(() => {

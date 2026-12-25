@@ -250,6 +250,37 @@ body {
   to { transform: rotate(180deg); }
 }
 
+/* Cafe: the hint arrow, the level that is ready to play, and the cooking ring. */
+@keyframes cafe-point {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-12px); }
+}
+@keyframes cafe-invite {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes cafe-ring {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+.cafe-arrow {
+  top: 0;
+  animation: cafe-point 0.8s ease-in-out infinite;
+}
+.cafe-invite {
+  animation: cafe-invite 1.4s ease-in-out infinite;
+}
+.cafe-ring {
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: cafe-ring linear both;
+}
+/* Invisible tap areas over the 3D room: no press squash, no blue flash on iPad. */
+.cafe-hot {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
 /* Honour reduced-motion globally. */
 @media (prefers-reduced-motion: reduce) {
   *,

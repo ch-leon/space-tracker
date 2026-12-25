@@ -1,12 +1,11 @@
 // src/lib/cafe/checkout.test.ts
 import { describe, expect, it } from 'vitest'
 import { MC, MC_BLOCKS } from '../../design-system/tokens'
-import { DENOMINATIONS, formatMoney, getDenomination, isExact, shouldSoftReset, suggestChange, sumMoney } from './checkout'
+import { DENOMINATIONS, getDenomination, isExact, shouldSoftReset, suggestChange, sumMoney } from './checkout'
 
 describe('checkout maths', () => {
-  it('has AUD-style play money smallest first with MC colour keys', () => {
+  it('has neutral pieces smallest first with MC colour keys', () => {
     expect(DENOMINATIONS.map((d) => d.value)).toEqual([1, 2, 5, 10])
-    expect(DENOMINATIONS.map((d) => d.kind)).toEqual(['coin', 'coin', 'note', 'note'])
     const keys = [...Object.keys(MC), ...Object.keys(MC_BLOCKS)]
     for (const d of DENOMINATIONS) expect(keys).toContain(d.color)
   })
@@ -30,9 +29,8 @@ describe('checkout maths', () => {
     expect(sumMoney(suggestChange(9))).toBe(9)
   })
 
-  it('formatMoney and getDenomination', () => {
-    expect(formatMoney(7)).toBe('$7')
-    expect(getDenomination(5).label).toBe('$5')
+  it('getDenomination finds a piece and refuses one that does not exist', () => {
+    expect(getDenomination(5).value).toBe(5)
     expect(() => getDenomination(3)).toThrow(/Unknown denomination/)
   })
 })

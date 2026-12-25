@@ -7,6 +7,9 @@
 > **Superseded in part (2026-12-25):** the cafe pays no stars for now. Ignore the star
 > awards and `st_cafe_wins` below. Stars already earned there are kept.
 
+> **Replaced (2026-12-25):** the look and play below are gone. See
+> [the rebuild](2026-12-25-cafe-rebuild-design.md). The calm rules (no timer, no fail) still hold.
+
 ## Problem
 
 Little Counter is a standalone Vite app: a calm cafe game where tickets come in, the

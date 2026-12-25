@@ -3,25 +3,21 @@ import type { CafeColorKey } from './types'
 
 /**
  * CHECKOUT — the maths layer. Pure, no React.
- *  - Runs AFTER a correct serve, never instead of one.
- *  - Whole dollars only. Play money is AUD-style: $1/$2 coins, $5/$10 notes.
+ *  - Runs after the customer has eaten, never instead of serving them.
+ *  - Whole numbers only. Neutral pieces worth 1, 2, 5 and 10: no dollar signs, not real money.
  *  - Over the total is NOT a fail: `shouldSoftReset` says when to sweep the pile.
  */
-export type DenominationKind = 'coin' | 'note'
-
 export interface Denomination {
   value: number
-  label: string
-  kind: DenominationKind
   color: CafeColorKey
 }
 
 /** Smallest first, so the tray reads left to right. */
 export const DENOMINATIONS: readonly Denomination[] = [
-  { value: 1, label: '$1', kind: 'coin', color: 'gold' },
-  { value: 2, label: '$2', kind: 'coin', color: 'morning' },
-  { value: 5, label: '$5', kind: 'note', color: 'bedtime' },
-  { value: 10, label: '$10', kind: 'note', color: 'night' },
+  { value: 1, color: 'gold' },
+  { value: 2, color: 'morning' },
+  { value: 5, color: 'bedtime' },
+  { value: 10, color: 'night' },
 ]
 
 const BY_VALUE = new Map(DENOMINATIONS.map((d) => [d.value, d]))
@@ -57,8 +53,4 @@ export function suggestChange(price: number): number[] {
     }
   }
   return pile.reverse()
-}
-
-export function formatMoney(dollars: number): string {
-  return `$${dollars}`
 }

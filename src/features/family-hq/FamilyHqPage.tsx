@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
+import { useStars } from '../../hooks/useStars'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { MC, CBCaption, CBCrewDot, mcPanel } from '../../design-system'
 import { dowOf, todayIso } from '../../lib/date'
@@ -28,8 +29,9 @@ const MINI_APP_LABELS: Record<MiniAppId, string> = {
 }
 
 export function FamilyHqPage() {
-  const { children: crew, activities, completions, addChild, updateChild, removeChild, saveActivity, deleteActivity } =
-    useFamily()
+  const { children: crew, activities, completions, addChild, updateChild, removeChild } = useFamily()
+  // Through the star economy, so editing or deleting a quest keeps what it already paid.
+  const { saveActivity, deleteActivity } = useStars()
   const { parentMode, enabledMiniApps, toggleMiniApp, stickerSeason, setStickerSeason } = useAppSettings()
   const [tab, setTab] = useState<Tab>('heroes')
   const autoSet = resolveStickerSet('auto')

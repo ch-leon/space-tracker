@@ -11,6 +11,17 @@
 
 **Option B — Honest family jar** is **rejected for v1** (see reject reason below).
 
+## Implementation notes (2026-12-25)
+
+The Shop moved to wallets first. Goals and creature care now follow. Choices this record left open:
+
+- **Old shared balance.** Settled once per family: a hero who had pledged more than they earned
+  has the shortfall cleared, then whatever the bank held beyond the wallets is shared equally,
+  rounded up. No wallet shrinks.
+- **Streak bonuses.** The whole crew earns a streak, so its bonus is shared equally, rounded up.
+- **Quest edits.** Editing or deleting a quest leaves stars already earned from it unchanged.
+- **Unlocks.** Each hero buys their own. A purchase with no recorded payer counts for everyone.
+
 ## Context
 
 Space Tracker’s PRD and kid-facing copy assume “my stars” — a child earns credit for their

@@ -29,7 +29,7 @@ const BLOCKS: { block: TimeBlock; label: string }[] = [
 const DEMO_SPECIES: Record<string, string> = Object.fromEntries(SEED_CREATURES.map((c) => [c.childId, c.speciesKey]))
 
 export function QuestsPage() {
-  const { activities, children: crew, completions, isComplete, saveActivity, deleteActivity } = useFamily()
+  const { activities, children: crew, completions, isComplete } = useFamily()
   const { selectedDay, setSelectedDay, filterChild, setFilterChild, parentMode } = useAppSettings()
   const stars = useStars()
   const { creatureFor } = useCreature()
@@ -203,8 +203,8 @@ export function QuestsPage() {
         defaultDay={selectedDay}
         crew={crew}
         onClose={() => setActivityModal({ open: false })}
-        onSave={saveActivity}
-        onDelete={deleteActivity}
+        onSave={stars.saveActivity}
+        onDelete={stars.deleteActivity}
       />
     </div>
   )

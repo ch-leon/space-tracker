@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { MC, MC_BLOCKS } from './tokens'
 import { CBAvatar } from './CBAvatar'
+import { CrewGearContext } from './crewGear'
 import { CBSprite, type CBSpriteClip } from './CBSprite'
 
 export interface CrewChild {
@@ -35,6 +36,24 @@ const SHARDS: { dx: number; dy: number; rot: string; color: string }[] = [
   { dx: -12, dy: -24, rot: '-36deg', color: MC_BLOCKS.bedtime },
 ]
 
+/** Hero cape: flares out behind the portrait, with a gold hem and a clasp at the neck. */
+function Cape({ size }: { size: number }) {
+  const w = size * 1.4
+  return (
+    <svg
+      data-testid="crew-cape"
+      aria-hidden
+      width={w}
+      height={w}
+      viewBox="0 0 56 56"
+      style={{ position: 'absolute', left: (size - w) / 2, top: 0, zIndex: -1, pointerEvents: 'none', maxWidth: 'none' }}
+    >
+      <path d="M14 6 H42 L54 40 L46 38 L40 46 L28 42 L16 46 L10 38 L2 40 Z" fill={MC.night} stroke={MC.ink} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M3 39 L10 36 L16 43 L28 39 L40 43 L46 36 L53 39" fill="none" stroke={MC.gold} strokeWidth="3" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 /** Round inked crew portrait with a green tick when done. */
 export function CBCrewDot({
   child,
@@ -45,6 +64,7 @@ export function CBCrewDot({
   celebrateSignal,
   companion,
 }: CBCrewDotProps) {
+  const caped = useContext(CrewGearContext).capes.has(child.id ?? '')
   const [burstKey, setBurstKey] = useState(0)
   const lastSignal = useRef(celebrateSignal ?? 0)
   const [compClip, setCompClip] = useState<'idle' | 'celebrate'>('idle')
@@ -69,7 +89,8 @@ export function CBCrewDot({
     companion && (compClip === 'celebrate' && companion.celebrate ? companion.celebrate : companion.idle)
 
   return (
-    <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }} title={child.name}>
+    <div style={{ position: 'relative', isolation: 'isolate', width: size, height: size, flexShrink: 0 }} title={child.name}>
+      {caped && <Cape size={size} />}
       <div
         data-testid={burstKey > 0 ? 'crew-burst' : undefined}
         style={{

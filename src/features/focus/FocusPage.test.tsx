@@ -157,6 +157,16 @@ describe('FocusPage', () => {
     expect(screen.getByText(/Ava · 5m · ★2/)).toBeInTheDocument()
   })
 
+  it('flies the golden rocket for the pilot who bought it', () => {
+    seed()
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([{ id: 's1', kind: 'PURCHASE', refId: 'goldship', cost: 120, date: '2026-01-01', childId: CHILD_A.id }]),
+    )
+    renderPage()
+    expect(screen.getByRole('img', { name: 'Golden rocket' })).toBeInTheDocument()
+  })
+
   it('SKIP is hidden without parent mode and available with it', () => {
     seed()
     renderPage()

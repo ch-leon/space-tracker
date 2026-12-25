@@ -85,7 +85,7 @@ export interface StarSpend {
   /** YYYY-MM-DD. */
   date: string
   /**
-   * Hero who paid. New Shop PURCHASE rows and PLEDGE rows set this.
+   * Hero who paid. Every new spend sets this.
    * Historical spends may omit it; those rows stay unattributed.
    */
   childId?: string

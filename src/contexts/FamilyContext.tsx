@@ -27,6 +27,8 @@ import {
 } from '../lib/db/mappers'
 
 interface FamilyValue {
+  /** False until the first load finishes. */
+  ready: boolean
   children: Child[]
   activities: Activity[]
   completions: Completion[]
@@ -123,6 +125,7 @@ function LocalFamilyProvider({ children: node, useSeed }: { children: ReactNode;
 
   const value = useMemo<FamilyValue>(
     () => ({
+      ready: true,
       children,
       activities,
       completions,
@@ -156,6 +159,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
   const [children, setChildren] = useState<Child[]>([])
   const [activities, setActivities] = useState<Activity[]>([])
   const [completions, setCompletions] = useState<Completion[]>([])
+  const [ready, setReady] = useState(false)
 
   const reload = useCallback(async () => {
     const [childRes, actRes, asgRes, compRes] = await Promise.all([
@@ -171,6 +175,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
     setChildren(((childRes.data ?? []) as ChildRow[]).map(mapChild))
     setActivities(buildActivities((actRes.data ?? []) as ActivityRow[], (asgRes.data ?? []) as AssigneeRow[]))
     setCompletions(((compRes.data ?? []) as CompletionRow[]).map(mapCompletion))
+    setReady(true)
   }, [client, familyId])
 
   const safeReload = useCallback(() => {
@@ -380,6 +385,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
 
   const value = useMemo<FamilyValue>(
     () => ({
+      ready,
       children,
       activities,
       completions,
@@ -392,6 +398,7 @@ function SupabaseFamilyProvider({ familyId, children: node }: { familyId: string
       isComplete,
     }),
     [
+      ready,
       children,
       activities,
       completions,

@@ -9,18 +9,22 @@ import { starsSpentBy } from '../lib/ledger'
 import { requireSupabase } from '../lib/supabase'
 import { mapStarStats, starStatsToRow, type StarStatsRow } from '../lib/db/mappers'
 import {
-  availableStars,
+  WALLETS_SETTLED,
+  addWalletCredits,
   earnedForChildOnDay,
   earnedForDay,
   isLuckyDay,
+  keepEarningsCredits,
   possibleForChildOnDay,
   possibleForDay,
   progressPercent,
+  settlementCredits,
+  shareEqually,
   starGoalForDay,
   streakBonus,
   walletBalance as deriveWalletBalance,
 } from '../lib/stars'
-import type { Completion, DayOfWeek } from '../types'
+import type { Activity, Completion, DayOfWeek } from '../types'
 
 interface StarStats {
   /** Lifetime earned. Spending is deliberately NOT here — it derives from
@@ -34,7 +38,8 @@ interface StarStats {
   currentStreak: number
   longestStreak: number
   /** Focus/Days bonus stars, attributed per child so a filtered "<Name>'s jar" view can
-   * show that child's own bonus — date -> childId -> stars. Summed for the "everyone"
+   * show that child's own bonus — date -> childId -> stars (plus the reserved wallet keys
+   * in lib/stars). Summed for the "everyone"
    * view. This is a deliberate improvement over the original app's demo, which kept
    * bonus stars in one un-attributed counter. */
   bonusByDate: Record<string, Record<string, number>>
@@ -96,9 +101,12 @@ function sameStarStats(a: StarStats, b: StarStats): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<SetStateAction<StarStats>>] {
+function useStarStatsPersistence(
+  familyId: string | null,
+): [StarStats, Dispatch<SetStateAction<StarStats>>, boolean] {
   const [localStats, setLocalStats] = usePersistentState<StarStats>('st_star_stats', INITIAL_STATS)
   const [remoteStats, setRemoteStats] = useState<StarStats>(INITIAL_STATS)
+  const [remoteReady, setRemoteReady] = useState(false)
   const loadedRef = useRef(false)
   const pendingRef = useRef<Array<(prev: StarStats) => StarStats>>([])
   const dirtyRef = useRef(false)
@@ -158,6 +166,7 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
     pendingRef.current = []
     const merged = pending.reduce((stats, apply) => apply(stats), base)
     loadedRef.current = true
+    setRemoteReady(true)
     setRemoteStats((prev) => (sameStarStats(prev, merged) ? prev : merged))
     if (pending.length > 0) {
       dirtyRef.current = true
@@ -172,6 +181,7 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
       return
     }
     loadedRef.current = false
+    setRemoteReady(false)
     const safeLoad = () => {
       void loadRemote().catch((err) => console.error('star_stats reload failed', err))
     }
@@ -211,9 +221,9 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
   }, [])
 
   if (familyId) {
-    return [remoteStats, setRemoteStatsQueued]
+    return [remoteStats, setRemoteStatsQueued, remoteReady]
   }
-  return [localStats, setLocalStats]
+  return [localStats, setLocalStats, true]
 }
 
 /**
@@ -224,9 +234,17 @@ function useStarStatsPersistence(familyId: string | null): [StarStats, Dispatch<
 export function useStars() {
   const auth = useContext(AuthContext)
   const familyId = auth?.mode === 'supabase' && auth.family ? auth.family.id : null
-  const { activities, completions, toggleCompletion: familyToggle } = useFamily()
-  const { totalSpent, spends } = useStarLedger()
-  const [stats, setStats] = useStarStatsPersistence(familyId)
+  const {
+    ready: familyReady,
+    children: crew,
+    activities,
+    completions,
+    toggleCompletion: familyToggle,
+    saveActivity: familySave,
+    deleteActivity: familyDelete,
+  } = useFamily()
+  const { ready: ledgerReady, spends } = useStarLedger()
+  const [stats, setStats, statsReady] = useStarStatsPersistence(familyId)
 
   // Mirrors FamilyContext's completions, but advanced SYNCHRONOUSLY inside
   // toggleTaskCompletion (not just on re-render) — so two taps in the same tick, before
@@ -236,6 +254,61 @@ export function useStars() {
   useEffect(() => {
     completionsRef.current = completions
   }, [completions])
+
+  // Once per family: share the old communal balance out into personal wallets. Waits for all
+  // three sources, because settling against a half-loaded ledger would invent stars.
+  const canSettle = familyReady && ledgerReady && statsReady && crew.length > 0 && !stats.bonusByDate[WALLETS_SETTLED]
+  useEffect(() => {
+    if (!canSettle) return
+    setStats((prev) => {
+      if (prev.bonusByDate[WALLETS_SETTLED]) return prev
+      const credits = settlementCredits({
+        childIds: crew.map((c) => c.id),
+        activities,
+        completions,
+        bonusByDate: prev.bonusByDate,
+        spends,
+        totalStarsEarned: prev.totalStarsEarned,
+      })
+      return { ...prev, bonusByDate: { ...addWalletCredits(prev.bonusByDate, credits), [WALLETS_SETTLED]: {} } }
+    })
+  }, [canSettle, crew, activities, completions, spends, setStats])
+
+  /** A streak is the whole crew's doing, so its bonus is shared rather than given to the last tapper. */
+  const creditStreak = useCallback(
+    (bonusByDate: StarStats['bonusByDate'], streakBonusStars: number) =>
+      streakBonusStars > 0
+        ? addWalletCredits(bonusByDate, shareEqually(streakBonusStars, crew.map((c) => c.id)))
+        : bonusByDate,
+    [crew],
+  )
+
+  const keepEarnings = useCallback(
+    (activityId: string, next: Activity | null) => {
+      const credits = keepEarningsCredits(activities, completionsRef.current, activityId, next, todayIso())
+      if (Object.keys(credits).length === 0) return
+      setStats((prev) => ({ ...prev, bonusByDate: addWalletCredits(prev.bonusByDate, credits) }))
+    },
+    [activities, setStats],
+  )
+
+  /** Save a quest without changing what heroes already earned from it. */
+  const saveActivity = useCallback(
+    (activity: Activity) => {
+      keepEarnings(activity.id, activity)
+      familySave(activity)
+    },
+    [familySave, keepEarnings],
+  )
+
+  /** Delete a quest without taking back what heroes already earned from it. */
+  const deleteActivity = useCallback(
+    (id: string) => {
+      keepEarnings(id, null)
+      familyDelete(id)
+    },
+    [familyDelete, keepEarnings],
+  )
 
   const statsFor = useCallback(
     (dayOfWeek: DayOfWeek, date: string, childId?: string) => {
@@ -282,10 +355,15 @@ export function useStars() {
         // total, not a field of the persisted StarStats shape (spreading applyDayOutcome's
         // full return would silently leak it into localStorage).
         const { streakBonusStars, ...dayOutcome } = applyDayOutcome(prev, date, pct)
-        return { ...prev, totalStarsEarned: totalStarsEarned + streakBonusStars, ...dayOutcome }
+        return {
+          ...prev,
+          totalStarsEarned: totalStarsEarned + streakBonusStars,
+          bonusByDate: creditStreak(prev.bonusByDate, streakBonusStars),
+          ...dayOutcome,
+        }
       })
     },
-    [activities, familyToggle, setStats],
+    [activities, creditStreak, familyToggle, setStats],
   )
 
   /**
@@ -308,23 +386,21 @@ export function useStars() {
         }
         const pct = progressPercent(taskEarned + bonusForDate(bonusByDate, date), starGoalForDay(possible, date))
         const { streakBonusStars, ...dayOutcome } = applyDayOutcome(prev, date, pct)
-        return { ...prev, totalStarsEarned: prev.totalStarsEarned + stars + streakBonusStars, bonusByDate, ...dayOutcome }
+        return {
+          ...prev,
+          totalStarsEarned: prev.totalStarsEarned + stars + streakBonusStars,
+          bonusByDate: creditStreak(bonusByDate, streakBonusStars),
+          ...dayOutcome,
+        }
       })
     },
-    [activities, setStats],
+    [activities, creditStreak, setStats],
   )
 
   /**
-   * Affordability guard only — it does NOT record the spend. Callers write the actual row
-   * through StarLedgerContext (`addPurchase` / `addPledge` / `addCareSpend`), which is what
-   * moves the balance. Named `canAfford` rather than `spendStars` so any unconverted caller
-   * is a typecheck error instead of a silent free spend.
+   * What one hero can spend right now. Every spend checks this first, then writes its row
+   * through StarLedgerContext (`addPurchase` / `addPledge` / `addCareSpend`).
    */
-  const canAfford = useCallback(
-    (cost: number): boolean => availableStars(stats.totalStarsEarned, totalSpent) >= cost,
-    [stats.totalStarsEarned, totalSpent],
-  )
-
   const walletBalance = useCallback(
     (childId: string) => deriveWalletBalance(childId, activities, completions, stats.bonusByDate, spends),
     [activities, completions, spends, stats.bonusByDate],
@@ -336,10 +412,10 @@ export function useStars() {
     statsFor,
     toggleTaskCompletion,
     addBonusStars,
-    canAfford,
+    saveActivity,
+    deleteActivity,
     walletBalance,
     spentBy,
-    available: availableStars(stats.totalStarsEarned, totalSpent),
     totalStarsEarned: stats.totalStarsEarned,
     currentStreak: stats.currentStreak,
     longestStreak: stats.longestStreak,

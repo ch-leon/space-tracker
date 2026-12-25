@@ -68,10 +68,11 @@ describe('GoalsPage', () => {
     expect(screen.getByText(/ask a grown-up to set a family goal/i)).toBeInTheDocument()
   })
 
-  it('shows the star bank', () => {
+  it('shows each hero their own stars', () => {
     seed()
+    seedEarned(12)
     renderPage()
-    expect(screen.getByText(/star bank/i)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Leo, 12 stars' })).toBeInTheDocument()
   })
 
   it('lists every open goal', () => {
@@ -106,17 +107,18 @@ describe('GoalsPage', () => {
     seedEarned(60)
     renderPage()
 
+    await userEvent.click(screen.getByRole('button', { name: /^pledge as leo/i }))
     await userEvent.click(screen.getByRole('button', { name: /pledge 25 stars/i }))
-    await userEvent.click(screen.getByRole('button', { name: /as leo/i }))
 
     expect(screen.getByText('★25 / ★100')).toBeInTheDocument()
     expect(screen.getByText('35')).toBeInTheDocument() // 60 earned − 25 pledged
   })
 
-  it('offers only what the bank can cover', () => {
+  it('offers only what the hero can cover', async () => {
     seed([TRAMPOLINE])
     seedEarned(7)
     renderPage()
+    await userEvent.click(screen.getByRole('button', { name: /^pledge as leo/i }))
 
     expect(screen.getByRole('button', { name: /pledge 5 stars/i })).toBeInTheDocument()
     // 10/25/50 all clamp to the 7 available, collapsing to a single +★7.
@@ -148,10 +150,10 @@ describe('GoalsPage', () => {
     seedEarned(60)
     renderPage()
 
+    await userEvent.click(screen.getByRole('button', { name: /^pledge as leo/i }))
     await userEvent.click(screen.getByRole('button', { name: /pledge 25 stars/i }))
-    await userEvent.click(screen.getByRole('button', { name: /as leo/i }))
+    await userEvent.click(screen.getByRole('button', { name: /^pledge as mia/i }))
     await userEvent.click(screen.getByRole('button', { name: /pledge 10 stars/i }))
-    await userEvent.click(screen.getByRole('button', { name: /as mia/i }))
 
     expect(screen.getByText('★35 / ★100')).toBeInTheDocument()
     expect(screen.getByText('★25')).toBeInTheDocument() // Leo's share
@@ -163,15 +165,12 @@ describe('GoalsPage', () => {
     seedEarned(30)
     renderPage()
 
-    // Both start offering ★25; spending 25 on the first leaves only 5 for the second.
-    expect(screen.getAllByRole('button', { name: /pledge 25 stars/i })).toHaveLength(2)
-    await userEvent.click(screen.getAllByRole('button', { name: /pledge 25 stars/i })[0])
-    await userEvent.click(screen.getByRole('button', { name: /as leo/i }))
+    await userEvent.click(screen.getAllByRole('button', { name: /^pledge as leo/i })[0])
+    await userEvent.click(screen.getByRole('button', { name: /pledge 25 stars/i }))
 
-    // 5 stars left, so BOTH goals now offer only +★5 — the shared bank constrains every
-    // goal at once, which is the intended tension.
-    expect(screen.queryByRole('button', { name: /pledge 25 stars/i })).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /pledge 5 stars/i })).toHaveLength(2)
+    // 5 of Leo's stars left, so that is all he can offer the other goal.
+    await userEvent.click(screen.getAllByRole('button', { name: /^pledge as leo/i })[1])
+    expect(screen.getAllByRole('button', { name: /pledge \d+ stars/i }).map((b) => b.textContent)).toEqual(['+★5'])
   })
 
   it('hides the new-goal button outside parent mode', () => {
@@ -328,26 +327,22 @@ describe('GoalsPage', () => {
     expect(screen.queryByRole('button', { name: /delete goal/i })).not.toBeInTheDocument()
   })
 
-  it('cannot overdraw the bank by arming two goals before committing either', async () => {
-    // Regression: each panel owns its own armed state, so arming +★25 on both with only
-    // ★30 in the bank used to commit ★50 — availableStars floors at 0, so the overdraft
-    // was silently absorbed and the missing stars conjured into goal progress.
+  it('cannot overdraw a hero by picking them on two goals before committing either', async () => {
     seed([TRAMPOLINE, { id: 'g2', title: 'Zoo day', icon: '🦁', cost: 150, createdAt: '2026-07-02T00:00:00.000Z' }])
     seedEarned(30)
     renderPage()
 
-    const arms = screen.getAllByRole('button', { name: /pledge 25 stars/i })
-    await userEvent.click(arms[0])
-    await userEvent.click(arms[1])
-    for (const face of screen.getAllByRole('button', { name: /as leo/i })) {
-      await userEvent.click(face)
-    }
+    const faces = screen.getAllByRole('button', { name: /^pledge as leo/i })
+    await userEvent.click(faces[0])
+    await userEvent.click(faces[1])
+    await userEvent.click(screen.getAllByRole('button', { name: /pledge 25 stars/i })[0])
+    await userEvent.click(screen.getAllByRole('button', { name: /pledge \d+ stars/i }).at(-1)!)
 
     const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]')
     const pledged = spends
       .filter((s: { kind: string }) => s.kind === 'PLEDGE')
       .reduce((total: number, s: { cost: number }) => total + s.cost, 0)
-    expect(pledged).toBeLessThanOrEqual(30)
+    expect(pledged).toBe(30)
   })
 
   it('a parent can edit an existing goal in place', async () => {

@@ -21,7 +21,7 @@ function seed(avaStars: number, benStars = 0) {
       streakAwardedDates: {},
       currentStreak: 0,
       longestStreak: 0,
-      bonusByDate: { '2026-07-06': { ava: avaStars, ben: benStars } },
+      bonusByDate: { '2026-07-06': { ava: avaStars, ben: benStars }, 'wallets-settled': {} },
     }),
   )
 }
@@ -47,6 +47,10 @@ function renderPage(heroId: string | null = 'ava') {
 function purchaseRows(): { refId: string; cost: number; childId?: string }[] {
   const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]')
   return spends.filter((s: { kind: string }) => s.kind === 'PURCHASE')
+}
+
+function wallet(id: string) {
+  return screen.getByTestId(`wallet-${id}`)
 }
 
 function cardFor(title: string) {
@@ -95,7 +99,7 @@ describe('ShopPage', () => {
     seed(25)
     renderPage()
     buy('15 min screen time')
-    expect(screen.getByText('0')).toBeInTheDocument() // star bank now empty
+    expect(wallet('ava')).toHaveTextContent(/^0$/) // star bank now empty
     const purchases = purchaseRows()
     expect(purchases).toHaveLength(1)
     expect(purchases[0]).toMatchObject({ refId: 'screen15', cost: 25, childId: 'ava' })
@@ -105,7 +109,7 @@ describe('ShopPage', () => {
     seed(10)
     renderPage()
     buy('Choose dessert') // costs 30, only have 10
-    expect(screen.getByText('10')).toBeInTheDocument() // unchanged
+    expect(wallet('ava')).toHaveTextContent(/^10$/) // unchanged
     expect(purchaseRows()).toEqual([])
   })
 
@@ -115,8 +119,36 @@ describe('ShopPage', () => {
     buy('Hero cape')
     expect(within(cardFor('Hero cape')).getByText(/unlocked/i)).toBeInTheDocument()
     expect(within(cardFor('Hero cape')).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByText('120')).toBeInTheDocument() // charged once (200 - 80)
+    expect(wallet('ava')).toHaveTextContent(/^120$/) // charged once (200 - 80)
     expect(purchaseRows().filter((p) => p.refId === 'cape')).toHaveLength(1)
+  })
+
+  it('an unlock belongs to the hero who bought it, so a sibling can still get their own', () => {
+    seed(80, 80)
+    renderPage('ava')
+    buy('Hero cape')
+    act(() => fireEvent.click(screen.getByRole('button', { name: /^Ben,/ })))
+    buy('Hero cape')
+    expect(purchaseRows().map((p) => p.childId)).toEqual(['ava', 'ben'])
+  })
+
+  it('an unlock bought before spends had an owner stays unlocked for everyone', () => {
+    seed(80, 80)
+    localStorage.setItem(
+      'st_star_spends',
+      JSON.stringify([{ id: 'hist', kind: 'PURCHASE', refId: 'cape', cost: 80, date: '2026-01-01' }]),
+    )
+    renderPage('ben')
+    expect(within(cardFor('Hero cape')).getByText(/unlocked/i)).toBeInTheDocument()
+  })
+
+  it('a bought cape shows on that hero and not on a sibling', () => {
+    seed(80, 80)
+    renderPage('ava')
+    expect(screen.queryByTestId('crew-cape')).not.toBeInTheDocument()
+    buy('Hero cape')
+    expect(within(screen.getByRole('button', { name: /^Ava,/ })).getByTestId('crew-cape')).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /^Ben,/ })).queryByTestId('crew-cape')).not.toBeInTheDocument()
   })
 
   it('repeatable rewards can be bought again and show a redeemed count', () => {
@@ -125,7 +157,7 @@ describe('ShopPage', () => {
     buy('15 min screen time')
     buy('15 min screen time')
     expect(within(cardFor('15 min screen time')).getByText(/redeemed 2×/i)).toBeInTheDocument()
-    expect(screen.getByText('0')).toBeInTheDocument() // 50 - 25 - 25
+    expect(wallet('ava')).toHaveTextContent(/^0$/) // 50 - 25 - 25
   })
 
   it('shows a transient YES!! burst on purchase that clears after a moment', () => {
@@ -144,7 +176,7 @@ describe('ShopPage', () => {
     poor.unmount()
     renderPage('ava')
     expect(within(cardFor('15 min screen time')).getByRole('button', { name: /redeem!/i })).toBeInTheDocument()
-    expect(screen.getByText('100')).toBeInTheDocument()
+    expect(wallet('ava')).toHaveTextContent(/^100$/)
   })
 
   it('confirm copy names the acting child as the payer', () => {
@@ -159,12 +191,11 @@ describe('ShopPage', () => {
   it('debits only the acting child and leaves the sibling wallet unchanged', () => {
     seed(40, 12)
     renderPage('ava')
-    expect(screen.getByText('40')).toBeInTheDocument()
+    expect(wallet('ava')).toHaveTextContent(/^40$/)
     buy('15 min screen time')
-    expect(screen.getByText('15')).toBeInTheDocument()
+    expect(wallet('ava')).toHaveTextContent(/^15$/)
     expect(purchaseRows()[0]).toMatchObject({ refId: 'screen15', cost: 25, childId: 'ava' })
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'Filter to Ben' })))
-    expect(screen.getByText('12')).toBeInTheDocument()
+    expect(wallet('ben')).toHaveTextContent(/^12$/)
   })
 
   it('does not spend the household bank when the crew filter has no acting child', () => {
@@ -181,7 +212,7 @@ describe('ShopPage', () => {
       JSON.stringify([{ id: 'hist', kind: 'PURCHASE', refId: 'movie', cost: 100, date: '2026-01-01' }]),
     )
     renderPage('ava')
-    expect(screen.getByText('30')).toBeInTheDocument()
+    expect(wallet('ava')).toHaveTextContent(/^30$/)
     buy('15 min screen time')
     const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]') as {
       id: string
@@ -195,6 +226,6 @@ describe('ShopPage', () => {
     expect(historical).toEqual({ id: 'hist', kind: 'PURCHASE', refId: 'movie', cost: 100, date: '2026-01-01' })
     expect(historical?.childId).toBeUndefined()
     expect(purchaseRows().find((p) => p.refId === 'screen15')).toMatchObject({ childId: 'ava', cost: 25 })
-    expect(screen.getByText('5')).toBeInTheDocument()
+    expect(wallet('ava')).toHaveTextContent(/^5$/)
   })
 })

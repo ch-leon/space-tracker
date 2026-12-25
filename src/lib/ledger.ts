@@ -28,6 +28,14 @@ export function starsSpentBy(spends: readonly StarSpend[], childId: string): num
   return spends.reduce((total, spend) => total + (spend.childId === childId ? spend.cost : 0), 0)
 }
 
+/**
+ * Whether a hero owns a one-time unlock. Unlocks are personal, but a purchase from before
+ * spends were attributed has no owner, so it counts for the whole crew.
+ */
+export function ownsUnlock(purchases: readonly StarSpend[], rewardId: string, childId: string): boolean {
+  return purchases.some((p) => p.refId === rewardId && (!p.childId || p.childId === childId))
+}
+
 /** All spends of one kind, order preserved. */
 export function spendsOfKind(spends: StarSpend[], kind: SpendKind): StarSpend[] {
   return spends.filter((s) => s.kind === kind)

@@ -70,16 +70,16 @@ describe('StarLedgerProvider', () => {
 
   it('records creature care as a spend', () => {
     const { result } = setup()
-    act(() => result.current.addCareSpend('feed', 2))
+    act(() => result.current.addCareSpend('feed', 2, 'kid'))
     expect(result.current.totalSpent).toBe(2)
-    expect(result.current.spends[0]).toMatchObject({ kind: 'CARE', refId: 'feed', cost: 2 })
+    expect(result.current.spends[0]).toMatchObject({ kind: 'CARE', refId: 'feed', cost: 2, childId: 'kid' })
   })
 
   it('sums all three kinds into one total', () => {
     const { result } = setup()
     act(() => result.current.addPurchase('movie', 60, 'kid'))
     act(() => result.current.addPledge('goal1', 'kid', 10))
-    act(() => result.current.addCareSpend('train', 3))
+    act(() => result.current.addCareSpend('train', 3, 'kid'))
     expect(result.current.totalSpent).toBe(73)
   })
 

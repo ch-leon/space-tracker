@@ -275,17 +275,15 @@ describe('CafePage', { timeout: 60_000 }, () => {
   })
 
   describe('end of shift', () => {
-    it('finishing a match shift shows the summary, awards 5 stars once, unlocks recipe', () => {
+    it('finishing a match shift shows the summary, pays no stars, unlocks recipe', () => {
       seed()
       renderPage()
       startMatch()
       serveWholeMatchShift()
       expect(screen.getByText(/you served 5/i)).toBeInTheDocument()
-      expect(screen.getByText(/★ \+5/)).toBeInTheDocument()
+      expect(screen.queryByText(/★|stars/i)).not.toBeInTheDocument()
       expect(screen.getByText(/recipe mode is open/i)).toBeInTheDocument()
-      const stats = JSON.parse(localStorage.getItem('st_star_stats')!)
-      expect(stats.totalStarsEarned).toBe(5)
-      expect(JSON.parse(localStorage.getItem('st_cafe_wins')!)['2026-10-07']).toEqual(['kidA'])
+      expect(localStorage.getItem('st_star_stats')).toBeNull()
       expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe'] })
     })
 
@@ -297,41 +295,6 @@ describe('CafePage', { timeout: 60_000 }, () => {
       serveShift(RECIPE_TICKETS)
       expect(screen.getByText(/checkout mode is open/i)).toBeInTheDocument()
       expect(JSON.parse(localStorage.getItem('st_cafe_unlocks')!)).toEqual({ kidA: ['recipe', 'checkout'] })
-    })
-
-    it('a second shift the same day is free play: no new stars, replay message', () => {
-      localStorage.setItem('st_cafe_wins', JSON.stringify({ '2026-10-07': ['kidA'] }))
-      seed()
-      renderPage()
-      startMatch()
-      serveWholeMatchShift()
-      expect(screen.getByText(/already earned today's cafe stars/i)).toBeInTheDocument()
-      expect(screen.queryByText(/★ \+5/)).not.toBeInTheDocument()
-      expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(0)
-    })
-
-    it('a real second shift the same day earns no new stars and shows the replay message', () => {
-      seed()
-      renderPage()
-      startMatch()
-      serveWholeMatchShift()
-      expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5)
-      fireEvent.click(screen.getByRole('button', { name: /another shift/i }))
-      serveWholeMatchShift()
-      expect(screen.getByText(/already earned today's cafe stars/i)).toBeInTheDocument()
-      expect(screen.queryByText(/★ \+5/)).not.toBeInTheDocument()
-      expect(JSON.parse(localStorage.getItem('st_star_stats')!).totalStarsEarned).toBe(5)
-    })
-
-    it('another child can still earn stars the same day', () => {
-      localStorage.setItem('st_cafe_wins', JSON.stringify({ '2026-10-07': ['kidA'] }))
-      seed()
-      renderPage()
-      fireEvent.click(screen.getByRole('button', { name: 'Bo' }))
-      startMatch()
-      serveWholeMatchShift()
-      expect(screen.getByText(/★ \+5/)).toBeInTheDocument()
-      expect(JSON.parse(localStorage.getItem('st_cafe_wins')!)['2026-10-07']).toEqual(['kidA', 'kidB'])
     })
 
     it('summary buttons: another shift re-deals, back home returns to cards', () => {

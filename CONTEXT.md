@@ -37,7 +37,7 @@ Shared domain language for the project. Keep terms here as they firm up.
 - **Quests** — the main tracker (story-panel mosaic + companion journey rail).
 - **Focus** — a focus-timer mini-app; missions award 2/4/6/10 stars.
 - **Days ("Time Explorer")** — a learning mini-app; order Yesterday/Today/Tomorrow; tap-to-place.
-- **Cafe** — a calm cafe game: build orders, cook at stations, Checkout counts play money; 5 stars for the first shift per child per day.
+- **Cafe** — a calm cafe game: build orders, cook at stations, Checkout counts play money. It awards no stars.
 - **Read & Feed** — a phonics mini-app: the child reads a request (a letter sound, a word or a
   sentence) and feeds the matching picture to their companion. Per-child levels (Letters →
   Words → Sentences) unlock by mastery; the first round per child per day pays 5 stars.

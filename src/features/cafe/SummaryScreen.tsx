@@ -11,8 +11,6 @@ interface Props {
   earned: number
   mode: GameMode
   justUnlocked: GameMode | null
-  /** Stars credited by this shift; 0 when today's cafe stars were already earned. */
-  starsAwarded: number
   onPlayAgain: () => void
   onHome: () => void
 }
@@ -23,8 +21,8 @@ const UNLOCK_TEXT: Record<GameMode, string> = {
   checkout: 'CHECKOUT MODE IS OPEN! 💰',
 }
 
-/** End of shift: a full jar and a thank you. No stars out of five, no ranking. */
-export function SummaryScreen({ served, earned, mode, justUnlocked, starsAwarded, onPlayAgain, onHome }: Props) {
+/** End of shift: a full jar and a thank you. The cafe pays no stars, and nothing is ranked. */
+export function SummaryScreen({ served, earned, mode, justUnlocked, onPlayAgain, onHome }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     CBSound.play('fanfare')
@@ -34,7 +32,7 @@ export function SummaryScreen({ served, earned, mode, justUnlocked, starsAwarded
 
   return (
     <div className="relative flex flex-col items-center gap-4 text-center">
-      {starsAwarded > 0 && <CBConfetti />}
+      <CBConfetti />
       <span
         className="rounded-xl px-3 py-1.5 font-display text-xs"
         style={{ border: `2px solid ${MC.ink}`, background: MC.gold, color: MC.ink }}
@@ -48,25 +46,16 @@ export function SummaryScreen({ served, earned, mode, justUnlocked, starsAwarded
         <div className="relative w-full" style={{ height: '100%', background: MC_BLOCKS.morning }}>
           <div className="absolute inset-0 flex flex-wrap content-end justify-center gap-1 p-2 text-2xl" aria-hidden="true">
             {Array.from({ length: served }, (_, i) => (
-              <span key={i}>{earned > 0 && i % 2 === 1 ? '🪙' : '⭐️'}</span>
+              <span key={i}>{earned > 0 && i % 2 === 1 ? '🪙' : '💛'}</span>
             ))}
           </div>
         </div>
       </div>
       {earned > 0 && <p className="font-display">💰 {formatMoney(earned)} IN THE TILL</p>}
 
-      {starsAwarded > 0 ? (
-        <div className="whitespace-pre-line text-center font-display text-sm" style={mcPanel({ background: MC.gold, color: MC.ink, padding: 16 })}>
-          {`AMAZING!\n★ +${starsAwarded}`}
-        </div>
-      ) : (
-        <>
-          <div className="whitespace-pre-line text-center font-display text-sm" style={mcPanel({ background: MC.paperHi, color: MC.ink, padding: 16 })}>
-            {'NICE\nSHIFT!'}
-          </div>
-          <p className="font-body text-xs text-mc-mute">(Already earned today's cafe stars — nice shift though!)</p>
-        </>
-      )}
+      <div className="whitespace-pre-line text-center font-display text-sm" style={mcPanel({ background: MC.gold, color: MC.ink, padding: 16 })}>
+        {'NICE\nSHIFT!'}
+      </div>
 
       {justUnlocked && (
         <span

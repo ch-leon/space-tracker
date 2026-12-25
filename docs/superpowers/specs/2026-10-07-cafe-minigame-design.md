@@ -4,6 +4,9 @@
 [BAKERSLCB/little-counter](https://github.com/BAKERSLCB/little-counter) (private, 2 commits) ·
 **Inspiration:** SpongeBob: Krusty Cook-Off (long-term direction; not this build)
 
+> **Superseded in part (2026-12-25):** the cafe pays no stars for now. Ignore the star
+> awards and `st_cafe_wins` below. Stars already earned there are kept.
+
 ## Problem
 
 Little Counter is a standalone Vite app: a calm cafe game where tickets come in, the

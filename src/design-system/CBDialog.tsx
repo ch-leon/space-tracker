@@ -72,10 +72,13 @@ export function CBDialog({ open, label, onClose, children, panelStyle, panelClas
       role="dialog"
       aria-modal="true"
       aria-label={label}
-      className="cb-overlay-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+      className="cb-overlay-in fixed inset-0 z-50 flex overflow-y-auto bg-black/50 p-4"
     >
-      <div ref={dialogRef} style={panelStyle} className={`cb-pop-in ${panelClassName ?? 'my-8 w-full max-w-lg'}`}>
-        {typeof children === 'function' ? children(close) : children}
+      {/* Auto margins centre a short panel but, unlike items-center, never push a tall one off the top. */}
+      <div className="m-auto flex w-full justify-center">
+        <div ref={dialogRef} style={panelStyle} className={`cb-pop-in ${panelClassName ?? 'my-8 w-full max-w-lg'}`}>
+          {typeof children === 'function' ? children(close) : children}
+        </div>
       </div>
     </div>
   )

@@ -53,7 +53,7 @@ export function ShopPage() {
           <CBCaption color={MC.gold} rot={-2}>
             ★ STAR SHOP
           </CBCaption>
-          <h1 className="font-display text-5xl uppercase leading-[0.9] text-mc-ink">
+          <h1 className="mt-3 font-display text-2xl uppercase leading-snug text-mc-ink sm:text-4xl">
             SPEND YOUR <span className="text-mc-night">STARS!</span>
           </h1>
           <div className="mt-4">
@@ -116,7 +116,7 @@ export function ShopPage() {
                       >
                         {reward.icon}
                       </div>
-                      <h3 className="font-display text-2xl uppercase leading-[0.95] text-mc-ink">{reward.title}</h3>
+                      <h3 className="font-display text-lg uppercase leading-snug text-mc-ink">{reward.title}</h3>
                       <p className="font-body text-xs font-bold leading-tight text-mc-mute">{reward.description}</p>
 
                       <div className="mt-auto pt-1.5">

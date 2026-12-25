@@ -3,9 +3,11 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StoryPanel } from './StoryPanel'
 import { CBSound } from '../../lib/audio'
+import { speak } from '../../lib/speech'
 import type { Activity, Child } from '../../types'
 
-vi.mock('../../lib/audio', () => ({ CBSound: { play: vi.fn() } }))
+vi.mock('../../lib/audio', () => ({ CBSound: { play: vi.fn(), enabled: true } }))
+vi.mock('../../lib/speech', () => ({ speak: vi.fn() }))
 
 const crew: Child[] = [
   { id: 'kidA', name: 'Ava', avatar: 'data:,a', color: '#2b6fd6' },
@@ -80,5 +82,13 @@ describe('StoryPanel tap juice', () => {
     expect(onCompleteJuice).toHaveBeenCalledTimes(1)
     const origin = onCompleteJuice.mock.calls[0][0] as DOMRect
     expect(origin).toEqual(expect.objectContaining({ left: expect.any(Number), top: expect.any(Number) }))
+  })
+
+  it('says the quest name when the picture is tapped, without ticking it', async () => {
+    const onToggle = vi.fn()
+    render(<StoryPanel activity={task} crew={crew} isComplete={() => false} onToggle={onToggle} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Hear Brush Teeth' }))
+    expect(speak).toHaveBeenCalledWith('Brush Teeth', { enabled: true })
+    expect(onToggle).not.toHaveBeenCalled()
   })
 })

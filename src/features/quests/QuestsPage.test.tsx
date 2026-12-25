@@ -369,6 +369,68 @@ describe('QuestsPage', () => {
   })
 })
 
+describe('Quests for a child who cannot read yet', () => {
+  const quest = (over: Partial<Activity> = {}): Activity => ({
+    id: 'q', type: 'TASK', title: 'Brush Teeth', icon: '🪥', timeBlock: 'MORNING',
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], stars: 10, assignees: ['kidA', 'kidB'], ...over,
+  })
+  const at = (hour: number) => {
+    const d = findDate(false)
+    while (d.getDay() !== 3 || isLuckyDay(todayIso(d))) d.setDate(d.getDate() + 1) // a Wednesday
+    d.setHours(hour)
+    vi.useFakeTimers()
+    vi.setSystemTime(d)
+  }
+  const tick = (name: RegExp) => within(screen.getByRole('group', { name: /who did/i })).getByRole('button', { name })
+
+  it("shows what a quest is worth and raises only that child's stars when ticked", () => {
+    at(9)
+    seedFamily([quest()])
+    renderPage()
+    expect(screen.getByText('★10')).toBeInTheDocument()
+    fireEvent.click(tick(/^ava /i))
+    expect(within(crewFilterGroup()).getByRole('button', { name: 'Filter to Ava, 10 stars' })).toBeInTheDocument()
+    expect(within(crewFilterGroup()).getByRole('button', { name: 'Filter to Ben, 0 stars' })).toBeInTheDocument()
+  })
+
+  it('locks days that have not come yet, except for a parent', () => {
+    at(9)
+    seedFamily([quest()])
+    renderPage()
+    fireEvent.click(screen.getByRole('tab', { name: 'THU' }))
+    expect(tick(/^ava /i)).toBeDisabled()
+    fireEvent.click(screen.getByRole('tab', { name: 'TUE' }))
+    expect(tick(/^ava /i)).toBeEnabled()
+    fireEvent.click(screen.getByRole('tab', { name: 'THU' }))
+    enterParentMode()
+    expect(tick(/^ava /i)).toBeEnabled()
+  })
+
+  it('reads as finished for the picked child even when a sibling still has it to do', () => {
+    at(9)
+    seedFamily([quest()])
+    renderPage()
+    fireEvent.click(tick(/^ava /i))
+    expect(screen.getByText('IN PROGRESS')).toBeInTheDocument()
+    fireEvent.click(within(crewFilterGroup()).getByRole('button', { name: /ava/i }))
+    expect(screen.queryByText('IN PROGRESS')).not.toBeInTheDocument()
+    expect(screen.getByTestId('quest-done-stamp')).toBeInTheDocument()
+  })
+
+  it.each([
+    [9, 'MORNING'],
+    [14, 'AFTERNOON'],
+    [19, 'BEDTIME'],
+  ])('at %i:00 marks %s as now, and only today', (hour, label) => {
+    at(hour)
+    seedFamily([quest()])
+    renderPage()
+    expect(screen.getByText('NOW').closest('section')).toHaveTextContent(label)
+    fireEvent.click(screen.getByRole('tab', { name: 'TUE' }))
+    expect(screen.queryByText('NOW')).not.toBeInTheDocument()
+  })
+})
+
 describe('lucky-day reveal (#78)', () => {
   beforeEach(() => {
     localStorage.clear()

@@ -29,7 +29,7 @@ export function GoalsPage() {
           <CBCaption color={MC_BLOCKS.bedtime} rot={-2}>
             ⭐ FAMILY GOALS
           </CBCaption>
-          <h1 className="font-display text-5xl uppercase leading-[0.9] text-mc-ink">
+          <h1 className="mt-3 font-display text-2xl uppercase leading-snug text-mc-ink sm:text-4xl">
             SAVE UP <span className="text-mc-night">TOGETHER!</span>
           </h1>
           {parentMode && (
@@ -40,7 +40,7 @@ export function GoalsPage() {
                 setEditorOpen(true)
               }}
               className="cb-raise mt-3 rounded-xl border-2 border-mc-ink px-4 py-2 font-display text-lg tracking-wide"
-              style={{ background: MC_BLOCKS.afternoon, color: MC.paperHi, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
+              style={{ background: MC_BLOCKS.afternoon, color: MC.ink, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
             >
               + NEW GOAL
             </button>

@@ -133,12 +133,12 @@ export function CreaturePage() {
           <CBCaption color={MC.gold} rot={-2}>
             ★ MY CREATURE
           </CBCaption>
-          <h1 className="font-display text-4xl uppercase leading-[0.9] text-mc-ink">
+          <h1 className="mt-3 font-display text-2xl uppercase leading-snug text-mc-ink sm:text-4xl">
             {creature.name} <span className="text-mc-mute text-2xl">the {species.name}</span>
           </h1>
         </div>
         {crew.length > 1 && (
-          <div className="flex gap-2" role="group" aria-label="Whose creature">
+          <div className="flex gap-4 p-1" role="group" aria-label="Whose creature">
             {crew.map((c) => (
               <button
                 key={c.id}
@@ -148,7 +148,7 @@ export function CreaturePage() {
                 title={c.name}
                 className="cb-bump"
               >
-                <CBCrewDot child={c} size={44} ring={c.id === hero.id ? MC.gold : undefined} />
+                <CBCrewDot child={c} size={52} selected={c.id === hero.id} />
               </button>
             ))}
           </div>

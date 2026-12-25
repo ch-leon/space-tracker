@@ -63,10 +63,15 @@ export function CBCompanionJourney({ travelers, pathCenter = '58%' }: CBCompanio
       <CrystalNode at={1} passed={travelers.some((t) => t.pct >= 100)} pathCenter={pathCenter} goal />
 
       {travelers.map((t, i) => (
-        <TravelerSprite key={t.id} traveler={t} pathCenter={pathCenter} lane={i} reduced={reduced} />
+        <TravelerSprite key={t.id} traveler={t} pathCenter={pathCenter} lane={i} laneCount={travelers.length} reduced={reduced} />
       ))}
     </div>
   )
+}
+
+/** Room for half a sprite at the start, and for the percent readout after the goal. */
+function pathLeft(fraction: number): string {
+  return `calc(44px + ${fraction} * (100% - 170px))`
 }
 
 function CrystalNode({
@@ -88,7 +93,7 @@ function CrystalNode({
       aria-hidden
       className="absolute"
       style={{
-        left: `${at * 100}%`,
+        left: pathLeft(at),
         top: pathCenter,
         transform: 'translate(-50%, -50%)',
         width: size,
@@ -107,11 +112,13 @@ function TravelerSprite({
   traveler,
   pathCenter,
   lane,
+  laneCount,
   reduced,
 }: {
   traveler: CompanionTraveler
   pathCenter: string
   lane: number
+  laneCount: number
   reduced: boolean
 }) {
   const state = journeyState(traveler.pct)
@@ -142,6 +149,8 @@ function TravelerSprite({
   // 128 frames → ~0.55× on the rail; legacy 32 → 2×
   const scale = clip.frameWidth >= 128 ? 0.55 : 2
   const display = clip.frameWidth * scale
+  // Kids level on progress would otherwise stand exactly on top of each other.
+  const laneOffset = (lane - (laneCount - 1) / 2) * (laneCount > 1 ? Math.min(30, 60 / (laneCount - 1)) : 0)
   const yNudge = (lane % 3) * 6 - 6
 
   return (
@@ -151,7 +160,7 @@ function TravelerSprite({
       aria-label={`${traveler.name} at ${Math.round(traveler.pct)}%`}
       className="absolute"
       style={{
-        left: `${state.x * 100}%`,
+        left: `calc(${pathLeft(state.x)} + ${laneOffset}px)`,
         top: `calc(${pathCenter} + ${yNudge}px)`,
         transform: 'translate(-50%, -70%)',
         transition: reduced ? undefined : 'left 800ms cubic-bezier(0.23, 1, 0.32, 1)',

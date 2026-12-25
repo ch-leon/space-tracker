@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
-import { CBConfetti, MC, mcPanel } from '../../design-system'
+import { MC, mcPanel } from '../../design-system'
 import { CBSound } from '../../lib/audio'
 import { primeSpeech, speak, stopSpeaking } from '../../lib/speech'
 import { buildSwaps, type MachineLevel, type Swap } from '../../lib/spell/machine'
 import { MACHINE_WORDS } from '../../lib/spell/machineWords'
+import { RoundEnd, RoundLights } from './roundParts'
 
 /** How long the finished word stays up before the machine moves on. */
 export const MADE_MS = 1600
@@ -43,7 +44,7 @@ export function WordMachinePage({ makeRound = randomRound }: WordMachinePageProp
     <div className="mx-auto flex max-w-3xl flex-col items-center gap-5">
       <h1 className="font-display text-sm text-mc-ink">WORD MACHINE</h1>
       {!game && <LevelPicker onPick={start} />}
-      {game && <Lights count={index} total={game.swaps.length} />}
+      {game && <RoundLights count={index} total={game.swaps.length} />}
       {game && swap && (
         <SwapStep key={`${game.id}-${index}`} swap={swap} findSlot={game.level === 3} onDone={next} />
       )}
@@ -78,19 +79,6 @@ function LevelPicker({ onPick }: { onPick: (level: MachineLevel) => void }) {
           <span className="font-display text-xs text-mc-ink">{name}</span>
           <span className="font-body font-bold text-mc-ink">{hint}</span>
         </button>
-      ))}
-    </div>
-  )
-}
-
-function Lights({ count, total }: { count: number; total: number }) {
-  return (
-    <div role="img" aria-label={`Words made, ${count} of ${total}`} className="flex gap-2">
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          className={`h-8 w-8 rounded-full border-2 border-mc-ink ${i < count ? 'bg-mc-gold' : 'bg-mc-paper-hi'}`}
-        />
       ))}
     </div>
   )
@@ -234,37 +222,15 @@ function SwapStep({ swap, findSlot, onDone }: { swap: Swap; findSlot: boolean; o
 
 function Finished({ swaps, onPlayAgain, onLevels }: { swaps: Swap[]; onPlayAgain: () => void; onLevels: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-6 py-4">
-      <CBConfetti />
-      <h2 className="font-display text-lg text-mc-ink">You made them all!</h2>
-      <ul className="flex flex-wrap justify-center gap-3">
-        {swaps.map(({ to }) => (
-          <li key={to.word} className="flex w-24 flex-col items-center gap-2 p-3" style={mcPanel()}>
-            <span aria-hidden className="text-5xl leading-none">
-              {to.emoji}
-            </span>
-            <span className="font-reading text-2xl font-bold text-mc-ink">{to.word}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap justify-center gap-4">
-        <button
-          type="button"
-          onClick={onPlayAgain}
-          className="min-h-20 touch-manipulation px-8 font-display text-xs text-mc-ink"
-          style={mcPanel({ background: MC.gold })}
-        >
-          Play again
-        </button>
-        <button
-          type="button"
-          onClick={onLevels}
-          className="min-h-20 touch-manipulation px-8 font-display text-xs text-mc-ink"
-          style={mcPanel()}
-        >
-          Change level
-        </button>
-      </div>
-    </div>
+    <RoundEnd title="You made them all!" onPlayAgain={onPlayAgain} onLevels={onLevels}>
+      {swaps.map(({ to }) => (
+        <li key={to.word} className="flex w-24 flex-col items-center gap-2 p-3" style={mcPanel()}>
+          <span aria-hidden className="text-5xl leading-none">
+            {to.emoji}
+          </span>
+          <span className="font-reading text-2xl font-bold text-mc-ink">{to.word}</span>
+        </li>
+      ))}
+    </RoundEnd>
   )
 }

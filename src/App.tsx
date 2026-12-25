@@ -15,6 +15,7 @@ import { CafePage } from './features/cafe/CafePage'
 import { ReadPage } from './features/read/ReadPage'
 import { SpellGameLayout, SpellHome } from './features/spell/SpellHome'
 import { SpellPage } from './features/spell/SpellPage'
+import { TrickyWordsPage } from './features/spell/TrickyWordsPage'
 import { WordMachinePage } from './features/spell/WordMachinePage'
 import { SoundsPage } from './features/read/SoundsPage'
 import { PreviewGallery } from './features/preview/PreviewGallery'
@@ -43,6 +44,7 @@ const router = createBrowserRouter(
               children: [
                 { path: 'rocket', element: <SpellPage /> },
                 { path: 'machine', element: <WordMachinePage /> },
+                { path: 'tricky', element: <TrickyWordsPage /> },
               ],
             },
             { path: 'goals', element: <GoalsPage /> },

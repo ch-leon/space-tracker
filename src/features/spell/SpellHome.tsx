@@ -4,6 +4,7 @@ import { mcPanel } from '../../design-system'
 const GAMES = [
   { path: '/spell/rocket', icon: '🚀', name: 'SPACE SPELL', hint: 'Build the word' },
   { path: '/spell/machine', icon: '⚙️', name: 'WORD MACHINE', hint: 'Swap a letter' },
+  { path: '/spell/tricky', icon: '👾', name: 'TRICKY WORDS', hint: 'Look, hide, spell' },
 ]
 
 /** The Spell tab: pick a spelling game. */

@@ -8,7 +8,8 @@ export interface GoalPanelProps {
   goal: FamilyGoal
   pledges: Pledge[]
   crew: Child[]
-  available: number
+  /** One hero's spendable stars. */
+  walletOf: (childId: string) => number
   /** Parent mode unlocks edit + redeem + delete. */
   parentMode: boolean
   onPledge: (childId: string, stars: number) => void
@@ -22,7 +23,7 @@ export interface GoalPanelProps {
  * pledge list — nothing about the goal's state is stored on the goal itself except
  * `redeemedAt`, and a redeemed goal never reaches this component.
  */
-export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge, onEdit, onRedeem, onDelete }: GoalPanelProps) {
+export function GoalPanel({ goal, pledges, crew, walletOf, parentMode, onPledge, onEdit, onRedeem, onDelete }: GoalPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [confirmingRedeem, setConfirmingRedeem] = useState(false)
   const { pledged, remaining, pct, status } = goalProgress(goal, pledges)
@@ -139,14 +140,14 @@ export function GoalPanel({ goal, pledges, crew, available, parentMode, onPledge
               ))}
           </div>
         ) : (
-          <PledgeControl available={available} remaining={remaining} crew={crew} onPledge={onPledge} />
+          <PledgeControl walletOf={walletOf} remaining={remaining} crew={crew} onPledge={onPledge} />
         )}
 
         {parentMode &&
           (confirmingDelete ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-body text-xs font-bold text-mc-mute">
-                Deleting gives ★{pledged} back to the bank.
+                Deleting gives each hero back the stars they put in.
               </span>
               <button
                 type="button"

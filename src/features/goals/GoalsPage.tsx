@@ -6,7 +6,8 @@ import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { pledgedFor } from '../../lib/goals'
 import { CBSound } from '../../lib/audio'
 import { newId } from '../../lib/id'
-import { MC, MC_BLOCKS, CBCaption, CBDots, mcPanel } from '../../design-system'
+import { MC, MC_BLOCKS, CBCaption, mcPanel } from '../../design-system'
+import { HeroStars } from '../shop/HeroStars'
 import { GoalPanel } from './GoalPanel'
 import { GoalEditorModal } from './GoalEditorModal'
 import { PurchaseHistory } from './PurchaseHistory'
@@ -46,19 +47,10 @@ export function GoalsPage() {
             </button>
           )}
         </div>
-        <div
-          className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
-          style={{ background: MC_BLOCKS.bedtime, border: `2px solid ${MC.ink}`, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
-        >
-          <CBDots color={MC.paperHi} size={11} opacity={0.18} />
-          <div className="relative text-4xl">⭐</div>
-          <div className="relative">
-            <div className="font-display text-sm tracking-wide text-white">STAR BANK</div>
-            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: 'none' }}>
-              {stars.available}
-            </div>
-            <div className="font-body text-xs font-bold text-white/85">★{committed} saved into goals</div>
-          </div>
+        <div className="flex flex-col gap-2">
+          <div className="font-display text-sm tracking-wide text-mc-ink">HERO STARS</div>
+          <HeroStars crew={crew} walletOf={stars.walletBalance} />
+          <div className="font-body text-xs font-bold text-mc-mute">★{committed} saved into goals</div>
         </div>
       </div>
 
@@ -75,7 +67,7 @@ export function GoalsPage() {
               goal={goal}
               pledges={pledges}
               crew={crew}
-              available={stars.available}
+              walletOf={stars.walletBalance}
               parentMode={parentMode}
               onPledge={(childId, amount) => {
                 // A pledge that completes the goal earns the bigger fanfare.
@@ -114,7 +106,7 @@ export function GoalsPage() {
         </section>
       )}
 
-      <PurchaseHistory purchases={purchases} />
+      <PurchaseHistory purchases={purchases} crew={crew} />
 
       <GoalEditorModal
         open={editorOpen}

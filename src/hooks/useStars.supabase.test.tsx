@@ -325,4 +325,25 @@ describe('useStars supabase persistence', () => {
     }
     expect(result.current.totalStarsEarned).toBe(50)
   })
+
+  it('waits for the spend list before sharing out the old bank', async () => {
+    supabaseDouble.tables.set('child', { data: [{ id: 'kid', name: 'Kid', avatar: '', color: '' }], error: null })
+    supabaseDouble.tables.set('star_stats', { data: SERVER_STATS, error: null })
+    // The ledger fails its first load: settling now would hand back stars already spent.
+    supabaseDouble.tables.set('star_spend', { data: null, error: { message: 'offline' } })
+    const { result } = renderHook(() => useStars(), { wrapper })
+    await waitFor(() => expect(result.current.totalStarsEarned).toBe(40))
+    expect(result.current.walletBalance('kid')).toBe(0)
+
+    supabaseDouble.tables.set('star_spend', {
+      data: [{ id: 's1', family_id: 'fam-session', kind: 'CARE', ref_id: 'feed', cost: 30, date: '2026-07-01', child_id: null }],
+      error: null,
+    })
+    act(() => supabaseDouble.realtime.find((sub) => sub.filter.table === 'star_spend')?.cb())
+    await waitFor(() => expect(result.current.walletBalance('kid')).toBe(10))
+    await waitFor(() => {
+      const upsert = supabaseDouble.calls.filter((c) => c.table === 'star_stats' && c.op === 'upsert').at(-1)
+      expect(upsert?.args[0]).toMatchObject({ bonus_by_date: { 'wallet-credits': { kid: 10 }, 'wallets-settled': {} } })
+    })
+  })
 })

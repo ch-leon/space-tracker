@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, Completion, StarSpend } from '../types'
 import {
+  addWalletCredits,
+  keepEarningsCredits,
+  settlementCredits,
   DEFAULT_STAR_GOAL,
   LUCKY_GAIN_MULTIPLIER,
   LUCKY_GOAL_MULTIPLIER,
@@ -240,5 +243,72 @@ describe('walletBalance', () => {
 
     const overspent: StarSpend[] = [{ id: 's3', kind: 'PURCHASE', refId: 'toy', cost: 999, date, childId: 'ben' }]
     expect(walletBalance('ben', activities, completions, bonusByDate, overspent)).toBe(0)
+  })
+})
+
+describe('settlementCredits', () => {
+  const settle = (over: Partial<Parameters<typeof settlementCredits>[0]>) =>
+    settlementCredits({
+      childIds: ['ava', 'ben'],
+      activities: [],
+      completions: [],
+      bonusByDate: {},
+      spends: [],
+      totalStarsEarned: 0,
+      ...over,
+    })
+  const pledge = (childId: string | undefined, cost: number): StarSpend => ({
+    id: `p-${childId}-${cost}`,
+    kind: 'PLEDGE',
+    refId: 'g1',
+    cost,
+    date: '2026-07-06',
+    childId,
+  })
+
+  it('gives nothing when the wallets already hold the whole bank', () => {
+    expect(settle({ bonusByDate: { '2026-07-06': { ava: 30, ben: 10 } }, totalStarsEarned: 40 })).toEqual({})
+  })
+
+  it('clears the shortfall of a hero who pledged more than they had earned', () => {
+    // Bank 60, Ava earned 10 but pledged 50 of it. Ben's 50 must not be touched.
+    const bonusByDate = { '2026-07-06': { ava: 10, ben: 50 } }
+    expect(settle({ bonusByDate, spends: [pledge('ava', 50)], totalStarsEarned: 60 })).toEqual({ ava: 40 })
+  })
+
+  it.each([
+    { ava: 0, ben: 0, total: 0, spends: [] },
+    { ava: 10, ben: 50, total: 60, spends: [pledge('ava', 50)] },
+    { ava: 10, ben: 50, total: 165, spends: [pledge('ava', 50), pledge(undefined, 20)] },
+    { ava: 80, ben: 5, total: 90, spends: [pledge(undefined, 85)] },
+    { ava: 80, ben: 5, total: 40, spends: [pledge('ben', 9)] }, // quest rewards raised since
+  ])('never shrinks a wallet, and never loses stars from the bank: %o', ({ ava, ben, total, spends }) => {
+    const bonusByDate = { '2026-07-06': { ava, ben } }
+    const credits = settle({ bonusByDate, spends, totalStarsEarned: total })
+    const settled = addWalletCredits(bonusByDate, credits)
+    let sum = 0
+    for (const id of ['ava', 'ben']) {
+      const now = walletBalance(id, [], [], settled, spends)
+      expect(now).toBeGreaterThanOrEqual(walletBalance(id, [], [], bonusByDate, spends))
+      sum += now
+    }
+    const oldBank = Math.max(0, total - spends.reduce((t, s) => t + s.cost, 0))
+    expect(sum).toBeGreaterThanOrEqual(oldBank)
+  })
+})
+
+describe('keepEarningsCredits', () => {
+  const quest = task({ id: 'a1', days: ['Mon'], stars: 10, assignees: ['ava'] })
+  const done: Completion[] = [{ activityId: 'a1', childId: 'ava', date: '2026-07-13' }]
+
+  it("lets a raised reward count for today, but not for earlier days", () => {
+    const raised = { ...quest, stars: 20 }
+    expect(keepEarningsCredits([quest], done, 'a1', raised, '2026-07-13')).toEqual({})
+    expect(keepEarningsCredits([quest], done, 'a1', raised, '2026-07-14').ava).toBeLessThan(0)
+  })
+
+  it('keeps stars from a quest that is deleted on the day it was done', () => {
+    const paid = earnedForChildOnDay([quest], done, 'ava', '2026-07-13', 'Mon')
+    expect(keepEarningsCredits([quest], done, 'a1', null, '2026-07-13')).toEqual({ ava: paid })
   })
 })

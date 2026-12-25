@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { AuthProvider } from './AuthContext'
 import { FamilyProvider } from './FamilyContext'
 import { StarLedgerProvider } from './StarLedgerContext'
+import { CrewGearProvider } from './CrewGearProvider'
 import { AppSettingsProvider } from './AppSettingsContext'
 
 /**
@@ -14,7 +15,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <AuthProvider>
       <FamilyProvider>
         <StarLedgerProvider>
-          <AppSettingsProvider>{children}</AppSettingsProvider>
+          <CrewGearProvider>
+            <AppSettingsProvider>{children}</AppSettingsProvider>
+          </CrewGearProvider>
         </StarLedgerProvider>
       </FamilyProvider>
     </AuthProvider>

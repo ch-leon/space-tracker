@@ -99,15 +99,16 @@ export function CreaturePage() {
   const postcard = pendingPostcardFor(creature)
   const charges = availableCharges(activities, completions, hero.id, todayIso(), dowOf(), adventures, creature.id)
   const canSend = charges > 0 && !trip
+  const wallet = stars.walletBalance(hero.id)
 
   const care = (action: CareAction) => {
     const cost = CARE_COSTS[action]
-    if (!stars.canAfford(cost)) {
+    if (wallet < cost) {
       CBSound.play('nope')
       setDenied(action)
       return
     }
-    addCareSpend(action, cost)
+    addCareSpend(action, cost, hero.id)
     CBSound.play(ACTION_SOUND[action])
     logCare(creature.id, action)
     // Predict post-action stats here: statsFor inside the timeout would be a stale
@@ -211,12 +212,12 @@ export function CreaturePage() {
         </button>
       </div>
 
-      {/* Actions + star bank */}
+      {/* Actions + this hero's stars */}
       {!trip && (
         <div className="flex items-stretch gap-3">
           {ACTIONS.map(({ action, label, icon, color }) => {
             const cost = CARE_COSTS[action]
-            const afford = cost <= stars.available
+            const afford = cost <= wallet
             return (
               // Green can't carry white text at AA (2.65:1) — TRAIN gets ink instead.
               <button
@@ -234,7 +235,7 @@ export function CreaturePage() {
                 }}
               >
                 <span className="text-2xl">{icon}</span>
-                <span>{afford ? `${label} ★${cost}` : `NEED ★${cost - stars.available}`}</span>
+                <span>{afford ? `${label} ★${cost}` : `NEED ★${cost - wallet}`}</span>
               </button>
             )
           })}
@@ -244,7 +245,7 @@ export function CreaturePage() {
       <div className="flex items-center gap-3 px-5 py-3" style={mcPanel({ background: MC.paperHi })}>
         <span className="text-2xl">⭐</span>
         <span className="font-body text-sm font-bold text-mc-mute">
-          Star bank: <span className="text-mc-ink">{stars.available}</span> — caring for {creature.name} spends the same stars as the Shop.
+          {hero.name}&apos;s stars: <span className="text-mc-ink">{wallet}</span>. Caring for {creature.name} spends {hero.name}&apos;s own stars.
         </span>
       </div>
 

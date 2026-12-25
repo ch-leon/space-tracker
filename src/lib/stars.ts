@@ -1,10 +1,22 @@
 import type { Activity, Completion, DayOfWeek, StarSpend } from '../types'
 import { dowOf } from './date'
 import { hashStr } from './hash'
-import { starsSpentBy } from './ledger'
+import { starsSpentBy, sumSpends } from './ledger'
 
 /** Focus/Days bonus stars already stored as date -> childId -> stars. */
 export type BonusByDate = Readonly<Record<string, Readonly<Record<string, number>>>>
+
+/**
+ * Reserved, non-date keys inside `bonusByDate`. They live there so both the local and the
+ * Supabase copies carry them without a schema change. Every daily-jar read looks up one
+ * date, so neither key can leak into a day's progress.
+ *
+ * WALLET_CREDITS: childId -> stars in that child's wallet that belong to no single day
+ * (their share of streak bonuses, the one-time settlement, earnings kept after a quest edit).
+ * WALLETS_SETTLED: present once the old shared balance has been shared out.
+ */
+export const WALLET_CREDITS = 'wallet-credits'
+export const WALLETS_SETTLED = 'wallets-settled'
 
 export const LUCKY_DAY_CHANCE = 0.2
 export const LUCKY_GOAL_MULTIPLIER = 0.75
@@ -149,9 +161,10 @@ export function starsEarnedBy(
     if (completion.childId === childId) dates.add(completion.date)
   }
   for (const [date, byChild] of Object.entries(bonusByDate)) {
+    if (date === WALLET_CREDITS || date === WALLETS_SETTLED) continue
     if ((byChild?.[childId] ?? 0) !== 0) dates.add(date)
   }
-  let total = 0
+  let total = bonusByDate[WALLET_CREDITS]?.[childId] ?? 0
   for (const date of dates) {
     total += earnedForChildOnDay(activities, completions, childId, date, dowOf(new Date(`${date}T00:00:00`)))
     total += bonusByDate[date]?.[childId] ?? 0
@@ -171,4 +184,89 @@ export function walletBalance(
   spends: readonly StarSpend[],
 ): number {
   return availableStars(starsEarnedBy(activities, completions, bonusByDate, childId), starsSpentBy(spends, childId))
+}
+
+/** Splits stars evenly between heroes, rounding up so nobody gets a smaller share. */
+export function shareEqually(stars: number, childIds: readonly string[]): Record<string, number> {
+  if (stars <= 0 || childIds.length === 0) return {}
+  const share = Math.ceil(stars / childIds.length)
+  return Object.fromEntries(childIds.map((id) => [id, share]))
+}
+
+/** Adds per-child credits to the wallet-credit entry, leaving every date untouched. */
+export function addWalletCredits(
+  bonusByDate: BonusByDate,
+  credits: Readonly<Record<string, number>>,
+): Record<string, Record<string, number>> {
+  const next = { ...(bonusByDate[WALLET_CREDITS] ?? {}) }
+  for (const [childId, stars] of Object.entries(credits)) next[childId] = (next[childId] ?? 0) + stars
+  return { ...bonusByDate, [WALLET_CREDITS]: next }
+}
+
+export interface SettlementInput {
+  childIds: readonly string[]
+  activities: Activity[]
+  completions: Completion[]
+  bonusByDate: BonusByDate
+  spends: StarSpend[]
+  totalStarsEarned: number
+}
+
+/**
+ * One-time credits for the move from the shared bank to personal wallets.
+ *
+ * - A hero who pledged more than they had earned (the shared bank allowed it) has the
+ *   shortfall cleared, so their next stars are not swallowed by an invisible debt.
+ * - Whatever the shared bank held beyond the wallets (streak bonuses, mostly) is shared equally.
+ *
+ * Credits are never negative: no wallet shrinks, and together the wallets hold at least
+ * what the shared bank held.
+ */
+export function settlementCredits({
+  childIds,
+  activities,
+  completions,
+  bonusByDate,
+  spends,
+  totalStarsEarned,
+}: SettlementInput): Record<string, number> {
+  const credits: Record<string, number> = {}
+  let inWallets = 0
+  for (const childId of childIds) {
+    const net = starsEarnedBy(activities, completions, bonusByDate, childId) - starsSpentBy(spends, childId)
+    if (net < 0) credits[childId] = -net
+    else inWallets += net
+  }
+  const leftover = availableStars(totalStarsEarned, sumSpends(spends)) - inWallets
+  for (const [childId, share] of Object.entries(shareEqually(leftover, childIds))) {
+    credits[childId] = (credits[childId] ?? 0) + share
+  }
+  return credits
+}
+
+/**
+ * Credits that keep each hero's past earnings unchanged when a grown-up edits or deletes a
+ * quest. Task earnings are derived from the current quest, so without this, deleting one
+ * would take back every star it ever paid. `next` is null for a delete.
+ *
+ * Past days are frozen both ways. Today can still go up with a raised reward, never down.
+ */
+export function keepEarningsCredits(
+  activities: Activity[],
+  completions: Completion[],
+  activityId: string,
+  next: Activity | null,
+  today: string,
+): Record<string, number> {
+  const after = activities.flatMap((a) => (a.id !== activityId ? [a] : next ? [next] : []))
+  const credits: Record<string, number> = {}
+  for (const { childId, date } of completions.filter((c) => c.activityId === activityId)) {
+    const dow = dowOf(new Date(`${date}T00:00:00`))
+    const onDay = completions.filter((c) => c.date === date && c.childId === childId)
+    const lost =
+      earnedForChildOnDay(activities, onDay, childId, date, dow) - earnedForChildOnDay(after, onDay, childId, date, dow)
+    const credit = date >= today ? Math.max(0, lost) : lost
+    if (credit !== 0) credits[childId] = (credits[childId] ?? 0) + credit
+  }
+  return credits
 }

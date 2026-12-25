@@ -5,7 +5,8 @@ import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStarLedger } from '../../contexts/StarLedgerContext'
 import { CBSound } from '../../lib/audio'
 import { MC, MC_BLOCKS, CBBurst, CBCaption, CBDots, mcPanel } from '../../design-system'
-import { CrewFilter } from '../quests/CrewFilter'
+import { ownsUnlock } from '../../lib/ledger'
+import { HeroStars } from './HeroStars'
 import { CATEGORY_LABEL, CATEGORY_ORDER, CB_REWARDS } from './rewards'
 import type { Reward } from '../../types'
 
@@ -25,8 +26,7 @@ export function ShopPage() {
   const wallet = acting ? stars.walletBalance(acting.id) : 0
 
   function buy(reward: Reward) {
-    const alreadyOwned = reward.oneTime && purchases.some((p) => p.refId === reward.id)
-    if (alreadyOwned || !acting) return
+    if (!acting || (reward.oneTime && ownsUnlock(purchases, reward.id, acting.id))) return
     const balance = stars.walletBalance(acting.id)
     if (balance >= reward.cost && confirming !== reward.id) {
       CBSound.play('pop')
@@ -56,27 +56,15 @@ export function ShopPage() {
           <h1 className="font-display text-5xl uppercase leading-[0.9] text-mc-ink">
             SPEND YOUR <span className="text-mc-night">STARS!</span>
           </h1>
-          <div className="mt-4">
-            <CrewFilter crew={crew} filterChild={filterChild} onSelect={setFilterChild} />
-          </div>
         </div>
-        <div
-          className="relative flex items-center gap-3 overflow-hidden px-5 py-3"
-          style={{ background: MC.core, border: `2px solid ${MC.ink}`, boxShadow: `0 4px 12px rgba(26, 35, 50, 0.12)` }}
-        >
-          <CBDots color={MC.paperHi} size={11} opacity={0.18} />
-          <div className="relative text-4xl">⭐</div>
-          <div className="relative">
-            <div className="font-display text-sm tracking-wide text-white">
-              {acting ? `${acting.name.toUpperCase()}'S STARS` : 'PICK A HERO'}
-            </div>
-            <div className="font-display text-4xl leading-[0.9] text-white" style={{ textShadow: 'none' }}>
-              {wallet}
-            </div>
-            <div className="font-body text-xs font-bold text-white/85">
-              {acting ? `${stars.spentBy(acting.id)} spent so far` : 'Choose who is spending'}
-            </div>
+        <div className="flex flex-col gap-2">
+          <div className="font-display text-sm tracking-wide text-mc-ink">
+            {acting ? `${acting.name.toUpperCase()} IS SHOPPING` : "👇 WHO'S SHOPPING?"}
           </div>
+          <HeroStars crew={crew} walletOf={stars.walletBalance} selectedId={acting?.id} onSelect={setFilterChild} />
+          {acting && (
+            <div className="font-body text-xs font-bold text-mc-mute">★{stars.spentBy(acting.id)} spent so far</div>
+          )}
         </div>
       </div>
 
@@ -93,7 +81,7 @@ export function ShopPage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {rewards.map((reward, i) => {
                 const boughtCount = purchases.filter((p) => p.refId === reward.id).length
-                const owned = Boolean(reward.oneTime) && boughtCount > 0
+                const owned = Boolean(reward.oneTime && acting && ownsUnlock(purchases, reward.id, acting.id))
                 const afford = Boolean(acting) && reward.cost <= wallet
                 const color = CARD_COLORS[(ci + i) % CARD_COLORS.length]
                 return (

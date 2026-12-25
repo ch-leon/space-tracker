@@ -1,7 +1,7 @@
-import { MC, CBCaption, mcPanel } from '../../design-system'
+import { MC, CBCaption, CBCrewDot, mcPanel } from '../../design-system'
 import { CB_REWARDS } from '../shop/rewards'
 import { sumSpends } from '../../lib/ledger'
-import type { StarSpend } from '../../types'
+import type { Child, StarSpend } from '../../types'
 
 /**
  * A spend's display identity. Unknown ids (the migration's `legacy` reconciliation row, or
@@ -15,9 +15,11 @@ function labelFor(refId: string): { icon: string; title: string } {
 export interface PurchaseHistoryProps {
   /** PURCHASE-kind spends, oldest first (the ledger's natural order). */
   purchases: StarSpend[]
+  /** Used to show who paid. Older purchases have no payer on record. */
+  crew: Child[]
 }
 
-export function PurchaseHistory({ purchases }: PurchaseHistoryProps) {
+export function PurchaseHistory({ purchases, crew }: PurchaseHistoryProps) {
   // Copy before reversing — `reverse` is in-place and this is the ledger's own array.
   const newestFirst = [...purchases].reverse()
   // Group consecutive rows under one date heading, so a day's spending reads as a block
@@ -55,10 +57,16 @@ export function PurchaseHistory({ purchases }: PurchaseHistoryProps) {
               <ul>
                 {group.rows.map((spend) => {
                   const { icon, title } = labelFor(spend.refId)
+                  const payer = crew.find((c) => c.id === spend.childId)
                   return (
                     <li key={spend.id} className="flex items-center gap-3 border-b-2 border-mc-ink px-4 py-3">
                       <span className="text-2xl">{icon}</span>
                       <span className="flex-1 font-display text-lg uppercase leading-none text-mc-ink">{title}</span>
+                      {payer && (
+                        <span role="img" aria-label={`Paid by ${payer.name}`}>
+                          <CBCrewDot child={payer} size={32} />
+                        </span>
+                      )}
                       <span className="font-display text-lg text-mc-night">★{spend.cost}</span>
                     </li>
                   )

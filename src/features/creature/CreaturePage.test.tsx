@@ -16,11 +16,11 @@ function seedChild(): Child {
 }
 
 /** CARE rows in the one spend ledger, reduced to what these tests assert on. */
-function careSpends(): { refId: string; cost: number }[] {
+function careSpends(): { refId: string; cost: number; childId?: string }[] {
   const spends = JSON.parse(localStorage.getItem('st_star_spends') ?? '[]')
   return spends
     .filter((s: { kind: string }) => s.kind === 'CARE')
-    .map((s: { refId: string; cost: number }) => ({ refId: s.refId, cost: s.cost }))
+    .map((s: { refId: string; cost: number; childId?: string }) => ({ refId: s.refId, cost: s.cost, childId: s.childId }))
 }
 
 function seedStars(earned: number) {
@@ -106,7 +106,7 @@ describe('CreaturePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /FEED/i }))
     expect(JSON.parse(localStorage.getItem('st_creature_care')!)).toHaveLength(1)
     // Care is a CARE-kind row in the one spend ledger — not a separate counter.
-    expect(careSpends()).toEqual([{ refId: 'feed', cost: CARE_COSTS.feed }])
+    expect(careSpends()).toEqual([{ refId: 'feed', cost: CARE_COSTS.feed, childId: 'c1' }])
   })
 
   it('a care tap is refused and spends nothing when the balance cannot cover the cost', () => {
@@ -122,6 +122,24 @@ describe('CreaturePage', () => {
     expect(feed).toHaveTextContent('NEED ★1')
     fireEvent.click(feed)
     expect(localStorage.getItem('st_creature_care') ?? '[]').toBe('[]')
+    expect(careSpends()).toEqual([])
+  })
+
+  it("cannot care for a creature with a sibling's stars", () => {
+    localStorage.setItem(
+      'st_children',
+      JSON.stringify([
+        { id: 'c1', name: 'Milo', avatar: '🦊', color: '#ffcf2e' },
+        { id: 'c2', name: 'Zed', avatar: '🐻', color: '#ffcf2e' },
+      ]),
+    )
+    localStorage.setItem(
+      'st_star_stats',
+      JSON.stringify({ totalStarsEarned: 50, bonusByDate: { '2026-07-14': { c2: 50 } }, completionHistory: {}, streakAwardedDates: {} }),
+    )
+    seedCreature()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: /🍎/ }))
     expect(careSpends()).toEqual([])
   })
 

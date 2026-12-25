@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFamily } from '../../contexts/FamilyContext'
+import { useStarLedger } from '../../contexts/StarLedgerContext'
+import { ownsUnlock } from '../../lib/ledger'
 import { useAppSettings } from '../../contexts/AppSettingsContext'
 import { useStars } from '../../hooks/useStars'
 import { useCreature } from '../../hooks/useCreature'
@@ -27,6 +29,7 @@ export function FocusPage() {
   const { children: crew } = useFamily()
   const { parentMode } = useAppSettings()
   const stars = useStars()
+  const { purchases } = useStarLedger()
   const { creatureFor } = useCreature()
 
   const [pilotId, setPilotId] = useState<string | null>(crew[0]?.id ?? null)
@@ -43,6 +46,7 @@ export function FocusPage() {
 
   const mode = MISSION_MODES.find((m) => m.id === modeId)!
   const pilot = crew.find((c) => c.id === pilotId)
+  const goldRocket = pilotId != null && ownsUnlock(purchases, 'goldship', pilotId)
   const buddy = pilotId ? creatureFor(pilotId) : undefined
   const buddySpecies = buddy ? speciesFor(buddy.speciesKey) : undefined
   const displayMs = phase === 'idle' ? mode.minutes * 60_000 : remainingMs
@@ -254,8 +258,8 @@ export function FocusPage() {
               transition: 'transform 250ms linear',
             }}
           >
-            <div className="absolute -left-[13px]">
-              <RocketArt size={26} />
+            <div className={goldRocket ? 'absolute -left-5 -top-1' : 'absolute -left-[13px]'}>
+              <RocketArt size={goldRocket ? 40 : 26} gold={goldRocket} />
             </div>
           </div>
         </div>

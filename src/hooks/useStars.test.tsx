@@ -33,6 +33,24 @@ const SOLO_TASK: Activity = {
   assignees: ['kid'],
 }
 
+const AVA = { id: 'ava', name: 'Ava', avatar: 'a', color: '#102030' }
+const BEN = { id: 'ben', name: 'Ben', avatar: 'b', color: '#203040' }
+
+function seedStats(over: Record<string, unknown>) {
+  localStorage.setItem(
+    'st_star_stats',
+    JSON.stringify({
+      totalStarsEarned: 0,
+      completionHistory: {},
+      streakAwardedDates: {},
+      currentStreak: 0,
+      longestStreak: 0,
+      bonusByDate: {},
+      ...over,
+    }),
+  )
+}
+
 function setup() {
   return renderHook(
     () => {
@@ -82,49 +100,78 @@ describe('useStars', () => {
     expect(result.current.stars.totalStarsEarned).toBe(0)
   })
 
-  it('canAfford reports affordability without mutating the balance', () => {
+  it('takes every kind of spend from the hero who made it', () => {
     const { result } = setup()
     act(() => result.current.family.saveActivity(SOLO_TASK))
     act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
-    const earned = result.current.stars.totalStarsEarned
+    const earned = result.current.stars.walletBalance('kid')
+    expect(earned).toBe(15) // 10 on a lucky day
 
-    expect(result.current.stars.canAfford(earned + 1)).toBe(false)
-    expect(result.current.stars.canAfford(earned)).toBe(true)
-    // Purely a guard — asking must never move the bank.
-    expect(result.current.stars.available).toBe(earned)
-  })
-
-  it('derives available from the ledger, including creature care', () => {
-    const { result } = setup()
-    act(() => result.current.family.saveActivity(SOLO_TASK))
-    act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
-    const earned = result.current.stars.totalStarsEarned
-
-    // Amounts stay well under the 10-or-15 earned (2026-07-06 is a lucky day, so the task
-    // pays 15) — `availableStars` floors at 0, which would mask an arithmetic error.
     act(() => result.current.ledger.addPurchase('movie', 5, 'kid'))
-    expect(result.current.stars.available).toBe(earned - 5)
-
+    expect(result.current.stars.walletBalance('kid')).toBe(earned - 5)
     act(() => result.current.ledger.addPledge('goal1', 'kid', 3))
-    expect(result.current.stars.available).toBe(earned - 8)
-
-    // The regression guard for the bug that motivated the one-list model: care must still
-    // cost stars now that spendStars no longer mutates anything.
-    act(() => result.current.ledger.addCareSpend('feed', 2))
-    expect(result.current.stars.available).toBe(earned - 10)
+    expect(result.current.stars.walletBalance('kid')).toBe(earned - 8)
+    act(() => result.current.ledger.addCareSpend('feed', 2, 'kid'))
+    expect(result.current.stars.walletBalance('kid')).toBe(earned - 10)
   })
 
-  it('returns pledged stars to the bank when a pledge is refunded', () => {
+  it('returns pledged stars to the hero when a pledge is refunded', () => {
     const { result } = setup()
     act(() => result.current.family.saveActivity(SOLO_TASK))
     act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
-    const earned = result.current.stars.totalStarsEarned
-
-    act(() => result.current.ledger.addPledge('goal1', 'kid', 25))
+    act(() => result.current.ledger.addPledge('goal1', 'kid', 5))
     const pledgeId = result.current.ledger.pledges[0].id
     act(() => result.current.ledger.removePledge(pledgeId))
 
-    expect(result.current.stars.available).toBe(earned)
+    expect(result.current.stars.walletBalance('kid')).toBe(15)
+  })
+
+  it('shares the old bank out once, and never again on a later visit', () => {
+    localStorage.setItem('st_children', JSON.stringify([AVA, BEN]))
+    localStorage.setItem('st_activities', '[]')
+    seedStats({ totalStarsEarned: 60, bonusByDate: { '2026-07-01': { ava: 20 } } })
+
+    const first = setup()
+    // 60 in the bank, 20 of them Ava's own: the other 40 are shared equally.
+    expect(first.result.current.stars.walletBalance('ava')).toBe(40)
+    expect(first.result.current.stars.walletBalance('ben')).toBe(20)
+    act(() => first.result.current.ledger.addPurchase('movie', 20, 'ben'))
+    first.unmount()
+
+    const second = setup()
+    expect(second.result.current.stars.walletBalance('ava')).toBe(40)
+    expect(second.result.current.stars.walletBalance('ben')).toBe(0)
+  })
+
+  it('shares a streak bonus between heroes, without counting it toward the day', () => {
+    localStorage.setItem('st_children', JSON.stringify([AVA, BEN]))
+    localStorage.setItem('st_activities', JSON.stringify([{ ...SOLO_TASK, assignees: ['ava'] }]))
+    seedStats({ completionHistory: { '2026-07-04': 100, '2026-07-05': 100 } })
+    const { result } = setup()
+
+    act(() => result.current.stars.toggleTaskCompletion('solo', 'ava', 'Mon', '2026-07-06'))
+
+    // A 3-day streak pays 5, shared between two and rounded up.
+    expect(result.current.stars.walletBalance('ava')).toBe(15 + 3)
+    expect(result.current.stars.walletBalance('ben')).toBe(3)
+    expect(result.current.stars.statsFor('Mon', '2026-07-06').earned).toBe(15)
+  })
+
+  it.each([
+    ['deleting', (s: ReturnType<typeof useStars>) => s.deleteActivity('solo')],
+    ['cutting the reward of', (s: ReturnType<typeof useStars>) => s.saveActivity({ ...SOLO_TASK, stars: 1 })],
+    ['raising the reward of', (s: ReturnType<typeof useStars>) => s.saveActivity({ ...SOLO_TASK, stars: 100 })],
+    ['moving the day of', (s: ReturnType<typeof useStars>) => s.saveActivity({ ...SOLO_TASK, days: ['Sun'] })],
+    ['reassigning', (s: ReturnType<typeof useStars>) => s.saveActivity({ ...SOLO_TASK, assignees: ['ben'] })],
+  ])('%s a quest leaves past earnings unchanged', (_name, edit) => {
+    const { result } = setup()
+    act(() => result.current.family.saveActivity(SOLO_TASK))
+    act(() => result.current.stars.toggleTaskCompletion('solo', 'kid', 'Mon', '2026-07-06'))
+    expect(result.current.stars.walletBalance('kid')).toBe(15)
+
+    act(() => edit(result.current.stars))
+
+    expect(result.current.stars.walletBalance('kid')).toBe(15)
   })
 
   it('awards a streak bonus on crossing the 3-day threshold', () => {

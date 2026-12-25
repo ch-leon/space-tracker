@@ -26,6 +26,8 @@ import {
 } from '../lib/db/mappers'
 
 export interface StarLedgerValue {
+  /** False until the first load finishes, so callers never settle against an empty ledger. */
+  ready: boolean
   /** Every spend, oldest first. */
   spends: StarSpend[]
   /** PLEDGE rows, narrowed so `childId` is guaranteed. */
@@ -42,9 +44,9 @@ export interface StarLedgerValue {
   redeemedGoals: FamilyGoal[]
   addPurchase: (rewardId: string, cost: number, childId: string) => void
   addPledge: (goalId: string, childId: string, stars: number) => void
-  /** Creature feed/clean/train — keeps care inside the one ledger. */
-  addCareSpend: (action: CareAction, cost: number) => void
-  /** Parent-mode refund: removes the pledge, returning its stars to the bank. */
+  /** Creature feed/clean/train, paid by the hero who tapped. */
+  addCareSpend: (action: CareAction, cost: number, childId: string) => void
+  /** Parent-mode refund: removes the pledge, returning its stars to the hero who pledged. */
   removePledge: (id: string) => void
   /** Upsert by id. */
   saveGoal: (goal: FamilyGoal) => void
@@ -98,6 +100,7 @@ function sortSpends(rows: StarSpend[]): StarSpend[] {
 }
 
 function buildLedgerValue(
+  ready: boolean,
   spends: StarSpend[],
   goals: FamilyGoal[],
   handlers: Pick<
@@ -114,6 +117,7 @@ function buildLedgerValue(
   const pledges = pledgesOf(spends)
   const { open, redeemed } = partitionGoals(goals, pledges)
   return {
+    ready,
     spends,
     pledges,
     purchases: spendsOfKind(spends, 'PURCHASE'),
@@ -159,7 +163,10 @@ function LocalStarLedgerProvider({ children }: { children: ReactNode }) {
   )
 
   const addCareSpend = useCallback(
-    (action: CareAction, cost: number) => append({ kind: 'CARE', refId: action, cost }),
+    (action: CareAction, cost: number, childId: string) => {
+      if (!childId) return
+      append({ kind: 'CARE', refId: action, cost, childId })
+    },
     [append],
   )
 
@@ -207,7 +214,7 @@ function LocalStarLedgerProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<StarLedgerValue>(
     () =>
-      buildLedgerValue(spends, goals, {
+      buildLedgerValue(true, spends, goals, {
         addPurchase,
         addPledge,
         addCareSpend,
@@ -226,6 +233,7 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
   const client = requireSupabase()
   const [spends, setSpends] = useState<StarSpend[]>([])
   const [goals, setGoals] = useState<FamilyGoal[]>([])
+  const [ready, setReady] = useState(false)
 
   const reload = useCallback(async () => {
     const [spendRes, goalRes] = await Promise.all([
@@ -236,6 +244,7 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
     if (goalRes.error) throw goalRes.error
     setSpends(sortSpends(((spendRes.data ?? []) as StarSpendRow[]).map(mapStarSpend)))
     setGoals(((goalRes.data ?? []) as FamilyGoalRow[]).map(mapFamilyGoal))
+    setReady(true)
   }, [client, familyId])
 
   const safeReload = useCallback(() => {
@@ -303,7 +312,10 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
   )
 
   const addCareSpend = useCallback(
-    (action: CareAction, cost: number) => append({ kind: 'CARE', refId: action, cost }),
+    (action: CareAction, cost: number, childId: string) => {
+      if (!childId) return
+      append({ kind: 'CARE', refId: action, cost, childId })
+    },
     [append],
   )
 
@@ -395,7 +407,7 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
 
   const value = useMemo<StarLedgerValue>(
     () =>
-      buildLedgerValue(spends, goals, {
+      buildLedgerValue(ready, spends, goals, {
         addPurchase,
         addPledge,
         addCareSpend,
@@ -404,7 +416,7 @@ function SupabaseStarLedgerProvider({ familyId, children }: { familyId: string; 
         deleteGoal,
         redeemGoal,
       }),
-    [spends, goals, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal],
+    [ready, spends, goals, addPurchase, addPledge, addCareSpend, removePledge, saveGoal, deleteGoal, redeemGoal],
   )
 
   return <StarLedgerContext.Provider value={value}>{children}</StarLedgerContext.Provider>

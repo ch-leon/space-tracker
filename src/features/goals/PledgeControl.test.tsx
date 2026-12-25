@@ -9,99 +9,78 @@ const CREW: Child[] = [
   { id: 'mia', name: 'Mia', avatar: 'data:,', color: '#ff7eb0' },
 ]
 
-/** Plenty of bank and a large goal, so every step is offered unclamped. */
-const ROOMY = { available: 1000, remaining: 1000 }
+/** Leo has plenty, Mia has 8. */
+const wallets = (leo: number, mia: number) => (id: string) => (id === 'leo' ? leo : mia)
+const ROOMY = { walletOf: wallets(1000, 8), remaining: 1000 }
+
+const tap = (name: RegExp) => userEvent.click(screen.getByRole('button', { name }))
 
 describe('PledgeControl', () => {
-  it('offers each step when nothing constrains them', () => {
+  it('asks who is pledging before offering any amount', () => {
     render(<PledgeControl {...ROOMY} crew={CREW} onPledge={vi.fn()} />)
+    expect(screen.getByText(/who's pledging/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /pledge \d+ stars/i })).not.toBeInTheDocument()
+  })
+
+  it('offers each step to a hero who can afford them all', async () => {
+    render(<PledgeControl {...ROOMY} crew={CREW} onPledge={vi.fn()} />)
+    await tap(/^pledge as leo/i)
     for (const amount of [5, 10, 25, 50]) {
-      expect(screen.getByRole('button', { name: new RegExp(`pledge ${amount} stars`, 'i') })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: `Pledge ${amount} stars as Leo` })).toBeInTheDocument()
     }
   })
 
-  it('collapses steps that clamp to the same amount', () => {
-    render(<PledgeControl available={500} remaining={3} crew={CREW} onPledge={vi.fn()} />)
-    expect(screen.getByRole('button', { name: /pledge 3 stars/i })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /pledge 5 stars/i })).not.toBeInTheDocument()
-  })
-
-  it('says so when there is nothing to pledge', () => {
-    render(<PledgeControl available={0} remaining={100} crew={CREW} onPledge={vi.fn()} />)
-    expect(screen.getByText(/no stars yet/i)).toBeInTheDocument()
-  })
-
-  it('asks who is pledging before committing anything', async () => {
-    const onPledge = vi.fn()
-    render(<PledgeControl {...ROOMY} crew={CREW} onPledge={onPledge} />)
-
-    await userEvent.click(screen.getByRole('button', { name: /pledge 10 stars/i }))
-
-    expect(screen.getByText(/who's pledging/i)).toBeInTheDocument()
-    expect(onPledge).not.toHaveBeenCalled()
-  })
-
-  it('commits with the tapped hero', async () => {
-    const onPledge = vi.fn()
-    render(<PledgeControl {...ROOMY} crew={CREW} onPledge={onPledge} />)
-
-    await userEvent.click(screen.getByRole('button', { name: /pledge 10 stars/i }))
-    await userEvent.click(screen.getByRole('button', { name: /as mia/i }))
-
-    expect(onPledge).toHaveBeenCalledWith('mia', 10)
-  })
-
-  it('returns to the amount buttons after committing', async () => {
+  it("offers only what the picked hero's own stars cover, however rich a sibling is", async () => {
     render(<PledgeControl {...ROOMY} crew={CREW} onPledge={vi.fn()} />)
-
-    await userEvent.click(screen.getByRole('button', { name: /pledge 10 stars/i }))
-    await userEvent.click(screen.getByRole('button', { name: /as leo/i }))
-
-    expect(screen.getByRole('button', { name: /pledge 10 stars/i })).toBeInTheDocument()
+    await tap(/^pledge as mia/i)
+    expect(screen.getAllByRole('button', { name: /stars as mia/i }).map((b) => b.textContent)).toEqual(['+★5', '+★8'])
   })
 
-  it('re-clamps an armed amount when the bank shrinks before the hero is tapped', async () => {
-    // A sibling goal panel drained the bank while this one sat armed. Committing the
-    // stale 50 would overdraw; only what is still available may be pledged.
-    const onPledge = vi.fn()
-    const { rerender } = render(<PledgeControl available={60} remaining={500} crew={CREW} onPledge={onPledge} />)
-
-    await userEvent.click(screen.getByRole('button', { name: /pledge 50 stars/i }))
-    rerender(<PledgeControl available={8} remaining={500} crew={CREW} onPledge={onPledge} />)
-    await userEvent.click(screen.getByRole('button', { name: /as leo/i }))
-
-    expect(onPledge).toHaveBeenCalledWith('leo', 8)
+  it('collapses steps that clamp to what the goal still needs', async () => {
+    render(<PledgeControl {...ROOMY} remaining={3} crew={CREW} onPledge={vi.fn()} />)
+    await tap(/^pledge as leo/i)
+    expect(screen.getAllByRole('button', { name: /stars as leo/i })).toHaveLength(1)
   })
 
-  it('withdraws the hero prompt entirely if the bank empties while armed', async () => {
-    // Nothing is committable, so there is nothing left to tap — the armed prompt is
-    // replaced rather than left offering a pledge that would overdraw.
+  it('commits with the picked hero, then asks again', async () => {
     const onPledge = vi.fn()
-    const { rerender } = render(<PledgeControl available={60} remaining={500} crew={CREW} onPledge={onPledge} />)
-
-    await userEvent.click(screen.getByRole('button', { name: /pledge 50 stars/i }))
-    expect(screen.getByText(/who's pledging/i)).toBeInTheDocument()
-
-    rerender(<PledgeControl available={0} remaining={500} crew={CREW} onPledge={onPledge} />)
-
-    expect(screen.queryByRole('button', { name: /as leo/i })).not.toBeInTheDocument()
-    expect(screen.getByText(/no stars yet/i)).toBeInTheDocument()
+    render(<PledgeControl {...ROOMY} crew={CREW} onPledge={onPledge} />)
+    await tap(/^pledge as leo/i)
     expect(onPledge).not.toHaveBeenCalled()
+    await tap(/pledge 10 stars/i)
+    expect(onPledge).toHaveBeenCalledWith('leo', 10)
+    expect(screen.getByText(/who's pledging/i)).toBeInTheDocument()
   })
 
-  it('disarms itself after 3 seconds', () => {
-    // fireEvent + advanceTimersByTime, matching ShopPage.test.tsx's confirm-timeout test.
-    // userEvent's async pointer sequence deadlocks against fake timers here.
+  it('will not let a hero with no stars pledge', () => {
+    render(<PledgeControl walletOf={wallets(20, 0)} remaining={100} crew={CREW} onPledge={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /mia has no stars/i })).toBeDisabled()
+  })
+
+  it('says so when nobody has anything to pledge', () => {
+    render(<PledgeControl walletOf={wallets(0, 0)} remaining={100} crew={CREW} onPledge={vi.fn()} />)
+    expect(screen.getByText(/no stars yet/i)).toBeInTheDocument()
+  })
+
+  it('shrinks the offer when the hero spends elsewhere while picked', async () => {
+    const { rerender } = render(<PledgeControl {...ROOMY} crew={CREW} onPledge={vi.fn()} />)
+    await tap(/^pledge as leo/i)
+    rerender(<PledgeControl walletOf={wallets(3, 8)} remaining={1000} crew={CREW} onPledge={vi.fn()} />)
+    expect(screen.getAllByRole('button', { name: /stars as leo/i }).map((b) => b.textContent)).toEqual(['+★3'])
+  })
+
+  it('goes back to the faces when the picked hero is tapped, or after 6 seconds', () => {
+    // fireEvent, not userEvent: its async pointer sequence deadlocks against fake timers.
     vi.useFakeTimers()
     try {
       render(<PledgeControl {...ROOMY} crew={CREW} onPledge={vi.fn()} />)
-
-      act(() => fireEvent.click(screen.getByRole('button', { name: /pledge 10 stars/i })))
+      const pick = () => act(() => void fireEvent.click(screen.getByRole('button', { name: /^pledge as leo/i })))
+      pick()
+      act(() => void fireEvent.click(screen.getByRole('button', { name: /not leo/i })))
       expect(screen.getByText(/who's pledging/i)).toBeInTheDocument()
-
-      act(() => vi.advanceTimersByTime(3000))
-      expect(screen.queryByText(/who's pledging/i)).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: /pledge 10 stars/i })).toBeInTheDocument()
+      pick()
+      act(() => void vi.advanceTimersByTime(6000))
+      expect(screen.getByText(/who's pledging/i)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

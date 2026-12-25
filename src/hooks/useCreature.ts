@@ -128,7 +128,7 @@ function useCreaturePersistence(familyId: string | null) {
 /**
  * Creature ownership + care log + adventure log, on the usePersistentState seam
  * (BAK-141 swaps this for Supabase). Star spending is deliberately NOT here — pages
- * compose useStars().canAfford with StarLedgerContext's addCareSpend and logCare,
+ * compose useStars().walletBalance with StarLedgerContext's addCareSpend and logCare,
  * mirroring how ShopPage buys rewards.
  */
 export function useCreature() {
